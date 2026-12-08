@@ -188,14 +188,14 @@ schedule.html         เก็บไว้เป็น redirect ไป index.ht
 
 ## 7. ลำดับการพัฒนา (แนะนำให้ commit ทีละขั้น)
 
-1. แยกไฟล์ + config + ui.js (sheet/toast/confirm) — หน้าตาเดิม ฟังก์ชันเดิม
-2. เขียน CSS ใหม่ + navigation (bottom nav / sidebar) + hash router
-3. หน้ารายการเงิน + ฟอร์ม sheet + ตัวกรอง + export
-4. หน้าหลักใหม่
-5. ตารางงานรวมทุก project + ฟอร์ม sheet
-6. รายงาน
-7. ตั้งค่า (สมาชิก, project, รหัสผ่าน)
-8. ไล่ตรวจตามเกณฑ์ข้อ 6 บนมือถือจริงทั้ง Android และ iPhone
+1. [x] แยกไฟล์ + config + ui.js (sheet/toast/confirm) — หน้าตาเดิม ฟังก์ชันเดิม
+2. [ ] เขียน CSS ใหม่ + navigation (bottom nav / sidebar) + hash router
+3. [ ] หน้ารายการเงิน + ฟอร์ม sheet + ตัวกรอง + export
+4. [ ] หน้าหลักใหม่
+5. [ ] ตารางงานรวมทุก project + ฟอร์ม sheet
+6. [ ] รายงาน
+7. [ ] ตั้งค่า (สมาชิก, project, รหัสผ่าน)
+8. [ ] ไล่ตรวจตามเกณฑ์ข้อ 6 บนมือถือจริงทั้ง Android และ iPhone
 
 ---
 

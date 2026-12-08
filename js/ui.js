@@ -1,0 +1,185 @@
+// UI กลางของแอป: format, bottom sheet, confirm dialog, toast
+// ใช้แทน prompt() / alert() / confirm() ทั้งหมด
+
+export const $ = id => document.getElementById(id);
+
+// ---------- format ----------
+export function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+export function money(n) {
+  return new Intl.NumberFormat('th-TH', { style: 'currency', currency: 'THB', maximumFractionDigits: 2 }).format(n || 0);
+}
+export function signedMoney(n) {
+  const v = Number(n) || 0;
+  return (v > 0 ? '+' : v < 0 ? '-' : '') + money(Math.abs(v));
+}
+export function setMoneyColor(el, value) {
+  el.classList.remove('money-positive', 'money-negative', 'money-neutral');
+  el.classList.add(value > 0 ? 'money-positive' : value < 0 ? 'money-negative' : 'money-neutral');
+}
+export function toISODate(d) {
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+}
+export function parseDate(s) {
+  const [y, m, d] = s.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+export function thaiDate(s) {
+  return parseDate(s).toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
+// แปลงข้อความ error จาก Supabase ให้อ่านง่ายขึ้น
+export function errText(error) {
+  const m = error?.message || String(error || '');
+  if (/failed to fetch|network/i.test(m)) return 'เชื่อมต่ออินเทอร์เน็ตไม่ได้ กรุณาลองใหม่';
+  if (/row-level security|permission denied/i.test(m)) return 'คุณไม่มีสิทธิ์ทำรายการนี้';
+  if (/invalid login credentials/i.test(m)) return 'Email หรือรหัสผ่านไม่ถูกต้อง';
+  if (/email not confirmed/i.test(m)) return 'ยังไม่ได้ยืนยัน Email กรุณาตรวจสอบกล่องจดหมาย';
+  if (/user already registered/i.test(m)) return 'Email นี้สมัครไว้แล้ว กรุณาเข้าสู่ระบบ';
+  return m || 'เกิดข้อผิดพลาด';
+}
+
+// ---------- toast ----------
+export function toast(text, type = 'info') {
+  const host = $('toastHost');
+  if (!host) return;
+  const el = document.createElement('div');
+  el.className = 'toast toast-' + type;
+  el.setAttribute('role', type === 'error' ? 'alert' : 'status');
+  el.textContent = text;
+  host.appendChild(el);
+  setTimeout(() => el.remove(), 2500);
+}
+
+// ---------- bottom sheet ----------
+// ปุ่ม back ของมือถือจะปิด sheet ก่อน (ใช้ history.pushState)
+let sheetOpen = false;
+let onCloseCb = null;
+let ignorePop = false;
+
+function hideSheet() {
+  sheetOpen = false;
+  $('sheet').classList.add('hidden');
+  $('sheetBackdrop').classList.add('hidden');
+  document.body.classList.remove('sheet-lock');
+  const cb = onCloseCb;
+  onCloseCb = null;
+  cb?.();
+}
+
+export function openSheet(html, { title = '', onClose = null } = {}) {
+  const sheet = $('sheet');
+  if (sheetOpen) { const old = onCloseCb; onCloseCb = null; old?.(); }
+  else history.pushState({ etSheet: true }, '');
+  sheetOpen = true;
+  onCloseCb = onClose;
+  sheet.innerHTML =
+    '<div class="sheet-handle" aria-hidden="true"></div>' +
+    '<div class="sheet-head"><h2 id="sheetTitle">' + esc(title) + '</h2>' +
+    '<button type="button" class="sheet-close" data-sheet-close aria-label="ปิด">✕</button></div>' +
+    '<div class="sheet-body">' + html + '</div>';
+  sheet.classList.remove('hidden');
+  $('sheetBackdrop').classList.remove('hidden');
+  document.body.classList.add('sheet-lock');
+  sheet.querySelector('[data-sheet-close]').onclick = closeSheet;
+  return sheet;
+}
+
+export function closeSheet() {
+  if (!sheetOpen) return;
+  hideSheet();
+  if (history.state?.etSheet) { ignorePop = true; history.back(); }
+}
+
+window.addEventListener('popstate', () => {
+  if (ignorePop) { ignorePop = false; return; }
+  if (sheetOpen) hideSheet();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+document.addEventListener('click', e => { if (e.target.id === 'sheetBackdrop') closeSheet(); });
+
+// ---------- confirm dialog ----------
+// requireText: ให้ผู้ใช้พิมพ์ข้อความนี้ให้ตรงก่อนกดยืนยัน (ใช้ตอนลบ project)
+export function confirmDialog({ title = 'ยืนยัน', message = '', okText = 'ยืนยัน', danger = false, requireText = '' } = {}) {
+  return new Promise(resolve => {
+    let done = false;
+    const finish = v => { if (!done) { done = true; resolve(v); } };
+    const typeBox = requireText
+      ? '<label class="sheet-field"><span>พิมพ์ <b>' + esc(requireText) + '</b> เพื่อยืนยัน</span>' +
+        '<input id="confirmTypeInput" autocomplete="off"></label>'
+      : '';
+    const sheet = openSheet(
+      '<p class="sheet-message">' + esc(message).replace(/\n/g, '<br>') + '</p>' + typeBox +
+      '<div class="sheet-actions">' +
+      '<button type="button" class="secondary" data-cancel>ยกเลิก</button>' +
+      '<button type="button" class="' + (danger ? 'danger' : '') + '" data-ok' + (requireText ? ' disabled' : '') + '>' + esc(okText) + '</button>' +
+      '</div>',
+      { title, onClose: () => finish(false) }
+    );
+    const ok = sheet.querySelector('[data-ok]');
+    const input = sheet.querySelector('#confirmTypeInput');
+    if (input) {
+      input.oninput = () => { ok.disabled = input.value.trim() !== requireText; };
+      input.focus();
+    }
+    sheet.querySelector('[data-cancel]').onclick = () => closeSheet();
+    ok.onclick = () => { finish(true); closeSheet(); };
+  });
+}
+
+// ---------- form sheet ----------
+// fields: [{ name, label, type: 'text'|'number'|'date'|'select'|'textarea', value, options:[{value,label}], required, placeholder }]
+// validate(values) คืนข้อความ error หรือ '' ถ้าผ่าน
+// onSubmit(values) คืน error message (string) ถ้าบันทึกไม่สำเร็จ หรือไม่คืนอะไรถ้าสำเร็จ
+export function formSheet({ title, fields, submitText = 'บันทึก', validate, onSubmit }) {
+  const html =
+    '<form class="sheet-form" novalidate>' + fields.map(fieldHtml).join('') +
+    '<div class="sheet-error error" role="alert"></div>' +
+    '<div class="sheet-actions">' +
+    '<button type="button" class="secondary" data-cancel>ยกเลิก</button>' +
+    '<button type="submit">' + esc(submitText) + '</button></div></form>';
+  const sheet = openSheet(html, { title });
+  const form = sheet.querySelector('form');
+  const errBox = sheet.querySelector('.sheet-error');
+  sheet.querySelector('[data-cancel]').onclick = () => closeSheet();
+  form.querySelector('input,select,textarea')?.focus();
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const values = Object.fromEntries(fields.map(f => [f.name, form.elements[f.name].value.trim()]));
+    const msg = validate?.(values) || '';
+    errBox.textContent = msg;
+    if (msg) return;
+    const btn = form.querySelector('[type=submit]');
+    btn.disabled = true;
+    btn.textContent = 'กำลังบันทึก...';
+    try {
+      const fail = await onSubmit(values);
+      if (fail) { errBox.textContent = fail; return; }
+      closeSheet();
+    } catch (err) {
+      errBox.textContent = errText(err);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = submitText;
+    }
+  };
+}
+
+function fieldHtml(f) {
+  const id = 'f_' + f.name;
+  const common = 'id="' + id + '" name="' + f.name + '"' + (f.required ? ' required' : '') +
+    (f.placeholder ? ' placeholder="' + esc(f.placeholder) + '"' : '');
+  let input;
+  if (f.type === 'select') {
+    input = '<select ' + common + '>' + f.options.map(o =>
+      '<option value="' + esc(o.value) + '"' + (String(o.value) === String(f.value) ? ' selected' : '') + '>' + esc(o.label) + '</option>'
+    ).join('') + '</select>';
+  } else if (f.type === 'textarea') {
+    input = '<textarea ' + common + ' rows="3">' + esc(f.value ?? '') + '</textarea>';
+  } else if (f.type === 'number') {
+    input = '<input ' + common + ' type="text" inputmode="decimal" value="' + esc(f.value ?? '') + '">';
+  } else {
+    input = '<input ' + common + ' type="' + (f.type || 'text') + '" value="' + esc(f.value ?? '') + '">';
+  }
+  return '<label class="sheet-field" for="' + id + '"><span>' + esc(f.label) + '</span>' + input + '</label>';
+}

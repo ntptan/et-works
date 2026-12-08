@@ -78,7 +78,7 @@ schema ทั้งหมดอยู่ใน `supabase/000_full_schema.sql` (�
 - member: เห็นและจัดการตารางงานของโปรเจกต์ที่ตัวเองอยู่ ไม่เห็นข้อมูลเงิน
 
 ## Phase
-- [ ] Phase 0 สร้าง Supabase ของตัวเองด้วย 000_full_schema.sql + แยกไฟล์ index.html ให้เป็นโครงสร้างใหม่ (ทำตาม UPGRADE_SPEC ขั้น 1)
+- [ ] Phase 0 สร้าง Supabase ของตัวเองด้วย 000_full_schema.sql + แยกไฟล์ index.html ให้เป็นโครงสร้างใหม่ (ทำตาม UPGRADE_SPEC ขั้น 1 — แยกไฟล์เสร็จแล้ว, รอใส่ค่าใน js/config.js + รัน 000_full_schema.sql ใน project ใหม่)
 - [ ] Phase 1 ฟีเจอร์หลักบนมือถือ
 - [ ] Phase 2 PWA
 - [ ] Phase 3 Web Push
