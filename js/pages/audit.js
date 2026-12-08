@@ -9,7 +9,8 @@ let rows = [];
 let names = new Map();   // user_id → email ของสมาชิก Project (ใช้แสดงชื่อในประวัติสมาชิก/คนไปหน้างาน)
 let token = 0;
 
-const TABLES = { transactions: 'รายการเงิน', work_schedules: 'งาน', project_members: 'สมาชิก', projects: 'Project' };
+const TABLES = { transactions: 'รายการเงิน', work_schedules: 'งาน', project_members: 'สมาชิก', projects: 'Project',
+  project_tasks: 'ขั้นตอนงาน', receivables: 'เงินค้างรับ' };
 const VERBS = { insert: 'เพิ่ม', update: 'แก้', delete: 'ลบ' };
 const short = email => (email || '').split('@')[0];
 const projectName = id => store.projects.find(p => p.id === id)?.name || 'Project ที่ถูกลบ';
@@ -33,6 +34,9 @@ const FIELDS = {
   attendees: ['คนไปหน้างาน (เดิม)'],
   role: ['สิทธิ์', v => (v === 'admin' ? 'Admin' : 'Member')],
   name: ['ชื่อ'], budget: ['งบ', v => money(v)],
+  status: ['สถานะ', v => ({ active: 'กำลังทำ', done: 'เสร็จแล้ว', open: 'ค้างรับ', received: 'ได้รับแล้ว' }[v] || v)],
+  title: ['ขั้นตอน'], done: ['เสร็จ', v => (v ? 'เสร็จ' : 'ยังไม่เสร็จ')],
+  due_date: ['ครบกำหนด', v => thaiDateShort(v)],
 };
 const show = (key, v) => (v === null || v === undefined || v === '' ? '–' : (FIELDS[key][1] || String)(v));
 
@@ -41,6 +45,8 @@ function subject(r) {
   const d = r.new_data || r.old_data || {};
   if (r.table_name === 'transactions') return `"${d.description || d.category || typeLabel(d.type)}" ${money(d.amount)}`;
   if (r.table_name === 'work_schedules') return `"${d.job_title || 'งาน'}" ${d.work_date ? thaiDateShort(d.work_date) : ''}`;
+  if (r.table_name === 'project_tasks') return `"${d.title || 'ขั้นตอน'}"`;
+  if (r.table_name === 'receivables') return `"${d.description || ''}" ${money(d.amount)}`;
   if (r.table_name === 'project_members') return short(names.get(d.user_id)) || 'ผู้ใช้';
   return `"${d.name || ''}"`;
 }

@@ -9,6 +9,7 @@ import { initMoney, reloadMoney, openQuickAdd } from './pages/money.js';
 import { createProject, createSampleProject } from './pages/projects.js';
 import { initSchedule, openNewJob, resetScheduleCache, goToDate } from './pages/schedule.js';
 import { renderSettings, openNewPassword } from './pages/settings.js';
+import { renderProjectPage } from './pages/project.js';
 import { initPwa } from './pwa.js';
 import { detachDeviceOnLogout } from './push.js';
 
@@ -52,6 +53,7 @@ function renderRoute(name) {
     initSchedule();
   }
   if (name === 'settings') renderSettings();
+  if (name === 'project') renderProjectPage();   // ตั้งชื่อหน้าเป็นชื่อ Project เอง
 }
 
 // ปุ่ม + : หน้าตารางงาน (หรือ member) = เพิ่มงาน, หน้าอื่น = เพิ่มรายการเงิน

@@ -3,6 +3,7 @@ import { sb } from '../supabase.js';
 import { store } from '../store.js';
 import { esc, money, toast, openSheet, closeSheet, confirmDialog, formSheet, errText } from '../ui.js';
 import { loadProjects, selectProject } from '../app.js';
+import { isDone, activeFirst } from '../progress.js';
 
 const toNumber = v => Number(String(v || 0).replace(/,/g, ''));
 const budgetValid = v => {
@@ -61,10 +62,10 @@ export async function deleteProject(p) {
 
 // sheet รายชื่อ Project ที่เป็น admin พร้อมปุ่มแก้ไข / ลบ
 export function openProjectManager() {
-  const mine = store.projects.filter(p => store.projectRoles.get(p.id) === 'admin');
+  const mine = activeFirst(store.projects.filter(p => store.projectRoles.get(p.id) === 'admin'));
   const rows = mine.map(p => `
     <div class="pm-row">
-      <div class="pm-info"><b>${esc(p.name)}</b><span class="muted">งบ ${money(p.budget)}</span></div>
+      <div class="pm-info"><b>${esc(p.name)}</b><span class="muted">งบ ${money(p.budget)}${isDone(p) ? ' · เสร็จแล้ว' : ''}</span></div>
       <button type="button" class="secondary small" data-edit="${esc(p.id)}">แก้ไข</button>
       <button type="button" class="ghost-danger small" data-del="${esc(p.id)}">ลบ</button>
     </div>`).join('') || '<p class="muted">ยังไม่มี Project</p>';

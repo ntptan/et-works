@@ -86,3 +86,4 @@ schema ทั้งหมดอยู่ใน `supabase/000_full_schema.sql` (�
 - [x] Phase 4 ใบเสร็จ + ตารางงาน (js/receipt.js, bucket receipts + migration 20261209100000 — ตารางงานใช้ attendee_ids ที่ทำไว้ในขั้น 5 แทน assignees)
 - [x] Phase 5 การเงินและรายงาน (js/tax.js, VAT/หัก ณ ที่จ่ายในฟอร์ม + สรุปภาษีในรายงาน, migration 20261210100000 — ไม่เพิ่มคอลัมน์ date เพราะใช้ created_at เป็นวันที่รายการอยู่แล้ว)
 - [x] Phase 6 backup + keep-alive + audit log (audit: js/pages/audit.js + migration 20261211100000 · backup: supabase/functions/backup + js/pages/backup.js + migration 20261212100000 · keep-alive: .github/workflows/keep-alive.yml — ทำงานเมื่อ merge เข้า branch หลัก · deploy backup + Vault แล้ว · migration 20261215100000 ให้สิทธิ์ service_role)
+- [x] ความคืบหน้า + สถานะ Project + เงินค้างรับ (js/pages/project.js, js/pages/receivables.js, js/progress.js, หน้า #/project?id=… · migration 20261217100000 รันแล้ว · cron แจ้งเงินค้างรับ 07:35 · backup รวมตารางใหม่แล้ว)

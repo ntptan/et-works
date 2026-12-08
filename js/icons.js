@@ -7,6 +7,8 @@ const PATHS = {
   close: '<path d="M18 6 6 18M6 6l12 12"/>',
   check: '<path d="M20 6 9 17l-5-5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  up: '<path d="m18 15-6-6-6 6"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
 };
 
 // icon('pin') → <svg class="ic" …>  (aria-hidden: ข้อความข้าง ๆ บอกความหมายอยู่แล้ว)

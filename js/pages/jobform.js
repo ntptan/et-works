@@ -3,6 +3,7 @@ import { sb } from '../supabase.js';
 import { icon } from '../icons.js';
 import { store, remember, recall } from '../store.js';
 import { esc, toISODate, parseDate, thaiDate, toast, openSheet, closeSheet, confirmDialog, errText } from '../ui.js';
+import { projectOptions as projectOpts, openProject } from '../progress.js';
 import { reloadSchedule, membersOf, attendeeNames, projectName, canEditJob, shortName, timeText } from './schedule.js';
 import { renderHome } from './home.js';
 
@@ -22,8 +23,7 @@ function timesOverlap(a, b) {
 }
 
 function formHtml(job, defaults) {
-  const projectOptions = store.projects.map(p =>
-    `<option value="${esc(p.id)}"${p.id === defaults.project ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
+  const projectOptions = projectOpts(store.projects, defaults.project);
   return `
   <form class="tx-form job-form" novalidate${job ? ' data-edit' : ''}>
     <label class="sheet-field"><span>Project</span><select name="project">${projectOptions}</select></label>
@@ -217,6 +217,7 @@ export function openJobDetail(j) {
       ${row('คนไป', esc(who))}
       ${row('หมายเหตุ', esc(j.note || '').replace(/\n/g, '<br>'))}
     </dl>
+    <button type="button" class="secondary block" data-project>ดูความคืบหน้า Project</button>
     <div class="sheet-actions">
       <button type="button" class="secondary" data-copy>คัดลอกไปวันอื่น</button>
       ${editable ? '<button type="button" data-edit>แก้ไข</button>' : ''}
@@ -224,6 +225,8 @@ export function openJobDetail(j) {
     ${editable ? '<button type="button" class="ghost-danger block" data-delete>ลบงานนี้</button>' : '<p class="muted small-note">แก้ไข/ลบได้เฉพาะคนสร้างงานหรือ Admin ของ Project</p>'}
   `, { title: j.job_title || 'งาน' });
   sheet.querySelector('[data-copy]').onclick = () => openJobForm(null, { copyFrom: j });
+  // ปิด sheet (history.back) ก่อน แล้วค่อยเปลี่ยนหน้า กันประวัติของปุ่มย้อนกลับสลับกัน
+  sheet.querySelector('[data-project]').onclick = () => { closeSheet(); setTimeout(() => openProject(j.project_id), 150); };
   sheet.querySelector('[data-edit]')?.addEventListener('click', () => openJobForm(j));
   sheet.querySelector('[data-delete]')?.addEventListener('click', () => deleteJob(j));
 }

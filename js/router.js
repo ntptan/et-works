@@ -8,6 +8,7 @@ export const ROUTES = {
   schedule: { area: 'scheduleArea', title: 'ตารางงาน', admin: false },
   report: { area: 'dashboardArea', title: 'รายงาน', admin: true },
   settings: { area: 'settingsArea', title: 'ตั้งค่า', admin: false },
+  project: { area: 'projectDetailArea', title: 'Project', admin: false },   // #/project?id=...
 };
 
 // ชื่อหน้าจากเวอร์ชันเก่าที่เคยจำไว้ใน localStorage
@@ -43,6 +44,8 @@ export function navigate(name, { replace = false } = {}) {
   if (!allowed(name)) name = defaultRoute();
   const hash = '#/' + name;
   if (location.hash === hash) { onRender(name); return; }
+  // เปิดแอปจากลิงก์ที่มีพารามิเตอร์ (เช่นแจ้งเตือน #/project?id=… หรือ #/schedule?date=…) → คงพารามิเตอร์ไว้
+  if (replace && routeFromHash() === name) { onRender(name); return; }
   if (replace) { history.replaceState(history.state, '', hash); onRender(name); }
   else location.hash = hash; // → hashchange → onRender
 }

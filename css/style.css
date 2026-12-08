@@ -324,7 +324,7 @@ button.link-btn { justify-self: center; background: transparent; color: var(--br
 .nav-add { transition: transform .25s var(--ease), opacity .2s; }
 @media (max-width: 899px) { .shell.fab-hidden .nav-add { transform: translateY(24px) scale(.6); opacity: 0; pointer-events: none; } }
 .nav-add-label { display: none; }
-.shell[data-page="settings"] .nav-add { display: none; }   /* ไม่บังรายการในตั้งค่า */
+.shell[data-page="settings"] .nav-add, .shell[data-page="project"] .nav-add { display: none; }   /* ไม่บังรายการในตั้งค่า */
 
 /* ---------- desktop ≥ 900px: sidebar ---------- */
 @media (min-width: 900px) {
@@ -950,3 +950,94 @@ body.sheet-lock { overflow: hidden; }
 /* วันที่แบบไทยใต้ช่องวันที่ในฟอร์ม (js/ui.js) */
 .date-hint { display: block; margin-top: 4px; font-size: var(--fs-xs); color: var(--muted); }
 .date-hint:empty { display: none; }
+
+/* =====================================================================
+   รายละเอียด Project: ความคืบหน้า / การเงิน / งาน  (js/pages/project.js)
+   ===================================================================== */
+.back-link { display: inline-flex; align-items: center; gap: 2px; min-height: var(--tap); margin: -8px 0 -8px -6px; color: var(--brand); text-decoration: none; font-size: var(--fs-md); justify-self: start; }
+.back-link .ic { width: 22px; height: 22px; }
+
+.progress-hero { display: grid; gap: 6px; padding: 18px; background: var(--surface); border-radius: var(--r-lg); }
+.progress-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.progress-value { font-size: 44px; font-weight: 700; letter-spacing: -.035em; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.progress-track { display: block; height: 10px; border-radius: 99px; background: var(--fill); overflow: hidden; }
+.progress-track > i { display: block; height: 100%; width: 0; border-radius: 99px; background: var(--brand); transition: width .5s var(--ease); }
+.progress-track.is-complete > i { background: var(--income); }
+.progress-track.is-small { height: 6px; }
+.progress-hero .small-note { font-size: var(--fs-xs); }
+.status-pill { padding: 3px 10px; border-radius: 99px; font-size: var(--fs-xs); font-weight: 600; background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand); }
+.status-pill.is-done { background: color-mix(in srgb, var(--income) 16%, transparent); color: var(--income); }
+
+.pd-tabs button[aria-checked="true"] { background: var(--surface); font-weight: 600; box-shadow: 0 3px 8px rgb(0 0 0 / .12), 0 1px 1px rgb(0 0 0 / .04); }
+.pd-pane { display: grid; gap: 12px; }
+.pd-loading, .pd-note { padding: 4px; }
+.pd-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 8px; }
+.pd-status-btn { margin-top: 8px; }
+.pd-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pd-stats .stat b { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.pd-stats .stat span { font-size: var(--fs-xs); color: var(--muted); }
+.alert.is-ok::before { content: "✓"; background: var(--income); }
+
+/* ขั้นตอนงาน: วงกลมติ๊ก + ชื่อ */
+.task-list { list-style: none; margin: 0; padding: 0; background: var(--surface); border-radius: var(--r-md); overflow: hidden; }
+.task-row { position: relative; display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; align-items: center; }
+.task-row + .task-row::before { content: ""; position: absolute; top: 0; left: 52px; right: 0; border-top: .5px solid var(--line); }
+.task-check { width: 52px; min-height: 52px; padding: 0; display: grid; place-items: center; background: transparent; border-radius: 0; color: transparent; }
+.task-check .ic { width: 26px; height: 26px; padding: 4px; border-radius: 50%; border: 2px solid var(--muted); stroke-width: 3; transition: background .15s, border-color .15s, color .15s; box-sizing: border-box; }
+.task-row.is-done .task-check .ic { background: var(--income); border-color: var(--income); color: #fff; }
+.task-check:active:not(:disabled) { transform: scale(.9); opacity: 1; }
+.task-body { display: grid; gap: 2px; min-height: 52px; padding: 10px 16px 10px 0; background: transparent; color: var(--ink); border-radius: 0; text-align: left; font-weight: 400; }
+.task-body:active:not(:disabled) { transform: none; opacity: 1; background: var(--press); }
+.task-title { font-weight: 500; overflow-wrap: anywhere; }
+.task-row.is-done .task-title { color: var(--muted); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent); }
+.task-meta, .task-note { font-size: var(--fs-xs); color: var(--muted); overflow-wrap: anywhere; }
+.task-note { color: var(--ink); opacity: .75; }
+.task-move { display: flex; padding-right: 4px; }
+.task-move .icon-btn { width: 44px; min-height: 44px; }
+.task-move .ic { width: 22px; height: 22px; }
+.template-list { display: grid; gap: 8px; width: 100%; }
+.template-list button { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.template-list small { color: var(--muted); font-weight: 400; }
+.pd-empty { justify-items: stretch; }
+
+/* แถวความคืบหน้าในหน้าหลัก */
+.progress-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.progress-label { font-size: var(--fs-xs); font-weight: 600; color: var(--brand); white-space: nowrap; }
+.home-projects-empty { padding: 14px 16px; }
+.done-box { background: var(--surface); border-radius: var(--r-md); }
+.done-box > summary { min-height: var(--tap); display: flex; align-items: center; padding: 0 16px; font-weight: 600; color: var(--brand); cursor: pointer; list-style: none; }
+.done-box > summary::-webkit-details-marker { display: none; }
+.done-box > summary::after { content: ""; margin-left: auto; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .2s; }
+.done-box[open] > summary::after { transform: rotate(-135deg); }
+.done-box > .home-projects, .done-box > .recv-list { border-top: .5px solid var(--line); border-radius: 0 0 var(--r-md) var(--r-md); }
+
+/* เงินค้างรับ */
+.recv-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; width: 100%; padding: 14px 40px 14px 16px; position: relative;
+  background: var(--surface); color: var(--ink); border-radius: var(--r-md); text-align: left; font-weight: 400; }
+.recv-card::after { content: ""; position: absolute; right: 16px; top: 50%; width: 8px; height: 8px; border: solid var(--muted); border-width: 2px 2px 0 0; transform: translateY(-50%) rotate(45deg); opacity: .6; }
+.recv-card:active:not(:disabled) { transform: none; opacity: 1; background: var(--press); }
+.recv-card-main { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; min-width: 0; }
+.recv-card-main b { font-size: var(--fs-lg); color: var(--income); font-variant-numeric: tabular-nums; }
+.recv-card-note { font-size: var(--fs-xs); color: var(--muted); }
+.recv-due { color: var(--loss); font-weight: 600; }
+.recv-today { color: var(--warn); font-weight: 600; }
+.recv-list { list-style: none; margin: 0; padding: 0; background: var(--surface); border-radius: var(--r-md); overflow: hidden; }
+.sheet .recv-list { background: var(--fill); }
+.recv-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding-right: 12px; }
+.recv-row + .recv-row::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; border-top: .5px solid var(--line); }
+.recv-body { display: grid; gap: 2px; min-height: 56px; padding: 10px 0 10px 16px; background: transparent; color: var(--ink); border-radius: 0; text-align: left; font-weight: 400; }
+.recv-body:active:not(:disabled) { transform: none; opacity: 1; background: var(--press); }
+.recv-title { font-weight: 500; overflow-wrap: anywhere; }
+.recv-meta { font-size: var(--fs-xs); color: var(--muted); overflow-wrap: anywhere; }
+.recv-side { display: grid; justify-items: end; gap: 4px; }
+.recv-side b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.recv-row.is-late { box-shadow: inset 3px 0 0 var(--loss); }
+.recv-row.is-today { box-shadow: inset 3px 0 0 var(--warn); }
+.recv-row.is-received .recv-side b { color: var(--muted); }
+.recv-summary { font-size: var(--fs-sm); }
+.receive-amount { font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.job-time small { display: block; font-weight: 400; color: var(--muted); }
+@media (hover: hover) and (pointer: fine) {
+  .task-body:hover, .recv-body:hover, .recv-card:hover { background: var(--press); }
+}
+:is(.pd-pane, .progress-hero, .pd-stats, .template-list, .recv-card-main) > * { min-width: 0; }

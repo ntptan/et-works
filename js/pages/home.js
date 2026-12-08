@@ -6,18 +6,22 @@ import { $, esc, skeletonRows, emptyState, money, signedMoney, setMoneyColor, to
 import { loadProjectTotals } from './report.js';
 import { showPage } from '../app.js';
 import { goToDate } from './schedule.js';
-import { openMoneyFor, txRow } from './money.js';
+import { txRow } from './money.js';
+import { isDone, loadTaskStats, percentOf, progressText, openProject, loadOpenReceivables, dueInfo } from '../progress.js';
+import { openAllReceivables } from './receivables.js';
 import { openTxForm } from './txform.js';
 
 const BUDGET_WARN = 80;
 const BUDGET_OVER = 100;
 let recent = [];
+let taskStats = new Map();   // project_id → { total, done }
 
 export async function renderHome() {
   if (!sb || !store.user) return;
   renderGreeting();
   showLoading();
-  const { rows, error } = await loadProjectTotals();
+  const [{ rows, error }, { stats }] = await Promise.all([loadProjectTotals(), loadTaskStats()]);
+  taskStats = stats;
   $('homeArea').querySelector('.hero').classList.remove('is-loading');
   if (error) {
     $('homeAlerts').innerHTML = `<p class="alert is-over">โหลดยอดรวมไม่สำเร็จ: ${esc(errText(error))}</p>`;
@@ -27,7 +31,7 @@ export async function renderHome() {
   renderTotals(rows);
   renderAlerts(rows);
   renderProjects(rows);
-  await Promise.all([renderJobs(), renderRecent()]);
+  await Promise.all([renderJobs(), renderRecent(), renderReceivables()]);
 }
 
 // ครั้งแรกที่เปิด: แสดงโครงร่างแทน ฿0 ที่จะกระโดดเป็นตัวเลขจริง
@@ -98,18 +102,56 @@ function budgetText(x) {
 
 function renderProjects(rows) {
   const sorted = [...rows].sort((a, b) => (b.income + b.expense + b.investment) - (a.income + a.expense + a.investment));
-  $('homeProjectList').innerHTML = sorted.map(x => {
+  const active = sorted.filter(x => !isDone(x.project));
+  const done = sorted.filter(x => isDone(x.project));
+  $('homeProjectList').innerHTML = active.map(projectRow).join('') ||
+    '<p class="muted home-projects-empty">ไม่มี Project ที่กำลังทำ</p>';
+  $('homeDoneBox').classList.toggle('hidden', !done.length);
+  $('homeDoneCount').textContent = String(done.length);
+  $('homeDoneList').innerHTML = done.map(projectRow).join('');
+  for (const id of ['homeProjectList', 'homeDoneList']) {
+    $(id).querySelectorAll('[data-project-id]').forEach(b => b.onclick = () => openProject(b.dataset.projectId));
+  }
+}
+
+// แถว Project: ชื่อ + กำไร · แถบความคืบหน้า (ถ้ามีขั้นตอนงาน ไม่งั้นแถบค่าใช้จ่าย/รายรับ) · ตัวเลขเงิน
+function projectRow(x) {
+  const loss = x.profit < 0;
+  const s = taskStats.get(x.project.id);
+  const pct = percentOf(s);
+  let bar;
+  if (pct !== null) {
+    bar = `<span class="progress-line"><span class="progress-track is-small${pct === 100 ? ' is-complete' : ''}" aria-hidden="true"><i style="width:${pct}%"></i></span>
+      <span class="progress-label">${esc(progressText(s))}</span></span>`;
+  } else {
     const base = investOnly(x) ? x.investment : x.income;
     const ratio = base > 0 ? x.expense / base : (x.expense > 0 ? 1 : 0);
-    const loss = x.profit < 0;
     const barClass = investOnly(x) ? ' is-invest' : loss ? ' is-loss' : '';
-    return `<button type="button" class="home-project" data-money-project="${esc(x.project.id)}">
+    bar = `<span class="cost-bar${barClass}" aria-hidden="true"><i style="width:${Math.min(100, ratio * 100).toFixed(1)}%"></i></span>`;
+  }
+  return `<button type="button" class="home-project" data-project-id="${esc(x.project.id)}">
       <span class="home-project-head"><b>${esc(x.project.name || 'Project')}</b>
         <span class="profit ${loss ? 'profit-negative' : 'profit-positive'}">${signedMoney(x.profit)}</span></span>
-      <span class="cost-bar${barClass}" aria-hidden="true"><i style="width:${Math.min(100, ratio * 100).toFixed(1)}%"></i></span>
+      ${bar}
       <small>${costText(x)}${budgetText(x)}</small></button>`;
-  }).join('');
-  $('homeProjectList').querySelectorAll('[data-money-project]').forEach(b => b.onclick = () => openMoneyFor(b.dataset.moneyProject));
+}
+
+// ---------- เงินค้างรับ (การ์ดใต้ยอดรวม) ----------
+async function renderReceivables() {
+  const { rows, error } = await loadOpenReceivables();
+  const card = $('homeRecv');
+  if (error || !rows.length) { card.classList.add('hidden'); return; }
+  const total = rows.reduce((s, r) => s + Number(r.amount), 0);
+  const late = rows.filter(r => dueInfo(r).cls === 'is-late').length;
+  const today = rows.filter(r => dueInfo(r).cls === 'is-today').length;
+  $('homeRecvTotal').textContent = money(total);
+  $('homeRecvNote').innerHTML = [
+    `${rows.length} รายการ`,
+    today ? `<span class="recv-today">ครบกำหนดวันนี้ ${today}</span>` : '',
+    late ? `<span class="recv-due">เลยกำหนด ${late}</span>` : '',
+  ].filter(Boolean).join(' · ');
+  card.classList.remove('hidden');
+  card.onclick = () => openAllReceivables({ onSaved: renderHome });
 }
 
 // ---------- งานวันนี้และพรุ่งนี้ (ทุก Project) ----------

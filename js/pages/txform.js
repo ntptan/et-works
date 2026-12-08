@@ -4,6 +4,7 @@ import { sb } from '../supabase.js';
 import { icon } from '../icons.js';
 import { store, remember, recall } from '../store.js';
 import { esc, money, toISODate, toast, openSheet, closeSheet, confirmDialog, errText } from '../ui.js';
+import { projectOptions as projectOpts, activeFirst } from '../progress.js';
 import { reloadMoney } from './money.js';
 import { renderHome } from './home.js';
 import { VAT_RATE, WHT_RATES, round2, vatFromGross, whtFromBase, isMissingTaxColumn, TAX_SETUP_MSG } from '../tax.js';
@@ -45,8 +46,7 @@ function categoriesFor(type, extra) {
 }
 
 function formHtml(tx, projects, defaults) {
-  const projectOptions = projects.map(p =>
-    `<option value="${esc(p.id)}"${p.id === defaults.project ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
+  const projectOptions = projectOpts(projects, defaults.project);
   const descOptions = [...(history?.desc || [])].slice(0, 200).map(d => `<option value="${esc(d)}">`).join('');
   return `
   <form class="tx-form" novalidate${tx ? ' data-edit' : ''}>
@@ -99,7 +99,7 @@ export async function openTxForm(tx = null, { projectId } = {}) {
   // ใบเสร็จ: path = ไฟล์เดิมใน Storage, file = ไฟล์ใหม่ที่เตรียมไว้ (ยังไม่อัปโหลด), removed = กดลบไฟล์เดิม
   const receipt = { path: tx?.receipt_path || null, file: null, preview: null, removed: false };
   const defaults = {
-    project: tx?.project_id || pick(projectId) || pick(lastProject) || pick(store.currentProject?.id) || projects[0].id,
+    project: tx?.project_id || pick(projectId) || pick(lastProject) || pick(store.currentProject?.id) || activeFirst(projects)[0].id,
     date: tx ? toISODate(new Date(tx.created_at)) : toISODate(new Date()),
   };
 
