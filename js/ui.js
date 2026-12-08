@@ -36,6 +36,8 @@ export function thaiDateShort(s) {
 export function errText(error) {
   const m = error?.message || String(error || '');
   if (/failed to fetch|network/i.test(m)) return 'เชื่อมต่ออินเทอร์เน็ตไม่ได้ กรุณาลองใหม่';
+  // ฐานข้อมูลยังไม่ได้ติดตั้ง (ยังไม่ได้รัน supabase/setup_all.sql ใน Supabase)
+  if (/could not find the (table|function)|relation .* does not exist/i.test(m)) return 'ฐานข้อมูลยังไม่พร้อม — ผู้ดูแลระบบต้องรันไฟล์ supabase/setup_all.sql ใน Supabase SQL Editor ก่อน';
   if (/row-level security|permission denied/i.test(m)) return 'คุณไม่มีสิทธิ์ทำรายการนี้';
   if (/invalid login credentials/i.test(m)) return 'Email หรือรหัสผ่านไม่ถูกต้อง';
   if (/email not confirmed/i.test(m)) return 'ยังไม่ได้ยืนยัน Email กรุณาตรวจสอบกล่องจดหมาย';
