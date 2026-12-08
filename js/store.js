@@ -9,8 +9,6 @@ export const store = {
   currentPage: 'home',
 };
 
-export const PAGES_ADMIN = ['home', 'records', 'dashboard', 'schedule'];
-
 // เก็บ/อ่านค่าที่จำไว้ต่อ user
 export function remember(key, value) {
   if (store.user?.id) localStorage.setItem('etworks_' + key + '_' + store.user.id, value);

@@ -144,7 +144,7 @@ function renderDayJobs() {
   $('selectedTitle').textContent = thaiDate(selectedDate);
   $('dayCount').textContent = list.length + ' งาน';
   if (!list.length) {
-    $('dayJobs').innerHTML = '<div class="empty">วันนี้ยังไม่มีงาน<br><span class="muted">เพิ่มงานได้จากแบบฟอร์มด้านล่าง</span></div>';
+    $('dayJobs').innerHTML = '<div class="empty">วันนี้ยังไม่มีงาน<br><span class="muted">กดปุ่ม + เพื่อเพิ่มงาน</span></div>';
     return;
   }
   $('dayJobs').innerHTML = list.map(j =>
@@ -164,7 +164,7 @@ function resetForm(clearMessage = true) {
   $('jobForm').reset();
   renderAttendeeChoices([]);
   $('workDate').value = selectedDate;
-  $('formTitle').textContent = '＋ จองวัน / เพิ่มงาน';
+  $('formTitle').textContent = 'เพิ่มงาน';
   $('saveJob').textContent = 'บันทึกงาน';
   $('cancelEdit').style.display = 'none';
   if (clearMessage) $('formMsg').textContent = '';
@@ -183,12 +183,12 @@ function editJob(id) {
   $('startTime').value = j.start_time || '';
   $('endTime').value = j.end_time || '';
   $('jobNote').value = j.note || '';
-  $('formTitle').textContent = '✏️ แก้ไขงาน';
+  $('formTitle').textContent = 'แก้ไขงาน';
   $('saveJob').textContent = 'บันทึกการแก้ไข';
   $('cancelEdit').style.display = 'inline-block';
   renderCalendar();
   renderDayJobs();
-  $('jobForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('formTitle').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 async function saveJob(e) {
@@ -229,6 +229,13 @@ async function deleteJob(id) {
 }
 
 export function isScheduleReady() { return ready; }
+
+// ปุ่ม + บนหน้าตารางงาน: เลื่อนไปฟอร์มเพิ่มงาน
+export function focusJobForm() {
+  resetForm();
+  $('formTitle').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  $('jobTitle').focus({ preventScroll: true });
+}
 
 export async function initSchedule() {
   if (ready) return;

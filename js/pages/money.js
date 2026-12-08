@@ -5,6 +5,7 @@ import { store } from '../store.js';
 import { $, esc, money, signedMoney, setMoneyColor, toISODate, toast, confirmDialog, formSheet, errText } from '../ui.js';
 import { loadProjects, selectProject } from '../app.js';
 import { renderDashboard } from './report.js';
+import { renderHome } from './home.js';
 
 const trashIcon = '<svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13M10 11v5M14 11v5"/></svg>';
 let txCache = [];
@@ -104,6 +105,45 @@ async function deleteTransaction(id) {
   if (error) return toast('ลบรายการไม่สำเร็จ: ' + errText(error), 'error');
   toast('ลบรายการแล้ว', 'success');
   await refresh();
+}
+
+// ปุ่ม + : เพิ่มรายการเงินแบบเร็ว (ฟอร์มเต็มพร้อมชิปหมวดหมู่ทำในขั้น 3)
+export function openQuickAdd() {
+  const adminProjects = store.projects.filter(p => store.projectRoles.get(p.id) === 'admin');
+  if (!adminProjects.length) return toast('สร้าง Project ก่อน แล้วค่อยบันทึกรายการ', 'error');
+  const current = adminProjects.find(p => p.id === store.currentProject?.id) || adminProjects[0];
+  formSheet({
+    title: 'เพิ่มรายการเงิน',
+    fields: [
+      { name: 'type', label: 'ประเภท', type: 'select', value: localStorage.getItem('etworks_last_type') || 'expense', options: [{ value: 'expense', label: 'ค่าใช้จ่าย' }, { value: 'income', label: 'เงินเข้า' }] },
+      { name: 'amount', label: 'จำนวนเงิน (บาท)', type: 'number', placeholder: '0.00', required: true },
+      { name: 'project', label: 'Project', type: 'select', value: current.id, options: adminProjects.map(p => ({ value: p.id, label: p.name })) },
+      { name: 'description', label: 'รายละเอียด', placeholder: 'เช่น ซื้อสายไฟ' },
+      { name: 'category', label: 'หมวดหมู่', placeholder: 'เช่น อุปกรณ์' },
+      { name: 'date', label: 'วันที่', type: 'date', value: toISODate(new Date()) },
+    ],
+    validate: v => {
+      const n = Number(v.amount.replace(/,/g, ''));
+      return Number.isFinite(n) && n > 0 ? '' : 'กรุณากรอกจำนวนเงินมากกว่า 0';
+    },
+    onSubmit: async v => {
+      const isToday = v.date === toISODate(new Date());
+      const { error } = await sb.from('transactions').insert({
+        project_id: v.project, type: v.type, amount: Number(v.amount.replace(/,/g, '')),
+        description: v.description, category: v.category, note: '',
+        user_id: store.user.id, recorded_by: store.user.email,
+        // วันนี้ = เวลาปัจจุบัน, วันอื่น = 12:00
+        created_at: isToday ? new Date().toISOString() : new Date(v.date + 'T12:00:00').toISOString(),
+      });
+      if (error) return 'บันทึกไม่สำเร็จ: ' + errText(error);
+      localStorage.setItem('etworks_last_type', v.type);
+      toast('บันทึกรายการแล้ว', 'success');
+      if (v.project === store.currentProject?.id) await refresh();
+      if (store.currentPage === 'home') renderHome();
+    },
+  });
+  // focus ช่องจำนวนเงินทันที
+  document.getElementById('f_amount')?.focus();
 }
 
 // ---------- Project ----------

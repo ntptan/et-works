@@ -24,7 +24,7 @@ function chartItem(item, maxExpense, maxAbsProfit) {
   const expenseWidth = maxExpense > 0 ? (item.expense / maxExpense) * 100 : 0;
   const profitWidth = maxAbsProfit > 0 ? (Math.abs(item.profit) / maxAbsProfit) * 50 : 0;
   const profitLeft = item.profit >= 0 ? 50 : 50 - profitWidth;
-  const profitColor = item.profit > 0 ? '#059669' : item.profit < 0 ? '#dc2626' : '#9ca3af';
+  const profitColor = item.profit > 0 ? 'var(--income)' : item.profit < 0 ? 'var(--loss)' : 'var(--muted)';
   const profitClass = item.profit >= 0 ? 'profit-positive' : 'profit-negative';
   return `<section class="project-chart-item">
       <div class="project-chart-head">

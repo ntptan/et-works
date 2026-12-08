@@ -1,11 +1,12 @@
 // จุดเริ่มต้นของแอป: auth, โหลด project/สิทธิ์, สลับหน้า
 import { sb } from './supabase.js';
-import { store, PAGES_ADMIN, remember, recall } from './store.js';
+import { store, remember, recall } from './store.js';
 import { $, toast, errText } from './ui.js';
+import { ROUTES, startRouter, navigate, initialRoute } from './router.js';
 import { renderHome } from './pages/home.js';
 import { renderDashboard } from './pages/report.js';
-import { initMoney, refresh, createProject, createSampleProject } from './pages/money.js';
-import { initSchedule, loadScheduleProject, loadTeamMembers, isScheduleReady } from './pages/schedule.js';
+import { initMoney, refresh, createProject, createSampleProject, openQuickAdd } from './pages/money.js';
+import { initSchedule, loadScheduleProject, loadTeamMembers, isScheduleReady, focusJobForm } from './pages/schedule.js';
 
 let mode = 'login';
 let loadedUserId = null;
@@ -15,20 +16,41 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function authMsg(t) { $('authMsg').textContent = t || ''; }
 
 // ---------- สลับหน้า ----------
-export function showPage(page) {
-  if (!store.isAdmin && page !== 'schedule') page = 'schedule';
-  store.currentPage = page;
-  remember('page', page);
-  const tabs = { home: 'homeTab', records: 'recordsTab', dashboard: 'dashboardTab', schedule: 'scheduleTab' };
-  const areas = { home: 'homeArea', records: 'projectArea', dashboard: 'dashboardArea', schedule: 'scheduleArea' };
-  for (const key of PAGES_ADMIN) {
-    $(areas[key]).classList.toggle('hidden', key !== page);
-    $(tabs[key]).classList.toggle('secondary', key !== page);
-    if (key !== 'schedule') $(tabs[key]).classList.toggle('hidden', !store.isAdmin);
+// ใช้จากหน้าอื่น: ไปหน้าที่ต้องการผ่าน router
+export function showPage(page) { navigate(page); }
+
+// router เรียกฟังก์ชันนี้ทุกครั้งที่ hash เปลี่ยน
+function renderRoute(name) {
+  for (const [key, r] of Object.entries(ROUTES)) $(r.area).classList.toggle('hidden', key !== name);
+  document.querySelectorAll('.nav-item').forEach(a => {
+    if (a.dataset.route === name) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+  $('pageTitle').textContent = ROUTES[name].title;
+  document.title = ROUTES[name].title + ' · ET Works';
+  $('fabAdd').setAttribute('aria-label', name === 'schedule' || !store.isAdmin ? 'เพิ่มงาน' : 'เพิ่มรายการเงิน');
+  window.scrollTo(0, 0);
+  if (name === 'home') renderHome();
+  if (name === 'report') renderDashboard();
+  if (name === 'schedule') initSchedule();
+}
+
+// ปุ่ม + : หน้าตารางงาน (หรือ member) = เพิ่มงาน, หน้าอื่น = เพิ่มรายการเงิน
+async function onAdd() {
+  if (store.currentPage === 'schedule' || !store.isAdmin) {
+    if (store.currentPage !== 'schedule') navigate('schedule');
+    await initSchedule();
+    focusJobForm();
+    return;
   }
-  if (page === 'home') renderHome();
-  if (page === 'dashboard') renderDashboard();
-  if (page === 'schedule') initSchedule();
+  openQuickAdd();
+}
+
+// เมนูตามสิทธิ์: member เห็นแค่ตารางงาน + ตั้งค่า
+function renderNavForRole() {
+  document.querySelectorAll('.nav-item[data-admin]').forEach(a => a.classList.toggle('hidden', !store.isAdmin));
+  $('app').classList.toggle('is-member', !store.isAdmin);
+  $('fabAdd').querySelector('.nav-add-label').textContent = store.isAdmin ? 'เพิ่มรายการ' : 'เพิ่มงาน';
 }
 
 // ---------- Project ----------
@@ -67,7 +89,8 @@ export async function loadProjects() {
     store.currentProjectRole = null;
     $('projectName').textContent = 'ยังไม่มี Project ที่ได้รับมอบหมาย';
     renderAdminTools();
-    showPage(store.isAdmin ? 'home' : 'schedule');
+    renderNavForRole();
+    navigate(initialRoute(), { replace: true });
     return;
   }
   store.projects.forEach(p => {
@@ -80,10 +103,9 @@ export async function loadProjects() {
   const chosen = store.projects.find(p => p.id === saved) || store.projects[0];
   sel.value = chosen.id;
   await selectProject(chosen.id);
-  // ลิงก์เก่า schedule.html ส่งมาที่ #/schedule
-  const savedPage = location.hash === '#/schedule' ? 'schedule' : recall('page');
-  const allowed = store.isAdmin ? PAGES_ADMIN : ['schedule'];
-  showPage(allowed.includes(savedPage) ? savedPage : (store.isAdmin ? 'home' : 'schedule'));
+  renderNavForRole();
+  // ลิงก์เก่า schedule.html ส่งมาที่ #/schedule ก็ใช้ได้
+  navigate(initialRoute(), { replace: true });
 }
 
 async function addTeamMember() {
@@ -111,6 +133,8 @@ function setMode(m) {
   $('authBtn').textContent = login ? 'เข้าสู่ระบบ' : 'สมัครสมาชิก';
   $('loginTab').classList.toggle('secondary', !login);
   $('signupTab').classList.toggle('secondary', login);
+  $('loginTab').setAttribute('aria-pressed', String(login));
+  $('signupTab').setAttribute('aria-pressed', String(!login));
   $('password').autocomplete = login ? 'current-password' : 'new-password';
   $('password').setAttribute('minlength', '6');
   authMsg('');
@@ -171,8 +195,12 @@ function renderAuth() {
   const u = store.user;
   $('auth').classList.toggle('hidden', !!u);
   $('app').classList.toggle('hidden', !u);
-  $('userBox').classList.toggle('hidden', !u);
-  $('userEmail').textContent = u ? (u.email || 'Signed in') : '';
+  const email = u?.email || '';
+  const initial = email ? email[0] : '';
+  $('userEmail').textContent = email;
+  $('avatarBtn').textContent = initial;
+  $('settingsAvatar').textContent = initial;
+  if (u) $('avatarBtn').setAttribute('aria-label', 'ตั้งค่าบัญชี ' + email);
 }
 
 async function syncSignedInUser(nextUser) {
@@ -201,10 +229,9 @@ function bindEvents() {
     if (error) toast('ออกจากระบบไม่สำเร็จ: ' + errText(error), 'error');
   };
   $('addTeamMemberBtn').onclick = addTeamMember;
-  $('homeTab').onclick = () => showPage('home');
-  $('recordsTab').onclick = () => showPage('records');
-  $('dashboardTab').onclick = () => showPage('dashboard');
+  $('fabAdd').onclick = onAdd;
   initMoney();
+  startRouter(renderRoute);
 
   // ปุ่มที่ใช้ data-go="page" / data-action="..." ใน index.html
   const actions = { createProject, createSampleProject };
@@ -222,15 +249,10 @@ function bindEvents() {
       if (store.currentProject) remember('project', store.currentProject.id);
     }
   });
-  window.addEventListener('pageshow', () => {
-    const saved = recall('page');
-    if (store.user && PAGES_ADMIN.includes(saved) && saved !== store.currentPage) showPage(saved);
-  });
 }
 
 function init() {
   if (!sb) {
-    $('userBox').classList.add('hidden');
     authMsg('ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase — ผู้ดูแลระบบต้องใส่ค่าในไฟล์ js/config.js');
     $('authBtn').disabled = true;
     return;
