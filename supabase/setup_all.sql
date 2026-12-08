@@ -1,0 +1,805 @@
+-- =====================================================================
+-- ET Works — ติดตั้งฐานข้อมูลทั้งหมดในครั้งเดียว (สำหรับ Supabase project ใหม่)
+-- วิธีใช้: Supabase Dashboard → SQL Editor → New query → วางทั้งไฟล์ → Run
+-- รันซ้ำได้ ไม่ทำข้อมูลหาย
+--
+-- ไฟล์นี้สร้างจากการต่อไฟล์ต่อไปนี้ตามลำดับ (อย่าแก้ไฟล์นี้ตรง ๆ — แก้ที่ไฟล์ต้นทาง):
+--   supabase/000_full_schema.sql
+--   supabase/migrations/20261208100000_push_notifications.sql
+--   supabase/migrations/20261209100000_receipts.sql
+--   supabase/migrations/20261210100000_tax_fields.sql
+--   supabase/migrations/20261211100000_audit_log.sql
+--   supabase/migrations/20261212100000_backups.sql
+-- ไม่รวมไฟล์เก่า 202611110001_* และ 20261208020*_* (รวมอยู่ใน 000_full_schema.sql แล้ว)
+-- =====================================================================
+
+
+-- #####################################################################
+-- ##### supabase/000_full_schema.sql
+-- #####################################################################
+
+-- =====================================================================
+-- ET Works — สร้างฐานข้อมูลทั้งหมดใน Supabase project ใหม่ (ของตัวเอง)
+-- วิธีใช้: Supabase Dashboard → SQL Editor → New query → วางทั้งไฟล์ → Run
+-- รันครั้งเดียวกับ project ใหม่ (รันซ้ำได้ ไม่ทำข้อมูลหาย)
+-- ไม่ต้องรันไฟล์ใน supabase/migrations/ ของ repo เดิมอีก — ไฟล์นี้รวมไว้หมดแล้ว
+-- =====================================================================
+
+-- ---------- ตาราง ----------
+create table if not exists public.projects (
+  id          uuid primary key default gen_random_uuid(),
+  name        text not null,
+  budget      numeric(14,2) not null default 0 check (budget >= 0),
+  created_by  uuid references auth.users(id) on delete set null default auth.uid(),
+  created_at  timestamptz not null default now()
+);
+
+create table if not exists public.project_members (
+  project_id  uuid not null references public.projects(id) on delete cascade,
+  user_id     uuid not null references auth.users(id) on delete cascade,
+  role        text not null default 'member' check (role in ('admin','member')),
+  created_at  timestamptz not null default now(),
+  primary key (project_id, user_id)
+);
+create index if not exists project_members_user_idx on public.project_members(user_id);
+
+create table if not exists public.transactions (
+  id          uuid primary key default gen_random_uuid(),
+  project_id  uuid not null references public.projects(id) on delete cascade,
+  type        text not null check (type in ('income','expense')),
+  description text,
+  amount      numeric(14,2) not null check (amount > 0),
+  category    text,
+  note        text,
+  user_id     uuid references auth.users(id) on delete set null default auth.uid(),
+  recorded_by text,
+  created_at  timestamptz not null default now()
+);
+create index if not exists transactions_project_created_idx on public.transactions(project_id, created_at desc);
+
+create table if not exists public.work_schedules (
+  id           uuid primary key default gen_random_uuid(),
+  project_id   uuid not null references public.projects(id) on delete cascade,
+  work_date    date not null,
+  job_title    text not null,
+  work_type    text,
+  work_site    text,
+  start_time   time,
+  end_time     time,
+  attendees    text,
+  attendee_ids uuid[] not null default '{}',
+  note         text,
+  created_by   uuid not null references auth.users(id) default auth.uid(),
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now()
+);
+create index if not exists work_schedules_project_date_idx on public.work_schedules(project_id, work_date);
+create index if not exists work_schedules_date_idx on public.work_schedules(work_date);
+
+-- ---------- helper functions (ใช้ใน RLS) ----------
+create or replace function public.is_project_member(p_project_id uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$ select exists (select 1 from public.project_members pm
+                     where pm.project_id = p_project_id and pm.user_id = (select auth.uid())); $$;
+
+create or replace function public.is_project_admin(p_project_id uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $$ select exists (select 1 from public.project_members pm
+                     where pm.project_id = p_project_id and pm.user_id = (select auth.uid()) and pm.role = 'admin'); $$;
+
+create or replace function public.is_any_project_admin()
+returns boolean language sql stable security definer set search_path = ''
+as $$ select exists (select 1 from public.project_members pm
+                     where pm.user_id = (select auth.uid()) and pm.role = 'admin'); $$;
+
+-- ---------- RPC ที่หน้าเว็บเรียก ----------
+-- สร้าง project: ต้องเป็น admin อยู่แล้ว ยกเว้นยังไม่มี admin เลยในระบบ (คนแรกที่สร้าง = admin คนแรก)
+create or replace function public.create_project_for_admin(p_name text, p_budget numeric default 0)
+returns public.projects language plpgsql security definer set search_path = ''
+as $$
+declare v_project public.projects;
+begin
+  if auth.uid() is null then raise exception 'กรุณาเข้าสู่ระบบก่อน'; end if;
+  if not public.is_any_project_admin()
+     and exists (select 1 from public.project_members where role = 'admin') then
+    raise exception 'เฉพาะ Admin เท่านั้นที่สร้าง Project ได้';
+  end if;
+  if nullif(trim(p_name), '') is null then raise exception 'กรุณาระบุชื่อ Project'; end if;
+
+  insert into public.projects(name, budget, created_by)
+  values (trim(p_name), greatest(coalesce(p_budget, 0), 0), auth.uid())
+  returning * into v_project;
+
+  insert into public.project_members(project_id, user_id, role)
+  values (v_project.id, auth.uid(), 'admin');
+
+  -- ผู้ใช้ทุกคนในระบบเห็นตารางงานของ project ใหม่ในฐานะ member (ตามพฤติกรรมเว็บเดิม)
+  insert into public.project_members(project_id, user_id, role)
+  select v_project.id, u.id, 'member' from auth.users u where u.id <> auth.uid()
+  on conflict (project_id, user_id) do nothing;
+
+  return v_project;
+end; $$;
+
+create or replace function public.add_project_member(p_project_id uuid, p_email text, p_role text default 'member')
+returns table(user_id uuid, email text, role text) language plpgsql security definer set search_path = ''
+as $$
+declare v_user_id uuid; v_email text;
+begin
+  if auth.uid() is null or not public.is_project_admin(p_project_id) then
+    raise exception 'เฉพาะ Admin ของ Project นี้เท่านั้นที่เพิ่มสมาชิกได้';
+  end if;
+  if lower(coalesce(p_role, '')) not in ('admin','member') then
+    raise exception 'Role ต้องเป็น admin หรือ member';
+  end if;
+  select u.id, u.email::text into v_user_id, v_email
+  from auth.users u where lower(u.email) = lower(trim(p_email)) limit 1;
+  if v_user_id is null then raise exception 'ไม่พบ Email นี้ กรุณาให้สมาชิกสมัครบัญชีก่อน'; end if;
+
+  insert into public.project_members(project_id, user_id, role)
+  values (p_project_id, v_user_id, lower(p_role))
+  on conflict on constraint project_members_pkey do update set role = excluded.role;
+
+  return query select v_user_id, v_email, lower(p_role);
+end; $$;
+
+create or replace function public.get_project_members(p_project_id uuid)
+returns table(user_id uuid, email text, role text) language plpgsql stable security definer set search_path = ''
+as $$
+begin
+  if auth.uid() is null or not public.is_project_member(p_project_id) then
+    raise exception 'ไม่มีสิทธิ์ดูสมาชิกของ Project นี้';
+  end if;
+  return query
+    select pm.user_id, u.email::text, pm.role
+    from public.project_members pm join auth.users u on u.id = pm.user_id
+    where pm.project_id = p_project_id
+    order by u.email;
+end; $$;
+
+create or replace function public.delete_project(p_project_id uuid)
+returns void language plpgsql security definer set search_path = ''
+as $$
+begin
+  if auth.uid() is null or not public.is_project_admin(p_project_id) then
+    raise exception 'เฉพาะ Admin ของ Project นี้เท่านั้นที่ลบได้';
+  end if;
+  delete from public.projects where id = p_project_id;  -- ลบ transactions / schedules / members ตาม cascade
+end; $$;
+
+-- สมาชิกใหม่ที่สมัคร → เป็น member ของทุก project อัตโนมัติ (ตามข้อความในหน้าสมัครของเว็บเดิม)
+create or replace function public.handle_new_user()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+begin
+  insert into public.project_members(project_id, user_id, role)
+  select p.id, new.id, 'member' from public.projects p
+  on conflict (project_id, user_id) do nothing;
+  return new;
+end; $$;
+
+drop trigger if exists on_auth_user_created_add_member on auth.users;
+create trigger on_auth_user_created_add_member
+  after insert on auth.users for each row execute function public.handle_new_user();
+
+-- อัปเดต updated_at ของตารางงานอัตโนมัติ
+create or replace function public.touch_updated_at()
+returns trigger language plpgsql set search_path = ''
+as $$ begin new.updated_at = now(); return new; end; $$;
+
+drop trigger if exists work_schedules_touch on public.work_schedules;
+create trigger work_schedules_touch before update on public.work_schedules
+  for each row execute function public.touch_updated_at();
+
+-- ---------- สิทธิ์เรียก function ----------
+revoke all on function public.create_project_for_admin(text, numeric) from public, anon;
+revoke all on function public.add_project_member(uuid, text, text)    from public, anon;
+revoke all on function public.get_project_members(uuid)               from public, anon;
+revoke all on function public.delete_project(uuid)                    from public, anon;
+revoke all on function public.handle_new_user()                       from public, anon, authenticated;
+grant execute on function public.create_project_for_admin(text, numeric) to authenticated;
+grant execute on function public.add_project_member(uuid, text, text)    to authenticated;
+grant execute on function public.get_project_members(uuid)               to authenticated;
+grant execute on function public.delete_project(uuid)                    to authenticated;
+
+-- ---------- RLS ----------
+alter table public.projects        enable row level security;
+alter table public.project_members enable row level security;
+alter table public.transactions    enable row level security;
+alter table public.work_schedules  enable row level security;
+
+-- projects: สมาชิกดูได้, admin แก้/ลบ, สร้างผ่าน RPC เท่านั้น
+drop policy if exists "Project members can view assigned projects" on public.projects;
+drop policy if exists "Project admins can update assigned projects" on public.projects;
+drop policy if exists "Project admins can delete assigned projects" on public.projects;
+create policy "Project members can view assigned projects" on public.projects
+  for select to authenticated using (public.is_project_member(id));
+create policy "Project admins can update assigned projects" on public.projects
+  for update to authenticated using (public.is_project_admin(id)) with check (public.is_project_admin(id));
+create policy "Project admins can delete assigned projects" on public.projects
+  for delete to authenticated using (public.is_project_admin(id));
+
+-- project_members
+drop policy if exists "Project admins can view assigned members" on public.project_members;
+drop policy if exists "Project admins can manage memberships" on public.project_members;
+create policy "Project admins can view assigned members" on public.project_members
+  for select to authenticated using (public.is_project_member(project_id));
+create policy "Project admins can manage memberships" on public.project_members
+  for all to authenticated using (public.is_project_admin(project_id)) with check (public.is_project_admin(project_id));
+
+-- transactions: admin ของ project เท่านั้น
+drop policy if exists "Only project admins can view transactions" on public.transactions;
+drop policy if exists "Only project admins can insert transactions" on public.transactions;
+drop policy if exists "Only project admins can update transactions" on public.transactions;
+drop policy if exists "Only project admins can delete transactions" on public.transactions;
+create policy "Only project admins can view transactions" on public.transactions
+  for select to authenticated using (public.is_project_admin(project_id));
+create policy "Only project admins can insert transactions" on public.transactions
+  for insert to authenticated with check (public.is_project_admin(project_id) and user_id = (select auth.uid()));
+create policy "Only project admins can update transactions" on public.transactions
+  for update to authenticated using (public.is_project_admin(project_id)) with check (public.is_project_admin(project_id));
+create policy "Only project admins can delete transactions" on public.transactions
+  for delete to authenticated using (public.is_project_admin(project_id));
+
+-- work_schedules: สมาชิก project ดู/สร้าง, ผู้สร้างหรือ admin แก้/ลบ
+drop policy if exists "Assigned members can view work schedules" on public.work_schedules;
+drop policy if exists "Assigned members can create work schedules" on public.work_schedules;
+drop policy if exists "Creators or admins can update work schedules" on public.work_schedules;
+drop policy if exists "Creators or admins can delete work schedules" on public.work_schedules;
+create policy "Assigned members can view work schedules" on public.work_schedules
+  for select to authenticated using (public.is_project_member(project_id));
+create policy "Assigned members can create work schedules" on public.work_schedules
+  for insert to authenticated with check (created_by = (select auth.uid()) and public.is_project_member(project_id));
+create policy "Creators or admins can update work schedules" on public.work_schedules
+  for update to authenticated
+  using (created_by = (select auth.uid()) or public.is_project_admin(project_id))
+  with check (public.is_project_member(project_id) and (created_by = (select auth.uid()) or public.is_project_admin(project_id)));
+create policy "Creators or admins can delete work schedules" on public.work_schedules
+  for delete to authenticated using (created_by = (select auth.uid()) or public.is_project_admin(project_id));
+
+
+-- #####################################################################
+-- ##### supabase/migrations/20261208100000_push_notifications.sql
+-- #####################################################################
+
+-- =====================================================================
+-- Phase 3 Web Push — ตารางสมัครรับแจ้งเตือน + ตัวเลือก + trigger ส่งแจ้งเตือน
+-- วิธีใช้: Supabase Dashboard → SQL Editor → วางทั้งไฟล์ → Run (รันหลัง 000_full_schema.sql)
+-- รันซ้ำได้ ไม่ลบ/ไม่แก้ข้อมูลเดิม (เพิ่มตารางใหม่ + function + trigger เท่านั้น)
+--
+-- ก่อนแจ้งเตือนอัตโนมัติจะทำงาน ต้องเก็บค่า 2 อย่างใน Vault (ดูท้ายไฟล์):
+--   push_function_url   = https://<project-ref>.supabase.co/functions/v1/send-push
+--   push_webhook_secret = ค่าเดียวกับ Secret PUSH_WEBHOOK_SECRET ของ Edge Function
+-- ถ้ายังไม่ตั้ง trigger จะข้ามการส่งเงียบ ๆ — การบันทึกเงิน/งานไม่สะดุด
+-- =====================================================================
+
+create extension if not exists pg_net with schema extensions;
+create extension if not exists pg_cron;
+
+-- ---------- ตาราง ----------
+-- เครื่องที่สมัครรับแจ้งเตือน (1 user มีได้หลายเครื่อง)
+create table if not exists public.push_subscriptions (
+  id          uuid primary key default gen_random_uuid(),
+  user_id     uuid not null references auth.users(id) on delete cascade default auth.uid(),
+  endpoint    text not null unique,
+  p256dh      text not null,
+  auth        text not null,
+  user_agent  text,
+  created_at  timestamptz not null default now()
+);
+create index if not exists push_subscriptions_user_idx on public.push_subscriptions(user_id);
+
+-- ประเภทแจ้งเตือนที่ผู้ใช้เลือก (ไม่มีแถว = เปิดทุกประเภท)
+create table if not exists public.notification_prefs (
+  user_id          uuid primary key references auth.users(id) on delete cascade default auth.uid(),
+  new_transaction  boolean not null default true,
+  assigned_work    boolean not null default true,
+  daily_reminder   boolean not null default true,
+  budget_alert     boolean not null default true,
+  updated_at       timestamptz not null default now()
+);
+
+-- ---------- RLS: เห็น/แก้ได้เฉพาะของตัวเอง ----------
+alter table public.push_subscriptions enable row level security;
+alter table public.notification_prefs enable row level security;
+
+drop policy if exists "Users view own push subscriptions"   on public.push_subscriptions;
+drop policy if exists "Users insert own push subscriptions" on public.push_subscriptions;
+drop policy if exists "Users update own push subscriptions" on public.push_subscriptions;
+drop policy if exists "Users delete own push subscriptions" on public.push_subscriptions;
+create policy "Users view own push subscriptions" on public.push_subscriptions
+  for select to authenticated using (user_id = (select auth.uid()));
+create policy "Users insert own push subscriptions" on public.push_subscriptions
+  for insert to authenticated with check (user_id = (select auth.uid()));
+create policy "Users update own push subscriptions" on public.push_subscriptions
+  for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy "Users delete own push subscriptions" on public.push_subscriptions
+  for delete to authenticated using (user_id = (select auth.uid()));
+
+drop policy if exists "Users view own notification prefs"   on public.notification_prefs;
+drop policy if exists "Users insert own notification prefs" on public.notification_prefs;
+drop policy if exists "Users update own notification prefs" on public.notification_prefs;
+drop policy if exists "Users delete own notification prefs" on public.notification_prefs;
+create policy "Users view own notification prefs" on public.notification_prefs
+  for select to authenticated using (user_id = (select auth.uid()));
+create policy "Users insert own notification prefs" on public.notification_prefs
+  for insert to authenticated with check (user_id = (select auth.uid()));
+create policy "Users update own notification prefs" on public.notification_prefs
+  for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy "Users delete own notification prefs" on public.notification_prefs
+  for delete to authenticated using (user_id = (select auth.uid()));
+
+-- ---------- RPC: ผูกเครื่องนี้กับบัญชีที่ login อยู่ ----------
+-- เครื่องเดียวกันเปลี่ยนบัญชี → endpoint เดิมย้ายมาเป็นของบัญชีใหม่ (บัญชีเก่าจะไม่ได้แจ้งเตือนบนเครื่องนี้อีก)
+create or replace function public.register_push_subscription(p_endpoint text, p_p256dh text, p_auth text, p_user_agent text default null)
+returns void language plpgsql security definer set search_path = ''
+as $$
+begin
+  if auth.uid() is null then raise exception 'กรุณาเข้าสู่ระบบก่อน'; end if;
+  if coalesce(p_endpoint, '') !~ '^https://' or coalesce(p_p256dh, '') = '' or coalesce(p_auth, '') = '' then
+    raise exception 'ข้อมูลการสมัครแจ้งเตือนไม่ถูกต้อง';
+  end if;
+  insert into public.push_subscriptions(user_id, endpoint, p256dh, auth, user_agent)
+  values (auth.uid(), p_endpoint, p_p256dh, p_auth, left(p_user_agent, 300))
+  on conflict (endpoint) do update
+    set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth,
+        user_agent = excluded.user_agent, created_at = now();
+end; $$;
+
+revoke all on function public.register_push_subscription(text, text, text, text) from public, anon;
+grant execute on function public.register_push_subscription(text, text, text, text) to authenticated;
+
+-- ---------- ตัวส่ง: เรียก Edge Function send-push ผ่าน pg_net ----------
+-- ใช้ภายในฐานข้อมูลเท่านั้น (trigger / pg_cron) — ผู้ใช้เรียกตรงไม่ได้
+create or replace function public.send_push(p_user_ids uuid[], p_title text, p_body text, p_url text, p_type text)
+returns void language plpgsql security definer set search_path = ''
+as $$
+declare v_url text; v_secret text; v_ids uuid[];
+begin
+  select array_agg(distinct x) into v_ids from unnest(p_user_ids) x where x is not null;
+  if v_ids is null or cardinality(v_ids) = 0 then return; end if;
+  begin
+    select decrypted_secret into v_url    from vault.decrypted_secrets where name = 'push_function_url'   limit 1;
+    select decrypted_secret into v_secret from vault.decrypted_secrets where name = 'push_webhook_secret' limit 1;
+  exception when others then
+    raise warning 'send_push: อ่าน Vault ไม่ได้ (%)', sqlerrm;
+    return;
+  end;
+  if v_url is null or v_secret is null then
+    raise notice 'send_push: ยังไม่ได้ตั้ง push_function_url / push_webhook_secret ใน Vault — ข้ามการส่ง';
+    return;
+  end if;
+  perform net.http_post(
+    url := v_url,
+    body := jsonb_build_object('user_ids', to_jsonb(v_ids), 'title', p_title, 'body', p_body, 'url', p_url, 'type', p_type),
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', v_secret),
+    timeout_milliseconds := 8000
+  );
+exception when others then
+  -- แจ้งเตือนส่งไม่ได้ต้องไม่ทำให้การบันทึกข้อมูลล้ม
+  raise warning 'send_push ล้มเหลว: %', sqlerrm;
+end; $$;
+
+revoke all on function public.send_push(uuid[], text, text, text, text) from public, anon, authenticated;
+
+-- จัดรูปเงินแบบ 1,234.50 ฿
+create or replace function public.fmt_baht(n numeric)
+returns text language sql immutable set search_path = ''
+as $$ select trim(to_char(coalesce(n, 0), 'FM999,999,999,990.00')) || ' ฿' $$;
+
+-- ---------- 1) รายการเงินใหม่ → แจ้ง Admin คนอื่นของ Project + เตือนงบ 80% / 100% ----------
+-- (Member ไม่เห็นข้อมูลเงิน จึงแจ้งเฉพาะ Admin)
+create or replace function public.notify_new_transaction()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_project text; v_budget numeric; v_admins uuid[]; v_others uuid[];
+  v_total numeric; v_before numeric; v_who text; v_level int;
+begin
+  select p.name, p.budget into v_project, v_budget from public.projects p where p.id = new.project_id;
+  select array_agg(pm.user_id) into v_admins from public.project_members pm
+   where pm.project_id = new.project_id and pm.role = 'admin';
+  if v_admins is null then return new; end if;
+
+  if tg_op = 'INSERT' then
+    select array_agg(x) into v_others from unnest(v_admins) x where x is distinct from new.user_id;
+    v_who := coalesce(split_part(new.recorded_by, '@', 1), 'มีคน');
+    perform public.send_push(
+      v_others,
+      (case when new.type = 'income' then 'รายรับใหม่ ' else 'รายจ่ายใหม่ ' end) || public.fmt_baht(new.amount),
+      v_who || ' บันทึกใน ' || coalesce(v_project, 'Project') ||
+        coalesce(' · ' || nullif(coalesce(nullif(new.description, ''), new.category), ''), ''),
+      '#/money', 'new_transaction');
+  end if;
+
+  -- เตือนงบ: แจ้งเฉพาะตอน "ข้าม" 80% หรือ 100% เป็นครั้งแรก
+  if new.type = 'expense' and coalesce(v_budget, 0) > 0 then
+    select coalesce(sum(t.amount), 0) into v_total from public.transactions t
+     where t.project_id = new.project_id and t.type = 'expense';
+    v_before := v_total - new.amount + (case when tg_op = 'UPDATE' and old.type = 'expense' and old.project_id = new.project_id then old.amount else 0 end);
+    v_level := case when v_total >= v_budget and v_before < v_budget then 100
+                    when v_total >= v_budget * 0.8 and v_before < v_budget * 0.8 then 80 end;
+    if v_level is not null then
+      perform public.send_push(
+        v_admins,
+        case when v_level = 100 then '⛔ งบเกินแล้ว: ' else '⚠️ ใช้งบเกิน 80%: ' end || coalesce(v_project, 'Project'),
+        'ใช้ไป ' || public.fmt_baht(v_total) || ' จากงบ ' || public.fmt_baht(v_budget) ||
+          ' (' || round(v_total / v_budget * 100) || '%)',
+        '#/report', 'budget_alert');
+    end if;
+  end if;
+  return new;
+exception when others then
+  raise warning 'notify_new_transaction: %', sqlerrm;
+  return new;
+end; $$;
+
+revoke all on function public.notify_new_transaction() from public, anon, authenticated;
+drop trigger if exists transactions_notify on public.transactions;
+create trigger transactions_notify
+  after insert or update of amount, type, project_id on public.transactions
+  for each row execute function public.notify_new_transaction();
+
+-- ---------- 2) ถูกมอบหมายงาน → แจ้งคนที่ถูกเพิ่มเข้า attendee_ids (ไม่แจ้งคนที่กดบันทึกเอง) ----------
+create or replace function public.notify_assigned_work()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+declare v_new uuid[]; v_project text; v_when text;
+begin
+  select array_agg(x) into v_new from unnest(coalesce(new.attendee_ids, '{}')) x
+   where x is distinct from auth.uid()
+     and (tg_op = 'INSERT' or not (x = any (coalesce(old.attendee_ids, '{}'))));
+  if v_new is null then return new; end if;
+  select p.name into v_project from public.projects p where p.id = new.project_id;
+  v_when := to_char(new.work_date, 'DD/MM/') || (extract(year from new.work_date)::int + 543)::text ||
+            coalesce(' ' || to_char(new.start_time, 'HH24:MI'), '');
+  perform public.send_push(
+    v_new,
+    'งานใหม่: ' || new.job_title,
+    v_when || ' · ' || coalesce(v_project, 'Project') || coalesce(' · ' || nullif(new.work_site, ''), ''),
+    '#/schedule?date=' || new.work_date::text, 'assigned_work');
+  return new;
+exception when others then
+  raise warning 'notify_assigned_work: %', sqlerrm;
+  return new;
+end; $$;
+
+revoke all on function public.notify_assigned_work() from public, anon, authenticated;
+drop trigger if exists work_schedules_notify on public.work_schedules;
+create trigger work_schedules_notify
+  after insert or update of attendee_ids on public.work_schedules
+  for each row execute function public.notify_assigned_work();
+
+-- ---------- 3) ทุกเช้า 07:30 เวลาไทย → สรุปงานวันนี้ + พรุ่งนี้ ให้แต่ละคน ----------
+create or replace function public.notify_daily_jobs()
+returns int language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_today date := (now() at time zone 'Asia/Bangkok')::date;
+  r record; v_count int := 0; v_list text;
+begin
+  for r in
+    select u.user_id,
+           count(*) filter (where w.work_date = v_today)     as today_n,
+           count(*) filter (where w.work_date = v_today + 1) as tomorrow_n
+      from public.work_schedules w
+      cross join lateral unnest(w.attendee_ids) as u(user_id)
+     where w.work_date in (v_today, v_today + 1)
+     group by u.user_id
+  loop
+    select string_agg(coalesce(to_char(w.start_time, 'HH24:MI') || ' ', '') || w.job_title, ' · '
+                      order by w.start_time nulls first)
+      into v_list
+      from (select * from public.work_schedules w2
+             where w2.work_date = v_today and r.user_id = any (w2.attendee_ids)
+             order by w2.start_time nulls first limit 3) w;
+    perform public.send_push(
+      array[r.user_id],
+      case when r.today_n > 0 then 'วันนี้มี ' || r.today_n || ' งาน' else 'วันนี้ไม่มีงาน' end,
+      coalesce(v_list || ' · ', '') || 'พรุ่งนี้ ' || r.tomorrow_n || ' งาน',
+      '#/schedule?date=' || v_today::text, 'daily_reminder');
+    v_count := v_count + 1;
+  end loop;
+  return v_count;
+end; $$;
+
+revoke all on function public.notify_daily_jobs() from public, anon, authenticated;
+
+-- ตั้งเวลา 00:30 UTC = 07:30 เวลาไทย (ลบของเดิมก่อน ให้รันซ้ำได้)
+do $$
+begin
+  perform cron.unschedule(jobid) from cron.job where jobname = 'etworks-daily-reminder';
+  perform cron.schedule('etworks-daily-reminder', '30 0 * * *', 'select public.notify_daily_jobs()');
+exception when others then
+  raise warning 'ตั้ง pg_cron ไม่สำเร็จ: % — เปิด extension pg_cron ใน Dashboard แล้วรันไฟล์นี้อีกครั้ง', sqlerrm;
+end $$;
+
+-- =====================================================================
+-- ขั้นตอนหลังรันไฟล์นี้ (รันแยกใน SQL Editor ครั้งเดียว — ใส่ค่าจริงแทน <...>):
+--
+--   select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/send-push', 'push_function_url');
+--   select vault.create_secret('<ค่าเดียวกับ PUSH_WEBHOOK_SECRET>', 'push_webhook_secret');
+--
+-- ทดสอบ:
+--   select public.notify_daily_jobs();   -- ส่งสรุปงานทันที (คืนจำนวนคนที่ส่ง)
+--   select * from net._http_response order by created desc limit 5;  -- ดูผลการเรียก Edge Function
+-- =====================================================================
+
+
+-- #####################################################################
+-- ##### supabase/migrations/20261209100000_receipts.sql
+-- #####################################################################
+
+-- =====================================================================
+-- ET Works Phase 4: ใบเสร็จของรายการเงิน
+-- - เพิ่มคอลัมน์ transactions.receipt_path (nullable) เก็บ path ของไฟล์ใน Storage
+-- - bucket "receipts" แบบ private (ไม่มีลิงก์สาธารณะ) ไฟล์ละไม่เกิน 5 MB รับรูปภาพ/PDF
+-- - ไฟล์เก็บที่ receipts/<project_id>/<uuid>.<ext>
+-- - RLS: เห็น/อัปโหลด/แก้/ลบ ได้เฉพาะ Admin ของ Project ที่เป็นเจ้าของโฟลเดอร์ (เหมือนสิทธิ์ของ transactions)
+-- รันซ้ำได้ ไม่แตะข้อมูลเดิม
+-- =====================================================================
+
+alter table public.transactions add column if not exists receipt_path text;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('receipts', 'receipts', false, 5242880, array['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
+on conflict (id) do update
+  set public = false,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+-- project_id จากชื่อไฟล์ "<project_id>/..." (คืน null ถ้าไม่ใช่ uuid → ไม่ผ่าน policy)
+create or replace function public.receipt_project_id(p_name text)
+returns uuid language sql immutable set search_path = ''
+as $$
+  select case when split_part(p_name, '/', 1) ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+              then split_part(p_name, '/', 1)::uuid end;
+$$;
+
+drop policy if exists "receipts: project admins can view"   on storage.objects;
+drop policy if exists "receipts: project admins can upload" on storage.objects;
+drop policy if exists "receipts: project admins can update" on storage.objects;
+drop policy if exists "receipts: project admins can delete" on storage.objects;
+
+create policy "receipts: project admins can view" on storage.objects
+  for select to authenticated
+  using (bucket_id = 'receipts' and public.is_project_admin(public.receipt_project_id(name)));
+
+create policy "receipts: project admins can upload" on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'receipts' and public.is_project_admin(public.receipt_project_id(name)));
+
+-- update ใช้ตอนย้ายไฟล์เมื่อเปลี่ยน Project ของรายการ: ต้องเป็น Admin ทั้ง Project เดิมและ Project ใหม่
+create policy "receipts: project admins can update" on storage.objects
+  for update to authenticated
+  using (bucket_id = 'receipts' and public.is_project_admin(public.receipt_project_id(name)))
+  with check (bucket_id = 'receipts' and public.is_project_admin(public.receipt_project_id(name)));
+
+create policy "receipts: project admins can delete" on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'receipts' and public.is_project_admin(public.receipt_project_id(name)));
+
+
+-- #####################################################################
+-- ##### supabase/migrations/20261210100000_tax_fields.sql
+-- #####################################################################
+
+-- =====================================================================
+-- ET Works Phase 5: VAT และภาษีหัก ณ ที่จ่ายของรายการเงิน
+-- - amount ยังเป็น "ยอดตามบิล (รวม VAT)" เหมือนเดิม — กำไร/กราฟเดิมไม่เปลี่ยน
+-- - vat = ภาษีมูลค่าเพิ่มที่รวมอยู่ใน amount (null = ไม่มี VAT)
+-- - wht = ภาษีหัก ณ ที่จ่าย (null = ไม่มี)
+--     รายจ่าย: เราหักไว้จากผู้รับเงิน และต้องนำส่งสรรพากร
+--     รายรับ : ลูกค้าหักไว้จากเรา (ใช้เป็นเครดิตภาษี)
+-- RLS เดิมของ transactions ครอบคลุมคอลัมน์ใหม่อยู่แล้ว (admin ของ Project เท่านั้น)
+-- รันซ้ำได้ ไม่แตะข้อมูลเดิม
+-- =====================================================================
+
+alter table public.transactions add column if not exists vat numeric(14,2);
+alter table public.transactions add column if not exists wht numeric(14,2);
+
+do $$
+begin
+  alter table public.transactions add constraint transactions_tax_amounts_check check (
+    (vat is null or (vat >= 0 and vat <= amount)) and
+    (wht is null or (wht >= 0 and wht <= amount))
+  );
+exception when duplicate_object then null;
+end $$;
+
+
+-- #####################################################################
+-- ##### supabase/migrations/20261211100000_audit_log.sql
+-- #####################################################################
+
+-- =====================================================================
+-- ET Works Phase 6 (ส่วนที่ 1): ประวัติการแก้ไข (audit log)
+-- - บันทึกทุกการ เพิ่ม/แก้/ลบ ใน projects, project_members, transactions, work_schedules
+-- - แก้ไข: old_data = เฉพาะค่าเดิมของคอลัมน์ที่เปลี่ยน, new_data = ทั้งแถวหลังแก้ (ไว้แสดงว่าแก้รายการไหน)
+-- - ถ้าบันทึก log ไม่สำเร็จ จะไม่ขัดขวางการบันทึกข้อมูลจริง
+-- - ดูได้เฉพาะ Admin ของ Project นั้น; ไม่มีใครเพิ่ม/แก้/ลบ log ผ่าน API ได้ (เขียนได้จาก trigger เท่านั้น)
+-- - เก็บ 1 ปี (pg_cron ลบของเก่าทุกวัน)
+-- รันซ้ำได้ ไม่แตะข้อมูลเดิม
+-- =====================================================================
+
+create table if not exists public.audit_log (
+  id          bigint generated always as identity primary key,
+  at          timestamptz not null default now(),
+  actor_id    uuid,          -- ไม่ผูก FK: เก็บประวัติไว้แม้ผู้ใช้/Project ถูกลบ
+  actor_email text,
+  project_id  uuid,
+  table_name  text not null,
+  record_id   text,
+  action      text not null check (action in ('insert', 'update', 'delete')),
+  old_data    jsonb,
+  new_data    jsonb
+);
+create index if not exists audit_log_project_at_idx on public.audit_log(project_id, at desc);
+create index if not exists audit_log_at_idx on public.audit_log(at);
+
+-- ---------- trigger ----------
+create or replace function public.write_audit_log()
+returns trigger language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_uid  uuid := auth.uid();
+  v_row  jsonb := to_jsonb(coalesce(new, old));
+  v_old  jsonb;
+  v_new  jsonb;
+  v_pid  uuid;
+  v_rec  text;
+begin
+  begin
+    if tg_op = 'UPDATE' then
+      -- เก็บเฉพาะคอลัมน์ที่เปลี่ยนจริง (ไม่นับ updated_at)
+      select jsonb_object_agg(o.key, o.value) into v_old
+        from jsonb_each(to_jsonb(old)) o
+       where o.key <> 'updated_at' and to_jsonb(new) -> o.key is distinct from o.value;
+      if v_old is null then return null; end if;
+      v_new := to_jsonb(new);
+    elsif tg_op = 'INSERT' then
+      v_new := to_jsonb(new);
+    else
+      v_old := to_jsonb(old);
+    end if;
+
+    v_pid := case when tg_table_name = 'projects' then (v_row ->> 'id')::uuid else (v_row ->> 'project_id')::uuid end;
+    v_rec := case when tg_table_name = 'project_members' then v_row ->> 'user_id' else v_row ->> 'id' end;
+
+    insert into public.audit_log (actor_id, actor_email, project_id, table_name, record_id, action, old_data, new_data)
+    values (v_uid, (select u.email from auth.users u where u.id = v_uid), v_pid, tg_table_name, v_rec,
+            lower(tg_op), v_old, v_new);
+  exception when others then
+    raise warning 'audit_log ล้มเหลว (%): %', tg_table_name, sqlerrm;
+  end;
+  return null;
+end; $$;
+
+revoke all on function public.write_audit_log() from public, anon, authenticated;
+
+drop trigger if exists projects_audit on public.projects;
+create trigger projects_audit after insert or update or delete on public.projects
+  for each row execute function public.write_audit_log();
+drop trigger if exists project_members_audit on public.project_members;
+create trigger project_members_audit after insert or update or delete on public.project_members
+  for each row execute function public.write_audit_log();
+drop trigger if exists transactions_audit on public.transactions;
+create trigger transactions_audit after insert or update or delete on public.transactions
+  for each row execute function public.write_audit_log();
+drop trigger if exists work_schedules_audit on public.work_schedules;
+create trigger work_schedules_audit after insert or update or delete on public.work_schedules
+  for each row execute function public.write_audit_log();
+
+-- ---------- RLS ----------
+alter table public.audit_log enable row level security;
+revoke insert, update, delete, truncate on public.audit_log from anon, authenticated;
+grant select on public.audit_log to authenticated;
+
+drop policy if exists "Project admins can view audit log" on public.audit_log;
+drop policy if exists "Nobody can insert audit log via API" on public.audit_log;
+drop policy if exists "Nobody can update audit log" on public.audit_log;
+drop policy if exists "Nobody can delete audit log" on public.audit_log;
+create policy "Project admins can view audit log" on public.audit_log
+  for select to authenticated using (public.is_project_admin(project_id));
+create policy "Nobody can insert audit log via API" on public.audit_log
+  for insert to authenticated with check (false);
+create policy "Nobody can update audit log" on public.audit_log
+  for update to authenticated using (false) with check (false);
+create policy "Nobody can delete audit log" on public.audit_log
+  for delete to authenticated using (false);
+
+-- ---------- เก็บ 1 ปี: ลบของเก่าทุกวัน 03:15 เวลาไทย ----------
+do $$
+begin
+  perform cron.unschedule(jobid) from cron.job where jobname = 'etworks-audit-retention';
+  perform cron.schedule('etworks-audit-retention', '15 20 * * *',
+    $job$delete from public.audit_log where at < now() - interval '1 year'$job$);
+exception when others then
+  raise warning 'ตั้ง pg_cron ไม่สำเร็จ: % — เปิด extension pg_cron ใน Dashboard แล้วรันไฟล์นี้อีกครั้ง', sqlerrm;
+end $$;
+
+
+-- #####################################################################
+-- ##### supabase/migrations/20261212100000_backups.sql
+-- #####################################################################
+
+-- =====================================================================
+-- ET Works Phase 6 (ส่วนที่ 2): สำรองข้อมูลอัตโนมัติทุกคืน
+-- - bucket "backups" แบบ private: ผู้ใช้แอปเข้าไม่ได้เลย (มีแต่ Edge Function ที่ใช้ service role และ Dashboard)
+-- - pg_cron 02:00 เวลาไทย → public.run_backup() → เรียก Edge Function "backup" ผ่าน pg_net
+-- - Edge Function เก็บไฟล์ backups/YYYY-MM-DD.json, ลบไฟล์เก่ากว่า 30 วัน
+--   และลบไฟล์ใบเสร็จของ Project ที่ถูกลบไปแล้ว
+-- รันซ้ำได้ ไม่แตะข้อมูลเดิม
+-- =====================================================================
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('backups', 'backups', false, 52428800, array['application/json'])
+on conflict (id) do update
+  set public = false,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+-- ปิดทุกสิทธิ์ของผู้ใช้แอป (service role ข้าม RLS อยู่แล้ว)
+drop policy if exists "backups: nobody can view"   on storage.objects;
+drop policy if exists "backups: nobody can upload" on storage.objects;
+drop policy if exists "backups: nobody can update" on storage.objects;
+drop policy if exists "backups: nobody can delete" on storage.objects;
+create policy "backups: nobody can view" on storage.objects
+  for select to authenticated using (bucket_id = 'backups' and false);
+create policy "backups: nobody can upload" on storage.objects
+  for insert to authenticated with check (bucket_id = 'backups' and false);
+create policy "backups: nobody can update" on storage.objects
+  for update to authenticated using (bucket_id = 'backups' and false) with check (bucket_id = 'backups' and false);
+create policy "backups: nobody can delete" on storage.objects
+  for delete to authenticated using (bucket_id = 'backups' and false);
+
+-- เรียก Edge Function backup (URL + secret อยู่ใน Vault)
+create or replace function public.run_backup()
+returns void language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_url    text;
+  v_secret text;
+begin
+  begin
+    select decrypted_secret into v_url    from vault.decrypted_secrets where name = 'backup_function_url' limit 1;
+    select decrypted_secret into v_secret from vault.decrypted_secrets where name = 'push_webhook_secret' limit 1;
+  exception when others then
+    raise warning 'run_backup: อ่าน Vault ไม่ได้ (%)', sqlerrm;
+    return;
+  end;
+  if v_url is null or v_secret is null then
+    raise warning 'run_backup: ยังไม่ได้ตั้ง backup_function_url / push_webhook_secret ใน Vault';
+    return;
+  end if;
+  perform net.http_post(
+    url := v_url,
+    body := '{}'::jsonb,
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', v_secret),
+    timeout_milliseconds := 120000
+  );
+exception when others then
+  raise warning 'run_backup ล้มเหลว: %', sqlerrm;
+end; $$;
+
+revoke all on function public.run_backup() from public, anon, authenticated;
+
+-- ทุกคืน 19:00 UTC = 02:00 เวลาไทย
+do $$
+begin
+  perform cron.unschedule(jobid) from cron.job where jobname = 'etworks-nightly-backup';
+  perform cron.schedule('etworks-nightly-backup', '0 19 * * *', 'select public.run_backup()');
+exception when others then
+  raise warning 'ตั้ง pg_cron ไม่สำเร็จ: % — เปิด extension pg_cron ใน Dashboard แล้วรันไฟล์นี้อีกครั้ง', sqlerrm;
+end $$;
+
+-- =====================================================================
+-- ขั้นตอนหลังรันไฟล์นี้ (ครั้งเดียว — ใส่ project-ref จริง):
+--   select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/backup', 'backup_function_url');
+-- (ใช้ push_webhook_secret ตัวเดียวกับ Phase 3 — ถ้ายังไม่มี ให้สร้างตามไฟล์ 20261208100000)
+--
+-- ทดสอบทันที:
+--   select public.run_backup();
+--   select status_code, content from net._http_response order by created desc limit 1;
+-- ไฟล์อยู่ที่ Dashboard → Storage → backups
+-- =====================================================================
