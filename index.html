@@ -284,6 +284,14 @@
         </form>
       </div>
 
+      <div id="settingsAudit" class="panel hidden">
+        <h2>ประวัติการแก้ไข</h2>
+        <p class="muted small-note left">ใครเพิ่ม แก้ หรือลบอะไร เมื่อไร (เก็บย้อนหลัง 1 ปี)</p>
+        <label class="field"><span>Project</span><select id="auditProject"></select></label>
+        <ul id="auditList" class="audit-list"></ul>
+        <button type="button" id="auditMore" class="secondary block hidden">โหลดเพิ่ม</button>
+      </div>
+
       <div class="panel">
         <h2>การแจ้งเตือน</h2>
         <div id="pushBox" class="push-box"></div>

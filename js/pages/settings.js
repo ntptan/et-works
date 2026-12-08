@@ -7,6 +7,7 @@ import { createProject, editProject, deleteProject } from './projects.js';
 import { resetScheduleCache } from './schedule.js';
 import { loadProjects } from '../app.js';
 import { isStandalone, isIOS, canInstall, promptInstall, onInstallChange } from '../pwa.js';
+import { renderAudit } from './audit.js';
 import { pushState, enablePush, disablePush, loadPrefs, savePref, sendTestPush } from '../push.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -263,10 +264,11 @@ export async function renderSettings() {
   const admin = store.isAdmin;
   $('settingsProjects').classList.toggle('hidden', !admin);
   $('settingsMembers').classList.toggle('hidden', !admin);
+  $('settingsAudit').classList.toggle('hidden', !admin);
   if (!admin) return;
   renderProjects();
   fillMemberProject();
-  await loadMembers();
+  await Promise.all([loadMembers(), renderAudit(adminProjects())]);
 }
 
 function bind() {

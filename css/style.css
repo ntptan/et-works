@@ -726,3 +726,14 @@ body.sheet-lock { overflow: hidden; }
 .toast-error { background: var(--danger); color: #fff; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @media (min-width: 900px) { .toast-host { bottom: 24px; } }
+
+/* ประวัติการแก้ไข */
+.audit-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.audit-list .empty { padding: 16px 0; }
+.audit-row { display: grid; gap: 2px; padding: 10px 0 10px 12px; border-bottom: 1px solid var(--line); border-left: 3px solid var(--line); }
+.audit-row.is-insert { border-left-color: var(--income); }
+.audit-row.is-delete { border-left-color: var(--danger); }
+.audit-row.is-update { border-left-color: var(--brand); }
+.audit-text { overflow-wrap: anywhere; }
+.audit-diff { font-size: var(--fs-sm); color: var(--ink); background: var(--surface-2); border-radius: 8px; padding: 4px 8px; overflow-wrap: anywhere; }
+.audit-time { font-size: var(--fs-xs); color: var(--muted); }
