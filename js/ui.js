@@ -109,7 +109,22 @@ export function openSheet(html, { title = '', onClose = null } = {}) {
   $('sheetBackdrop').classList.remove('hidden');
   document.body.classList.add('sheet-lock');
   sheet.querySelector('[data-sheet-close]').onclick = closeSheet;
+  addThaiDateHints(sheet);
   return sheet;
+}
+
+// ช่องวันที่แสดงตามภาษาเครื่อง (บางเครื่องเป็น 12/08/2026) → เขียนวันที่แบบไทยกำกับไว้ใต้ช่อง
+function addThaiDateHints(root) {
+  root.querySelectorAll('input[type=date]').forEach(input => {
+    const hint = document.createElement('small');
+    hint.className = 'date-hint';
+    hint.setAttribute('aria-hidden', 'true');
+    const update = () => { hint.textContent = input.value ? thaiDate(input.value) : ''; };
+    input.after(hint);
+    input.addEventListener('input', update);
+    input.addEventListener('change', update);
+    update();
+  });
 }
 
 export function closeSheet() {

@@ -176,10 +176,9 @@ function renderFilterState() {
 }
 
 function renderRange() {
-  const name = state.project === 'all' ? 'ทุก Project' : (store.projects.find(p => p.id === state.project)?.name || '');
   const from = periodStart(state.period);
   const range = from ? `${from.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })} – วันนี้` : 'ตั้งแต่เริ่มบันทึก';
-  $('reportRange').textContent = `${name} · ${PERIODS[state.period]} (${range}) · ${data.count.toLocaleString('th-TH')} รายการ`;
+  $('reportRange').textContent = `${range} · ${data.count.toLocaleString('th-TH')} รายการ`;
 }
 
 // ---------- KPI ----------

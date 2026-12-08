@@ -66,13 +66,22 @@ function fillMonthFilter() {
 export function txRow(t) {
   const inflow = isInflow(t.type);
   const initial = (t.category || typeLabel(t.type)).trim().charAt(0);
-  const meta = [projectName(t.project_id), t.category, t.recorded_by?.split('@')[0], t.vat ? 'VAT' : '', t.wht ? 'หัก ณ ที่จ่าย' : ''].filter(Boolean).map(esc).join(' · ');
+  const proj = `<b class="tx-proj">${esc(projectName(t.project_id))}</b>`;
+  const meta = [proj].concat([t.category, t.recorded_by?.split('@')[0], t.vat ? 'VAT' : '', t.wht ? 'หัก ณ ที่จ่าย' : ''].filter(Boolean).map(esc)).join(' · ');
   return `<button type="button" class="tx-row" data-id="${esc(t.id)}">
     <span class="tx-icon is-${esc(t.type)}" aria-hidden="true">${esc(initial)}</span>
     <span class="tx-main"><span class="tx-desc">${esc(t.description || t.category || typeLabel(t.type))}</span>
       <span class="tx-meta">${t.receipt_path ? `${icon('clip', 'tx-clip')}<span class="sr-only">มีใบเสร็จ</span> ` : ''}${meta}</span>${t.note ? `<span class="tx-note">${esc(t.note)}</span>` : ''}</span>
     <span class="tx-amount ${amountClass(t.type)}">${inflow ? '+' : '-'}${money(t.amount)}</span>
   </button>`;
+}
+
+// ยอดสุทธิของวัน: แสดงเฉพาะวันที่มีหลายรายการ (รายการเดียวซ้ำกับยอดในแถว) · ยอด 0 เป็นสีเทา
+function dayTotal(items) {
+  if (items.length < 2) return '';
+  const net = items.reduce((s, t) => s + cashSign(t.type) * Number(t.amount), 0);
+  const cls = Math.abs(net) < 0.005 ? 'muted' : net > 0 ? 'money-positive' : 'money-negative';
+  return `<span class="${cls}">${items.length} รายการ · ${Math.abs(net) < 0.005 ? money(0) : signedMoney(net)}</span>`;
 }
 
 function renderList(hasMore) {
@@ -92,9 +101,7 @@ function renderList(hasMore) {
     groups.get(day).push(t);
   });
   list.innerHTML = [...groups].map(([day, items]) => {
-    const net = items.reduce((s, t) => s + cashSign(t.type) * Number(t.amount), 0);
-    return `<section class="tx-group"><h2 class="tx-day"><span>${thaiDateShort(day)}</span>
-      <span class="${net >= 0 ? 'money-positive' : 'money-negative'}">${signedMoney(net)}</span></h2>${items.map(txRow).join('')}</section>`;
+    return `<section class="tx-group"><h2 class="tx-day"><span>${thaiDateShort(day)}</span>${dayTotal(items)}</h2>${items.map(txRow).join('')}</section>`;
   }).join('');
   $('txMore').classList.toggle('hidden', !hasMore);
 }

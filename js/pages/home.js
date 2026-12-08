@@ -86,12 +86,13 @@ function costText(x) {
   const invest = x.investment > 0 ? ` · ลงทุน ${short(x.investment)}` : '';
   if (investOnly(x)) return `จ่าย ${short(x.expense)} (${Math.round(x.expense / x.investment * 100)}% ของเงินลงทุน)${invest}`;
   if (x.income <= 0) return (x.expense > 0 ? 'ยังไม่มีรายรับ' : 'ยังไม่มีรายการ') + invest;
-  return `รับ ${short(x.income)} · จ่าย ${short(x.expense)} (${Math.round(x.expense / x.income * 100)}%)${invest}`;
+  return `จ่าย ${short(x.expense)} จากรับ ${short(x.income)} (${Math.round(x.expense / x.income * 100)}%)${invest}`;
 }
 
 function budgetText(x) {
   if (!(x.project.budget > 0)) return '';
   const pct = budgetPct(x);
+  if (pct >= BUDGET_WARN) return ''; // แสดงในกล่องเตือนด้านบนแล้ว ไม่ต้องซ้ำ
   return ` · <span class="${budgetLevel(pct)}">งบใช้ไป ${pct.toFixed(0)}%</span>`;
 }
 

@@ -141,13 +141,13 @@
         <div class="bar"><div id="budgetBar"></div></div>
       </div>
 
-      <div class="money-tools">
+      <div id="txList" class="tx-list"></div>
+      <button id="txMore" type="button" class="secondary block hidden">โหลดเพิ่ม</button>
+
+      <div class="money-tools money-tools-end">
         <button id="exportCsvBtn" type="button" class="secondary small">Export CSV</button>
         <button id="manageProjectsBtn" type="button" class="secondary small">จัดการ Project</button>
       </div>
-
-      <div id="txList" class="tx-list"></div>
-      <button id="txMore" type="button" class="secondary block hidden">โหลดเพิ่ม</button>
     </section>
     <!-- รายงาน -->
     <section id="dashboardArea" class="page hidden">
@@ -179,8 +179,8 @@
           <span><i class="legend-dot legend-expense"></i>รายจ่าย</span>
           <span><i class="legend-line"></i>กำไร</span>
         </div>
-        <div id="monthReadout" class="month-readout" aria-live="polite"></div>
         <div id="monthChart" class="month-chart"></div>
+        <div id="monthReadout" class="month-readout" aria-live="polite"></div>
         <p id="monthNote" class="muted small-note"></p>
         <details class="table-view"><summary>ดูเป็นตาราง</summary><div id="monthTable"></div></details>
       </div>
@@ -277,7 +277,7 @@
         <div id="memberList" class="member-list"></div>
         <form id="addMemberForm" class="add-member" novalidate>
           <h3>เพิ่มสมาชิก</h3>
-          <p class="muted small-note left">ผู้ใช้ต้องสมัครบัญชีก่อน (คนที่สมัครใหม่จะเป็น member ของทุก Project อัตโนมัติ — ใช้ช่องนี้เพื่อเพิ่มเข้า Project หรือเปลี่ยนเป็น Admin)</p>
+          <p class="muted small-note left">ผู้ใช้ต้องสมัครบัญชีก่อน คนสมัครใหม่ได้สิทธิ์ Admin ทุก Project อัตโนมัติ — ใช้ช่องนี้เพื่อเพิ่มคนเข้า Project หรือเปลี่ยนสิทธิ์</p>
           <label class="field"><span>Email</span><input id="memberEmail" type="email" inputmode="email" autocomplete="off" placeholder="name@example.com"></label>
           <div class="type-toggle role-toggle" role="radiogroup" aria-label="Role">
             <button type="button" role="radio" data-role-pick="member" aria-checked="true">Member</button>

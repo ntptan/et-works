@@ -321,6 +321,8 @@ button.link-btn { justify-self: center; background: transparent; color: var(--br
 }
 .nav-add .ui-icon { width: 28px; height: 28px; flex-basis: 28px; stroke-width: 2.4; }
 .nav-add:active:not(:disabled) { transform: scale(.92); opacity: 1; }
+.nav-add { transition: transform .25s var(--ease), opacity .2s; }
+@media (max-width: 899px) { .shell.fab-hidden .nav-add { transform: translateY(24px) scale(.6); opacity: 0; pointer-events: none; } }
 .nav-add-label { display: none; }
 .shell[data-page="settings"] .nav-add { display: none; }   /* ไม่บังรายการในตั้งค่า */
 
@@ -457,7 +459,7 @@ button.link-btn { justify-self: center; background: transparent; color: var(--br
 .home-project small { color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .home-project small .is-warn { color: var(--warn); font-weight: 600; }
 .home-project small .is-over { color: var(--loss); font-weight: 600; }
-.cost-bar { display: block; height: 6px; border-radius: 99px; background: color-mix(in srgb, var(--income) 22%, transparent); overflow: hidden; }
+.cost-bar { display: block; height: 6px; border-radius: 99px; background: var(--fill); overflow: hidden; }
 .cost-bar > i { display: block; height: 100%; border-radius: 99px; background: var(--chart-expense); transition: width .6s var(--ease); }
 .cost-bar.is-loss { background: color-mix(in srgb, var(--loss) 20%, transparent); }
 .cost-bar.is-loss > i { background: var(--loss); }
@@ -474,7 +476,7 @@ button.link-btn { justify-self: center; background: transparent; color: var(--br
 .job-row:active:not(:disabled) { transform: none; opacity: 1; background: var(--press); }
 .job-time { font-weight: 600; color: var(--brand); font-variant-numeric: tabular-nums; font-size: var(--fs-sm); padding-top: 1px; }
 .job-main { display: grid; min-width: 0; }
-.job-name { font-weight: 600; }
+.job-name { font-weight: 600; overflow-wrap: anywhere; }
 .job-sub { font-size: var(--fs-xs); color: var(--muted); overflow-wrap: anywhere; }
 .job-empty { padding: 14px 16px; color: var(--muted); font-size: var(--fs-sm); }
 .shell.no-projects .home-recent-head, .shell.no-projects #homeRecent { display: none; }
@@ -521,6 +523,8 @@ input[type=search]::-webkit-search-decoration { -webkit-appearance: none; }
 }
 
 .money-tools { display: flex; gap: 8px; justify-content: flex-start; flex-wrap: wrap; }
+.money-tools-end { justify-content: center; padding-top: 4px; }
+.tx-meta .tx-proj { font-weight: 600; color: var(--ink); opacity: .75; }
 
 /* รายการเงิน: inset grouped list แยกตามวัน */
 .tx-list { display: grid; gap: 16px; }
@@ -943,3 +947,6 @@ body.sheet-lock { overflow: hidden; }
 .home-project-head b, .tx-main b, .job-card b { overflow-wrap: anywhere; }
 /* ตารางรายเดือน/ภาษีหลายคอลัมน์: เลื่อนซ้ายขวาในกล่อง แทนการดันหน้าให้ล้น */
 .table-view > div { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+/* วันที่แบบไทยใต้ช่องวันที่ในฟอร์ม (js/ui.js) */
+.date-hint { display: block; margin-top: 4px; font-size: var(--fs-xs); color: var(--muted); }
+.date-hint:empty { display: none; }

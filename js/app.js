@@ -297,5 +297,14 @@ const titleWatcher = new IntersectionObserver(([e]) => {
 }, { threshold: 0 });
 titleWatcher.observe($('pageTitle'));
 
+// ปุ่ม + หลบลงเมื่อเลื่อนลง (ไม่บังตัวเลขในแถว) แล้วกลับมาเมื่อเลื่อนขึ้นหรือถึงท้ายหน้า
+let lastY = scrollY;
+addEventListener('scroll', () => {
+  const y = scrollY, atEnd = innerHeight + y >= document.documentElement.scrollHeight - 80;
+  if (Math.abs(y - lastY) < 8) return;
+  $('app').classList.toggle('fab-hidden', y > lastY && y > 120 && !atEnd);
+  lastY = y;
+}, { passive: true });
+
 // ปุ่ม "เพิ่ม…" ในหน้าว่าง ทำงานเหมือนปุ่ม +
 document.addEventListener('click', e => { if (e.target.closest('[data-empty-action="add"]')) onAdd(); });

@@ -256,13 +256,19 @@ function renderInstall() {
   }
 }
 
+// "อยู่ใน 6 Project · Admin ทั้งหมด" อ่านง่ายกว่า "Admin 6 Project · สมาชิก 6 Project"
+function roleText(total, admins) {
+  if (!total) return 'ยังไม่มี Project';
+  const role = admins === total ? 'Admin ทั้งหมด' : admins ? `Admin ${admins} Project` : 'Member';
+  return `อยู่ใน ${total} Project · ${role}`;
+}
+
 // ---------- render ----------
 export async function renderSettings() {
   if (!ready) bind();
   renderInstall();
   renderPush();
-  const role = store.isAdmin ? `Admin ${adminProjects().length} Project` : 'Member';
-  $('userRole').textContent = store.projects.length ? role + ` · สมาชิก ${store.projects.length} Project` : 'ยังไม่มี Project';
+  $('userRole').textContent = roleText(store.projects.length, adminProjects().length);
   const admin = store.isAdmin;
   $('settingsProjects').classList.toggle('hidden', !admin);
   $('settingsMembers').classList.toggle('hidden', !admin);
