@@ -6,6 +6,16 @@
 <meta name="theme-color" content="#EEF1F0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0F1719" media="(prefers-color-scheme: dark)">
 <title>ET Works</title>
+<meta name="description" content="บัญชีโปรเจกต์และตารางงานทีม ET Engineering Solution">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+<link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+<!-- iPhone: เพิ่มไปยังหน้าจอโฮมแล้วเปิดเต็มจอ -->
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ET Works">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
@@ -267,15 +277,10 @@
         </form>
       </div>
 
-      <details class="panel admin-details">
-        <summary>ติดตั้งแอปบนมือถือ</summary>
-        <div class="install-steps">
-          <h3>Android (Chrome)</h3>
-          <ol><li>เปิดเว็บนี้ใน Chrome</li><li>แตะเมนู ⋮ มุมขวาบน</li><li>เลือก "เพิ่มลงในหน้าจอหลัก" หรือ "ติดตั้งแอป"</li></ol>
-          <h3>iPhone (Safari)</h3>
-          <ol><li>เปิดเว็บนี้ใน Safari</li><li>แตะปุ่มแชร์ (สี่เหลี่ยมมีลูกศรขึ้น)</li><li>เลือก "เพิ่มไปยังหน้าจอโฮม" แล้วกด "เพิ่ม"</li></ol>
-        </div>
-      </details>
+      <div class="panel">
+        <h2>ติดตั้งแอปบนมือถือ</h2>
+        <div id="installBox" class="install-box"></div>
+      </div>
 
       <p class="version">ET Works v2.0.0</p>
     </section>

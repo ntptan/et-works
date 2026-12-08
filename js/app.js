@@ -9,6 +9,7 @@ import { initMoney, reloadMoney, openQuickAdd } from './pages/money.js';
 import { createProject, createSampleProject } from './pages/projects.js';
 import { initSchedule, openNewJob, resetScheduleCache } from './pages/schedule.js';
 import { renderSettings, openNewPassword } from './pages/settings.js';
+import { initPwa } from './pwa.js';
 
 let mode = 'login';
 let loadedUserId = null;
@@ -95,6 +96,12 @@ export async function loadProjects() {
   renderNavForRole();
   // ลิงก์เก่า schedule.html ส่งมาที่ #/schedule ก็ใช้ได้
   navigate(initialRoute(), { replace: true });
+  // shortcut "เพิ่มรายการเงิน" จากไอคอนแอป: index.html?add#/money
+  const qs = new URLSearchParams(location.search);
+  if (qs.has('add')) {
+    history.replaceState(history.state, '', location.pathname + location.hash);
+    onAdd();
+  }
 }
 
 // ---------- Auth ----------
@@ -249,6 +256,7 @@ function bindEvents() {
 }
 
 function init() {
+  initPwa();
   if (!sb) {
     authMsg('ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase — ผู้ดูแลระบบต้องใส่ค่าในไฟล์ js/config.js');
     $('authBtn').disabled = true;

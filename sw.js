@@ -1,0 +1,63 @@
+// Service worker ของ ET Works (Phase 2 PWA)
+// - เก็บไฟล์หน้าเว็บ (app shell) ไว้ในเครื่อง แบบ stale-while-revalidate: เปิดจากที่เก็บไว้ทันที แล้วอัปเดตเบื้องหลัง
+// - ไม่ยุ่งกับ request ไป Supabase เลย (ข้อมูลเงิน/งานต้องสดเสมอ และไม่ค้างในเครื่อง)
+// - เปลี่ยน VERSION ทุกครั้งที่ deploy เพื่อให้ผู้ใช้เห็นข้อความ "มีเวอร์ชันใหม่"
+// - Phase 3 จะเพิ่ม event push / notificationclick ในไฟล์นี้
+
+const VERSION = 'v2.0.0-pwa1';
+const SHELL_CACHE = 'etworks-shell-' + VERSION;
+const CDN_CACHE = 'etworks-cdn-v1';
+
+const SHELL = [
+  './', './index.html', './manifest.json', './css/style.css',
+  './js/app.js', './js/config.js', './js/supabase.js', './js/store.js', './js/router.js', './js/ui.js', './js/pwa.js',
+  './js/pages/home.js', './js/pages/money.js', './js/pages/txform.js', './js/pages/projects.js',
+  './js/pages/schedule.js', './js/pages/jobform.js', './js/pages/report.js', './js/pages/settings.js',
+  './icons/192.png', './icons/512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png',
+];
+// CDN ที่เก็บไว้ได้ (ไฟล์ library / ฟอนต์ ไม่ใช่ข้อมูลผู้ใช้)
+const CDN_HOSTS = ['esm.sh', 'fonts.googleapis.com', 'fonts.gstatic.com'];
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(SHELL_CACHE).then(c => c.addAll(SHELL)));
+  // ไม่ skipWaiting เอง — รอผู้ใช้แตะ "โหลดเวอร์ชันใหม่" เพื่อไม่ให้หน้าเปลี่ยนกลางคันตอนกรอกฟอร์ม
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    const keep = [SHELL_CACHE, CDN_CACHE];
+    for (const key of await caches.keys()) if (key.startsWith('etworks-') && !keep.includes(key)) await caches.delete(key);
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('message', event => {
+  if (event.data === 'SKIP_WAITING') self.skipWaiting();
+});
+
+async function staleWhileRevalidate(request, cacheName, event) {
+  const cache = await caches.open(cacheName);
+  const cached = await cache.match(request, { ignoreSearch: request.mode === 'navigate' });
+  const network = fetch(request).then(res => {
+    if (res && (res.ok || res.type === 'opaque')) cache.put(request, res.clone());
+    return res;
+  }).catch(() => null);
+  if (cached) { event.waitUntil(network); return cached; }
+  const res = await network;
+  if (res) return res;
+  // ออฟไลน์และยังไม่เคยเก็บ: หน้าเว็บใช้ index.html ที่เก็บไว้
+  if (request.mode === 'navigate') return (await cache.match('./index.html')) || Response.error();
+  return Response.error();
+}
+
+self.addEventListener('fetch', event => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin === self.location.origin) {
+    event.respondWith(staleWhileRevalidate(req, SHELL_CACHE, event));
+  } else if (CDN_HOSTS.includes(url.hostname)) {
+    event.respondWith(staleWhileRevalidate(req, CDN_CACHE, event));
+  }
+  // อย่างอื่น (Supabase API, Storage, Auth) → ปล่อยให้เบราว์เซอร์ส่งตรง ไม่ cache
+});

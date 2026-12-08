@@ -80,7 +80,7 @@ schema ทั้งหมดอยู่ใน `supabase/000_full_schema.sql` (�
 ## Phase
 - [ ] Phase 0 สร้าง Supabase ของตัวเองด้วย 000_full_schema.sql + แยกไฟล์ index.html ให้เป็นโครงสร้างใหม่ (ทำตาม UPGRADE_SPEC ขั้น 1 — แยกไฟล์เสร็จแล้ว, รอใส่ค่าใน js/config.js + รัน 000_full_schema.sql ใน project ใหม่)
 - [ ] Phase 1 ฟีเจอร์หลักบนมือถือ
-- [ ] Phase 2 PWA
+- [x] Phase 2 PWA (manifest.json, sw.js, icons/, js/pwa.js — **ทุกครั้งที่ deploy ให้เปลี่ยน `VERSION` ใน sw.js** ผู้ใช้จะเห็นแถบ "มีเวอร์ชันใหม่")
 - [ ] Phase 3 Web Push
 - [ ] Phase 4 ใบเสร็จ + ตารางงาน
 - [ ] Phase 5 การเงินและรายงาน

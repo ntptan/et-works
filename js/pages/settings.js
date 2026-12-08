@@ -6,6 +6,7 @@ import { $, esc, money, toast, openSheet, closeSheet, confirmDialog, formSheet, 
 import { createProject, editProject, deleteProject } from './projects.js';
 import { resetScheduleCache } from './schedule.js';
 import { loadProjects } from '../app.js';
+import { isStandalone, isIOS, canInstall, promptInstall, onInstallChange } from '../pwa.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ROLE_TH = { admin: 'Admin', member: 'Member' };
@@ -158,9 +159,40 @@ function setNewRole(role) {
   document.querySelectorAll('[data-role-pick]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.rolePick === role)));
 }
 
+// ---------- ติดตั้งแอป ----------
+const ICON_SHARE = '<svg class="step-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5v10h14V11h-1"/></svg>';
+const ICON_ADD = '<svg class="step-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
+const ICON_MENU = '<svg class="step-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg>';
+
+function renderInstall() {
+  const box = $('installBox');
+  if (isStandalone()) {
+    box.innerHTML = '<p class="install-done">✓ ติดตั้งแล้ว — กำลังใช้งานแบบแอป</p>';
+    return;
+  }
+  const ios = `<ol class="install-steps">
+      <li>${ICON_SHARE}<span>เปิดเว็บนี้ใน <b>Safari</b> แล้วแตะปุ่ม <b>แชร์</b> (สี่เหลี่ยมมีลูกศรขึ้น)</span></li>
+      <li>${ICON_ADD}<span>เลื่อนลงแล้วเลือก <b>"เพิ่มไปยังหน้าจอโฮม"</b></span></li>
+      <li><img src="icons/apple-touch-icon.png" class="step-app" alt=""><span>แตะ <b>"เพิ่ม"</b> แล้วเปิด ET Works จากไอคอนบนหน้าจอ</span></li>
+    </ol>`;
+  const android = `<ol class="install-steps">
+      <li>${ICON_MENU}<span>เปิดเว็บนี้ใน <b>Chrome</b> แล้วแตะเมนู <b>⋮</b> มุมขวาบน</span></li>
+      <li>${ICON_ADD}<span>เลือก <b>"ติดตั้งแอป"</b> หรือ <b>"เพิ่มลงในหน้าจอหลัก"</b></span></li>
+    </ol>`;
+  if (canInstall()) {
+    box.innerHTML = '<p class="muted">ติดตั้งแล้วเปิดได้จากไอคอนบนหน้าจอ เต็มจอ ไม่มีแถบเบราว์เซอร์</p><button type="button" id="installBtn" class="block">ติดตั้งแอป ET Works</button>';
+    $('installBtn').onclick = async () => { if (await promptInstall()) toast('กำลังติดตั้ง…', 'success'); };
+  } else if (isIOS()) {
+    box.innerHTML = '<h3>iPhone / iPad</h3>' + ios;
+  } else {
+    box.innerHTML = '<h3>Android (Chrome)</h3>' + android + '<h3>iPhone (Safari)</h3>' + ios;
+  }
+}
+
 // ---------- render ----------
 export async function renderSettings() {
   if (!ready) bind();
+  renderInstall();
   const role = store.isAdmin ? `Admin ${adminProjects().length} Project` : 'Member';
   $('userRole').textContent = store.projects.length ? role + ` · สมาชิก ${store.projects.length} Project` : 'ยังไม่มี Project';
   const admin = store.isAdmin;
@@ -174,6 +206,7 @@ export async function renderSettings() {
 
 function bind() {
   ready = true;
+  onInstallChange(() => { if (store.currentPage === 'settings') renderInstall(); });
   $('changePwBtn').onclick = () => openNewPassword();
   $('newProjectBtn').onclick = createProject;
   $('settingsProjectList').onclick = e => {

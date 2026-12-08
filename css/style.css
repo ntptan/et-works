@@ -610,8 +610,22 @@ button.link-btn { justify-self: center; min-height: var(--tap); background: tran
 .add-member { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
 .add-member h3, .install-steps h3 { font-size: var(--fs-md); }
 .role-toggle button[aria-checked="true"] { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
-.install-steps { display: grid; gap: 6px; }
-.install-steps ol { margin: 0 0 8px; padding-left: 22px; color: var(--muted); line-height: 1.8; }
+.install-box { display: grid; gap: 10px; }
+.install-box h3 { font-size: var(--fs-md); }
+.install-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.install-steps li { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 12px; align-items: center; font-size: var(--fs-sm); }
+.step-icon { width: 40px; height: 40px; padding: 8px; border-radius: 10px; background: var(--brand-soft); fill: none; stroke: var(--brand); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.step-icon circle { fill: var(--brand); stroke: none; }
+.step-app { width: 40px; height: 40px; border-radius: 10px; }
+.install-done { color: var(--income); font-weight: 600; }
+/* แถบ "มีเวอร์ชันใหม่" */
+.update-bar {
+  position: fixed; left: var(--pad); right: var(--pad); z-index: 60;
+  bottom: calc(var(--nav-h) + var(--safe-b) + 12px);
+  min-height: 48px; border-radius: var(--r-md);
+  background: var(--ink); color: var(--surface); box-shadow: 0 6px 20px rgb(0 0 0 / .25);
+}
+@media (min-width: 900px) { .update-bar { left: auto; right: 24px; bottom: 24px; width: 340px; } }
 .version { text-align: center; color: var(--muted); font-size: var(--fs-xs); }
 
 /* ---------- bottom sheet / confirm (js/ui.js) ---------- */
