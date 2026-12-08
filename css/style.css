@@ -452,7 +452,7 @@ button.link-btn { justify-self: center; background: transparent; color: var(--br
 .home-project::after { content: ""; position: absolute; right: 16px; top: 50%; width: 8px; height: 8px; border: solid var(--muted); border-width: 2px 2px 0 0; transform: translateY(-50%) rotate(45deg); opacity: .6; }
 .home-project:active:not(:disabled) { transform: none; opacity: 1; background: var(--press); }
 .home-project-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-.home-project-head b { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-project-head b { font-weight: 600; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .home-project .profit { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .home-project small { color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .home-project small .is-warn { color: var(--warn); font-weight: 600; }
@@ -931,3 +931,15 @@ body.sheet-lock { overflow: hidden; }
   .avatar:hover { opacity: .85; }
   a.nav-item:not([aria-current="page"]):hover { color: var(--ink); }
 }
+
+/* กันข้อความยาว (เช่นชื่อ Project ยาว ๆ ที่ตั้ง nowrap/ellipsis) ดันคอลัมน์ grid ให้กว้างเกินจอ
+   ปกติ grid item มี min-width:auto = กว้างเท่าข้อความยาวสุด → ทั้งหน้าล้นขวาบน iPhone
+   ให้ลูกของ grid แนวตั้งทุกตัวหดได้ แล้ว ellipsis จะทำงาน */
+:is(.page, .form-stack, .auth-card, .panel, .stat, .hero, .alerts, .home-projects, .home-project,
+    .home-jobs, .job-main, .tx-list, .tx-main, .tx-form, .tax-list, .receipt-box, .pm-list, .pm-info,
+    .project-chart-list, .project-chart-item, .report-filters, .cat-bars, .cat-row, .job-list,
+    .job-card, .job-detail, .member-list, .add-member, .push-box, .pref-list, .install-box,
+    .sheet-form, .audit-list, .audit-row, .sheet) > * { min-width: 0; }
+.home-project-head b, .tx-main b, .job-card b { overflow-wrap: anywhere; }
+/* ตารางรายเดือน/ภาษีหลายคอลัมน์: เลื่อนซ้ายขวาในกล่อง แทนการดันหน้าให้ล้น */
+.table-view > div { overflow-x: auto; -webkit-overflow-scrolling: touch; }
