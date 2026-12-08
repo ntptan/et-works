@@ -110,6 +110,12 @@ a { color: var(--brand); }
 .grow { flex: 1 1 200px; min-width: 0; }
 .ui-icon { width: 24px; height: 24px; flex: 0 0 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* ไอคอนในบรรทัดข้อความ (js/icons.js) — ขนาดตามตัวอักษร */
+.ic { display: inline-block; width: 1.15em; height: 1.15em; vertical-align: -.2em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.job-sub .ic, .tx-meta .ic { color: var(--muted); }
+.used .ic, .sheet-warn .ic { color: var(--warn); }
+.used.is-over .ic { color: var(--loss); }
+.install-done .ic { stroke-width: 2.6; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms; transition-duration: .01ms; }
@@ -762,7 +768,23 @@ input[type=search]::-webkit-search-decoration { -webkit-appearance: none; }
 .admin-details[open] > :not(summary) + * { margin-top: 12px; }
 .admin-details > summary + * { margin-top: 4px; }
 .admin-details > summary { min-height: var(--tap); display: flex; align-items: center; font-weight: 600; cursor: pointer; }
-.empty { padding: 22px 16px; text-align: center; color: var(--muted); background: var(--surface); border-radius: var(--r-md); font-size: var(--fs-sm); }
+.empty { display: grid; justify-items: center; gap: 12px; padding: 22px 16px; text-align: center; color: var(--muted); background: var(--surface); border-radius: var(--r-md); font-size: var(--fs-sm); }
+
+/* โครงร่างระหว่างโหลด (skeleton) */
+.sk { display: block; border-radius: 6px; background: linear-gradient(90deg, var(--fill) 30%, var(--press) 50%, var(--fill) 70%); background-size: 300% 100%; animation: sk-shine 1.4s ease-in-out infinite; }
+@keyframes sk-shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
+.sk-row { pointer-events: none; }
+.sk-dot { width: 38px; height: 38px; border-radius: 50%; }
+.sk-line { height: 13px; width: 70%; margin: 4px 0; }
+.sk-line.is-short { width: 45%; }
+.sk-amt { width: 72px; height: 16px; }
+.hero.is-loading .hero-value, .hero.is-loading .hero-row b, .hero.is-loading .hero-label > span {
+  color: transparent; border-radius: 8px;
+  background: linear-gradient(90deg, var(--fill) 30%, var(--press) 50%, var(--fill) 70%); background-size: 300% 100%;
+  animation: sk-shine 1.4s ease-in-out infinite;
+}
+.hero.is-loading .hero-value { justify-self: start; min-width: 60%; }
+@media (prefers-reduced-motion: reduce) { .sk, .hero.is-loading .hero-value, .hero.is-loading .hero-row b { animation: none; } }
 .panel .empty, .sheet .empty { background: var(--surface-2); }
 
 /* ---------- settings ---------- */
@@ -842,10 +864,7 @@ body.sheet-lock { overflow: hidden; }
   background: transparent; color: var(--muted);
   font-size: 0;
 }
-.sheet-close::before {
-  content: "✕"; display: grid; place-items: center; width: 30px; height: 30px; margin: auto;
-  border-radius: 50%; background: var(--fill); font-size: 13px; font-weight: 700;
-}
+.sheet-close .ic { display: block; width: 30px; height: 30px; margin: auto; padding: 8px; border-radius: 50%; background: var(--fill); stroke-width: 2.6; }
 .sheet-close:active:not(:disabled) { transform: translateY(-50%) scale(.92); }
 .sheet-message { margin: 4px 0 16px; color: var(--muted); text-align: center; }
 .sheet-form { display: grid; gap: 14px; }
@@ -901,3 +920,14 @@ body.sheet-lock { overflow: hidden; }
 .audit-text { overflow-wrap: anywhere; }
 .audit-diff { font-size: var(--fs-sm); color: var(--ink); background: var(--fill); border-radius: 8px; padding: 4px 8px; overflow-wrap: anywhere; }
 .audit-time { font-size: var(--fs-xs); color: var(--muted); }
+
+/* ---------- hover: เฉพาะอุปกรณ์ที่มีเมาส์ (บนมือถือใช้ :active แทน) ---------- */
+@media (hover: hover) and (pointer: fine) {
+  .tx-row:hover, .job-row:hover, .home-project:hover, .list-row:hover, .day:hover { background: var(--press); }
+  .job-card:hover { background: color-mix(in srgb, var(--surface) 94%, var(--ink)); }
+  button.secondary:hover, .chip:not([aria-pressed="true"]):hover, button.ghost-danger:hover { background-color: color-mix(in srgb, var(--fill) 100%, var(--ink) 6%); }
+  button:not(.secondary):not(.chip):not(.ghost-danger):not(.tx-row):not(.job-row):not(.job-card):not(.home-project):not(.list-row):not(.day):not(.sheet-close):not(.link-btn):not(.pw-toggle):not(.icon-btn):not([role="radio"]):hover { filter: brightness(1.08); }
+  .sheet-close:hover .ic { background: color-mix(in srgb, var(--fill) 100%, var(--ink) 8%); }
+  .avatar:hover { opacity: .85; }
+  a.nav-item:not([aria-current="page"]):hover { color: var(--ink); }
+}

@@ -1,6 +1,8 @@
 // UI กลางของแอป: format, bottom sheet, confirm dialog, toast
 // ใช้แทน prompt() / alert() / confirm() ทั้งหมด
 
+import { icon } from './icons.js';
+
 export const $ = id => document.getElementById(id);
 
 // ---------- format ----------
@@ -101,7 +103,7 @@ export function openSheet(html, { title = '', onClose = null } = {}) {
   sheet.innerHTML =
     '<div class="sheet-handle" aria-hidden="true"></div>' +
     '<div class="sheet-head"><h2 id="sheetTitle">' + esc(title) + '</h2>' +
-    '<button type="button" class="sheet-close" data-sheet-close aria-label="ปิด">✕</button></div>' +
+    '<button type="button" class="sheet-close" data-sheet-close aria-label="ปิด">' + icon('close') + '</button></div>' +
     '<div class="sheet-body">' + html + '</div>';
   sheet.classList.remove('hidden');
   $('sheetBackdrop').classList.remove('hidden');
@@ -207,4 +209,18 @@ function fieldHtml(f) {
     input = '<input ' + common + ' type="' + (f.type || 'text') + '" value="' + esc(f.value ?? '') + '">';
   }
   return '<label class="sheet-field" for="' + id + '"><span>' + esc(f.label) + '</span>' + input + '</label>';
+}
+
+// ---------- โครงร่างระหว่างโหลด (กันหน้ากระโดดเมื่อข้อมูลมาถึง) ----------
+export function skeletonRows(n = 4) {
+  const row = '<div class="tx-row sk-row" aria-hidden="true"><span class="sk sk-dot"></span>' +
+    '<span class="tx-main"><span class="sk sk-line"></span><span class="sk sk-line is-short"></span></span><span class="sk sk-amt"></span></div>';
+  return '<section class="tx-group" aria-busy="true"><span class="sr-only">กำลังโหลด…</span>' + row.repeat(n) + '</section>';
+}
+
+// ---------- หน้าว่าง: บอกว่าเกิดอะไรขึ้น + ปุ่มทำขั้นต่อไป ----------
+// action 'add' = ปุ่ม + ของหน้านั้น (จัดการใน app.js) ส่วน action อื่นให้หน้านั้นผูกเอง
+export function emptyState(text, action = '', label = '') {
+  const btn = action ? `<button type="button" class="secondary small" data-empty-action="${esc(action)}">${esc(label)}</button>` : '';
+  return `<div class="empty"><p>${esc(text)}</p>${btn}</div>`;
 }

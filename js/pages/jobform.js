@@ -1,5 +1,6 @@
 // ฟอร์มเพิ่ม/แก้/คัดลอกงาน และรายละเอียดงาน (bottom sheet) — UPGRADE_SPEC 4.5
 import { sb } from '../supabase.js';
+import { icon } from '../icons.js';
 import { store, remember, recall } from '../store.js';
 import { esc, toISODate, parseDate, thaiDate, toast, openSheet, closeSheet, confirmDialog, errText } from '../ui.js';
 import { reloadSchedule, membersOf, attendeeNames, projectName, canEditJob, shortName, timeText } from './schedule.js';
@@ -192,7 +193,7 @@ async function findClashes(p, selfId) {
     const who = (j.attendee_ids || []).filter(id => p.attendee_ids.includes(id)).map(nameOf).join(', ');
     return `<li><b>${esc(who)}</b> มีงาน "${esc(j.job_title)}" ${esc(timeText(j))}</li>`;
   }).join('');
-  return `<p>⚠️ มีคนติดงานอื่นในเวลานี้</p><ul>${items}</ul><p>กด "บันทึกต่อ" ถ้าต้องการบันทึกอยู่ดี</p>`;
+  return `<p>${icon('alert')} มีคนติดงานอื่นในเวลานี้</p><ul>${items}</ul><p>กด "บันทึกต่อ" ถ้าต้องการบันทึกอยู่ดี</p>`;
 }
 
 function afterChange() {

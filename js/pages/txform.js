@@ -1,6 +1,7 @@
 // ฟอร์มเพิ่ม/แก้รายการเงิน (bottom sheet) — ตาม UPGRADE_SPEC 4.4
 // เป้าหมาย: กด + → ใส่ยอด → แตะหมวด → บันทึก (≤ 3 แตะ)
 import { sb } from '../supabase.js';
+import { icon } from '../icons.js';
 import { store, remember, recall } from '../store.js';
 import { esc, money, toISODate, toast, openSheet, closeSheet, confirmDialog, errText } from '../ui.js';
 import { reloadMoney } from './money.js';
@@ -146,7 +147,7 @@ export async function openTxForm(tx = null, { projectId } = {}) {
   }
   async function renderReceipt() {
     if (!hasReceipt()) {
-      receiptBox.innerHTML = '<button type="button" class="secondary block" data-receipt-pick>📎 แนบใบเสร็จ (ถ่ายรูป / เลือกไฟล์)</button>';
+      receiptBox.innerHTML = `<button type="button" class="secondary block" data-receipt-pick>${icon('clip')} แนบใบเสร็จ (ถ่ายรูป / เลือกไฟล์)</button>`;
       return;
     }
     const actions = '<div class="btn-row"><button type="button" class="secondary" data-receipt-pick>เปลี่ยน</button>' +

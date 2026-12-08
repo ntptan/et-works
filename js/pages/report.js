@@ -1,6 +1,7 @@
 // หน้ารายงาน (Admin) — UPGRADE_SPEC 4.6
 // ตัวกรอง Project + ช่วงเวลา · KPI · กราฟรายเดือน (SVG) · รายจ่ายแยกหมวด · เปรียบเทียบ Project · CSV
 import { sb, fetchAll } from '../supabase.js';
+import { icon } from '../icons.js';
 import { store, remember, recall } from '../store.js';
 import { taxOf, round2, isMissingTaxColumn, TAX_SETUP_MSG } from '../tax.js';
 import { $, esc, money, signedMoney, setMoneyColor, toISODate, errText, toast, downloadCsv } from '../ui.js';
@@ -352,8 +353,8 @@ function sortedCompare() {
 function usedCell(x) {
   if (x.used === null) return '<span class="muted">ไม่ได้ตั้งงบ</span>';
   const cls = x.used >= 100 ? 'is-over' : x.used >= 80 ? 'is-warn' : '';
-  const icon = x.used >= 100 ? '⛔ ' : x.used >= 80 ? '⚠️ ' : '';
-  return `<span class="used ${cls}">${icon}${pctText(x.used)}</span>
+  const warn = x.used >= 80 ? icon('alert') + ' ' : '';
+  return `<span class="used ${cls}">${warn}${pctText(x.used)}</span>
     <span class="bar"><span class="${cls}" style="width:${Math.min(100, x.used)}%"></span></span>`;
 }
 

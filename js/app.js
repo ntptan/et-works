@@ -296,3 +296,6 @@ const titleWatcher = new IntersectionObserver(([e]) => {
   $('app').classList.toggle('is-scrolled', !e.isIntersecting && e.boundingClientRect.top < 0);
 }, { threshold: 0 });
 titleWatcher.observe($('pageTitle'));
+
+// ปุ่ม "เพิ่ม…" ในหน้าว่าง ทำงานเหมือนปุ่ม +
+document.addEventListener('click', e => { if (e.target.closest('[data-empty-action="add"]')) onAdd(); });

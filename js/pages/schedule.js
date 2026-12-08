@@ -1,8 +1,9 @@
 // หน้าตารางงาน — รวมทุก Project ที่เป็นสมาชิก (UPGRADE_SPEC 4.5)
 // มุมมองสัปดาห์ / เดือน · งานของวันที่เลือก · งานของฉัน 7 วัน
 import { sb } from '../supabase.js';
+import { icon } from '../icons.js';
 import { store } from '../store.js';
-import { $, esc, toISODate, parseDate, thaiDate, toast, errText } from '../ui.js';
+import { $, esc, toISODate, parseDate, thaiDate, toast, errText, emptyState } from '../ui.js';
 import { openJobForm, openJobDetail } from './jobform.js';
 
 const PALETTE = ['#0A6E7F', '#C2410C', '#7C3AED', '#15803D', '#B45309', '#BE185D', '#1D4ED8', '#4D7C0F'];
@@ -131,8 +132,8 @@ export function jobCard(j, { showDate = false } = {}) {
     <span class="job-time">${esc(date + timeText(j))}</span>
     <span class="job-name">${esc(j.job_title)}</span>
     <span class="job-sub">${esc(projectName(j.project_id))}${j.work_type ? ' · ' + esc(j.work_type) : ''}</span>
-    ${j.work_site ? `<span class="job-sub">📍 ${esc(j.work_site)}</span>` : ''}
-    ${who ? `<span class="job-sub">👷 ${esc(who)}</span>` : ''}
+    ${j.work_site ? `<span class="job-sub">${icon('pin')} ${esc(j.work_site)}</span>` : ''}
+    ${who ? `<span class="job-sub">${icon('user')} ${esc(who)}</span>` : ''}
   </button>`;
 }
 
@@ -149,7 +150,9 @@ function renderDay() {
   $('selectedTitle').textContent = thaiDate(selected);
   $('dayCount').textContent = list.length + ' งาน';
   $('dayJobs').innerHTML = list.length ? list.map(j => jobCard(j)).join('')
-    : '<div class="empty">ไม่มีงานวันนี้ กดปุ่ม + เพื่อเพิ่มงาน</div>';
+    : (selected === toISODate(new Date())
+      ? emptyState('ไม่มีงานวันนี้', 'add', 'เพิ่มงานวันนี้')
+      : emptyState('ไม่มีงานในวันที่เลือก', 'add', 'เพิ่มงานวันที่ ' + Number(selected.slice(8))));
   bindCards($('dayJobs'), list);
 }
 
@@ -164,7 +167,7 @@ async function renderMyJobs() {
   const list = data || [];
   await loadMembersFor(list);
   host.innerHTML = list.length ? list.map(j => jobCard(j, { showDate: true })).join('')
-    : '<div class="empty">ไม่มีงานที่คุณต้องไปใน 7 วันนี้</div>';
+    : emptyState('ไม่มีงานที่คุณต้องไปใน 7 วันนี้');
   bindCards(host, list);
 }
 

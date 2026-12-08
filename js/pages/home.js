@@ -2,7 +2,7 @@
 // ทักทาย · ยอดรวมทั้งหมดทุก Project · แจ้งเตือนงบ · งานวันนี้/พรุ่งนี้ · การ์ด Project · 5 รายการล่าสุด
 import { sb } from '../supabase.js';
 import { store } from '../store.js';
-import { $, esc, money, signedMoney, setMoneyColor, toISODate, thaiDate, errText } from '../ui.js';
+import { $, esc, skeletonRows, emptyState, money, signedMoney, setMoneyColor, toISODate, thaiDate, errText } from '../ui.js';
 import { loadProjectTotals } from './report.js';
 import { showPage } from '../app.js';
 import { goToDate } from './schedule.js';
@@ -16,7 +16,9 @@ let recent = [];
 export async function renderHome() {
   if (!sb || !store.user) return;
   renderGreeting();
+  showLoading();
   const { rows, error } = await loadProjectTotals();
+  $('homeArea').querySelector('.hero').classList.remove('is-loading');
   if (error) {
     $('homeAlerts').innerHTML = `<p class="alert is-over">โหลดยอดรวมไม่สำเร็จ: ${esc(errText(error))}</p>`;
     return;
@@ -26,6 +28,14 @@ export async function renderHome() {
   renderAlerts(rows);
   renderProjects(rows);
   await Promise.all([renderJobs(), renderRecent()]);
+}
+
+// ครั้งแรกที่เปิด: แสดงโครงร่างแทน ฿0 ที่จะกระโดดเป็นตัวเลขจริง
+function showLoading() {
+  const hero = $('homeArea').querySelector('.hero');
+  if (!hero.dataset.loaded) hero.classList.add('is-loading');
+  hero.dataset.loaded = '1';
+  for (const id of ['homeProjectList', 'homeRecent']) if (!$(id).children.length) $(id).innerHTML = skeletonRows(2);
 }
 
 // ---------- ทักทาย ----------
@@ -162,7 +172,7 @@ async function renderRecent() {
   recent = data || [];
   host.innerHTML = recent.length
     ? `<section class="tx-group">${recent.map(txRow).join('')}</section>`
-    : '<div class="empty">ยังไม่มีรายการ กดปุ่ม + เพื่อบันทึกรายการแรก</div>';
+    : emptyState('ยังไม่มีรายการเงิน', 'add', 'บันทึกรายการแรก');
   host.onclick = e => {
     const row = e.target.closest('[data-id]');
     const tx = row && recent.find(t => t.id === row.dataset.id);

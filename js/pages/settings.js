@@ -1,6 +1,7 @@
 // หน้าตั้งค่า — UPGRADE_SPEC 4.7
 // บัญชี (เปลี่ยนรหัสผ่าน) · Project (admin) · สมาชิก (admin) · วิธีติดตั้งแอป
 import { sb } from '../supabase.js';
+import { icon } from '../icons.js';
 import { store, remember, recall } from '../store.js';
 import { $, esc, money, toast, openSheet, closeSheet, confirmDialog, formSheet, errText } from '../ui.js';
 import { createProject, editProject, deleteProject } from './projects.js';
@@ -181,7 +182,7 @@ async function renderPush() {
     $('pushOnBtn').onclick = () => runPush($('pushOnBtn'), enablePush, 'เปิดแจ้งเตือนแล้ว');
     return;
   }
-  box.innerHTML = '<p class="install-done">✓ เปิดแจ้งเตือนบนเครื่องนี้แล้ว</p>' +
+  box.innerHTML = `<p class="install-done">${icon('check')} เปิดแจ้งเตือนบนเครื่องนี้แล้ว</p>` +
     '<div class="btn-row"><button type="button" id="pushTestBtn" class="secondary">ทดสอบแจ้งเตือน</button>' +
     '<button type="button" id="pushOffBtn" class="secondary">ปิดบนเครื่องนี้</button></div>';
   $('pushOffBtn').onclick = () => runPush($('pushOffBtn'), disablePush, 'ปิดแจ้งเตือนบนเครื่องนี้แล้ว');
@@ -233,7 +234,7 @@ const ICON_MENU = '<svg class="step-icon" viewBox="0 0 24 24" aria-hidden="true"
 function renderInstall() {
   const box = $('installBox');
   if (isStandalone()) {
-    box.innerHTML = '<p class="install-done">✓ ติดตั้งแล้ว — กำลังใช้งานแบบแอป</p>';
+    box.innerHTML = `<p class="install-done">${icon('check')} ติดตั้งแล้ว — กำลังใช้งานแบบแอป</p>`;
     return;
   }
   const ios = `<ol class="install-steps">

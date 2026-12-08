@@ -1,7 +1,8 @@
 // หน้ารายการเงิน — ตัวกรอง, สรุป, การ์ดจัดกลุ่มตามวัน, โหลดเพิ่ม, export CSV (UPGRADE_SPEC 4.3)
 import { sb, fetchAll } from '../supabase.js';
+import { icon } from '../icons.js';
 import { store } from '../store.js';
-import { $, esc, money, signedMoney, setMoneyColor, toISODate, thaiDateShort, toast, errText, downloadCsv } from '../ui.js';
+import { $, esc, skeletonRows, emptyState, money, signedMoney, setMoneyColor, toISODate, thaiDateShort, toast, errText, downloadCsv } from '../ui.js';
 import { navigate } from '../router.js';
 import { openTxForm } from './txform.js';
 import { openProjectManager } from './projects.js';
@@ -69,7 +70,7 @@ export function txRow(t) {
   return `<button type="button" class="tx-row" data-id="${esc(t.id)}">
     <span class="tx-icon is-${esc(t.type)}" aria-hidden="true">${esc(initial)}</span>
     <span class="tx-main"><span class="tx-desc">${esc(t.description || t.category || typeLabel(t.type))}</span>
-      <span class="tx-meta">${t.receipt_path ? '<span class="tx-clip" aria-hidden="true">📎</span><span class="sr-only">มีใบเสร็จ</span> ' : ''}${meta}</span>${t.note ? `<span class="tx-note">${esc(t.note)}</span>` : ''}</span>
+      <span class="tx-meta">${t.receipt_path ? `${icon('clip', 'tx-clip')}<span class="sr-only">มีใบเสร็จ</span> ` : ''}${meta}</span>${t.note ? `<span class="tx-note">${esc(t.note)}</span>` : ''}</span>
     <span class="tx-amount ${amountClass(t.type)}">${inflow ? '+' : '-'}${money(t.amount)}</span>
   </button>`;
 }
@@ -78,7 +79,9 @@ function renderList(hasMore) {
   const list = $('txList');
   if (!rows.length) {
     const filteredNow = filters.project !== 'all' || filters.type !== 'all' || filters.month || filters.q;
-    list.innerHTML = `<div class="empty">${filteredNow ? 'ไม่พบรายการที่ตรงกับตัวกรอง' : 'ยังไม่มีรายการ กดปุ่ม + เพื่อบันทึกรายการแรก'}</div>`;
+    list.innerHTML = filteredNow
+      ? emptyState('ไม่พบรายการที่ตรงกับตัวกรอง', 'clearFilters', 'ล้างตัวกรอง')
+      : emptyState('ยังไม่มีรายการเงิน', 'add', 'บันทึกรายการแรก');
     $('txMore').classList.add('hidden');
     return;
   }
@@ -135,7 +138,7 @@ async function loadPage(append) {
   const from = append ? rows.length : 0;
   const more = $('txMore');
   if (append) { more.disabled = true; more.textContent = 'กำลังโหลด…'; }
-  else $('txList').innerHTML = '<div class="empty">กำลังโหลด…</div>';
+  else $('txList').innerHTML = skeletonRows(5);
   const { data, error } = await filtered('*').order('created_at', { ascending: false }).range(from, from + PAGE - 1);
   more.disabled = false; more.textContent = 'โหลดเพิ่ม';
   if (token !== loadToken) return;
@@ -181,6 +184,13 @@ async function exportCsv() {
 }
 
 // ---------- ผูก event ----------
+// ล้างตัวกรองทั้งหมด (ปุ่มในหน้าว่าง)
+function clearFilters() {
+  Object.assign(filters, { project: 'all', type: 'all', month: '', q: '' });
+  $('fProject').value = 'all'; $('fType').value = 'all'; $('fMonth').value = ''; $('fSearch').value = '';
+  loadPage(false);
+}
+
 export function initMoney() {
   fillMonthFilter();
   const onFilter = key => e => { filters[key] = e.target.value; loadPage(false); };
@@ -195,6 +205,7 @@ export function initMoney() {
   $('exportCsvBtn').onclick = exportCsv;
   $('manageProjectsBtn').onclick = openProjectManager;
   $('txList').onclick = e => {
+    if (e.target.closest('[data-empty-action="clearFilters"]')) return clearFilters();
     const row = e.target.closest('[data-id]');
     const tx = row && rows.find(t => t.id === row.dataset.id);
     if (tx) openTxForm(tx);
