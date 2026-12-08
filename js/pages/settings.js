@@ -7,6 +7,7 @@ import { createProject, editProject, deleteProject } from './projects.js';
 import { resetScheduleCache } from './schedule.js';
 import { loadProjects } from '../app.js';
 import { isStandalone, isIOS, canInstall, promptInstall, onInstallChange } from '../pwa.js';
+import { pushState, enablePush, disablePush, loadPrefs, savePref, sendTestPush } from '../push.js';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ROLE_TH = { admin: 'Admin', member: 'Member' };
@@ -159,6 +160,69 @@ function setNewRole(role) {
   document.querySelectorAll('[data-role-pick]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.rolePick === role)));
 }
 
+// ---------- การแจ้งเตือน ----------
+const PUSH_TEXT = {
+  'ios-install': 'บน iPhone ต้อง<b>ติดตั้งแอปลงหน้าจอโฮมก่อน</b> (iOS 16.4 ขึ้นไป) แล้วเปิดแอปจากไอคอน จึงจะเปิดแจ้งเตือนได้ — ดูวิธีในหัวข้อ "ติดตั้งแอป" ด้านล่าง',
+  unsupported: 'เบราว์เซอร์นี้ไม่รองรับการแจ้งเตือน ลองใช้ Chrome (Android) หรือแอปที่ติดตั้งบน iPhone',
+  'no-key': 'ผู้ดูแลระบบยังไม่ได้ตั้งค่าการแจ้งเตือน (VAPID key ใน js/config.js)',
+  denied: 'การแจ้งเตือนถูกปิดไว้ในเครื่องนี้ — เปิดได้ที่ การตั้งค่าของเครื่อง → แอป/เว็บไซต์ → การแจ้งเตือน แล้วกลับมาหน้านี้',
+};
+
+async function renderPush() {
+  const box = $('pushBox');
+  const state = await pushState();
+  $('prefBox').classList.toggle('hidden', state !== 'on');
+  if (PUSH_TEXT[state]) { box.innerHTML = `<p class="muted">${PUSH_TEXT[state]}</p>`; return; }
+  if (state === 'off') {
+    box.innerHTML = '<p class="muted">รับแจ้งเตือนรายการเงิน งานที่ได้รับมอบหมาย และสรุปงานทุกเช้าบนเครื่องนี้</p>' +
+      '<button type="button" id="pushOnBtn" class="block">เปิดแจ้งเตือนบนเครื่องนี้</button>';
+    $('pushOnBtn').onclick = () => runPush($('pushOnBtn'), enablePush, 'เปิดแจ้งเตือนแล้ว');
+    return;
+  }
+  box.innerHTML = '<p class="install-done">✓ เปิดแจ้งเตือนบนเครื่องนี้แล้ว</p>' +
+    '<div class="btn-row"><button type="button" id="pushTestBtn" class="secondary">ทดสอบแจ้งเตือน</button>' +
+    '<button type="button" id="pushOffBtn" class="secondary">ปิดบนเครื่องนี้</button></div>';
+  $('pushOffBtn').onclick = () => runPush($('pushOffBtn'), disablePush, 'ปิดแจ้งเตือนบนเครื่องนี้แล้ว');
+  $('pushTestBtn').onclick = testPush;
+  await renderPrefs();
+}
+
+async function runPush(btn, fn, okText) {
+  btn.disabled = true;
+  try { await fn(); toast(okText, 'success'); }
+  catch (e) { toast(e?.message?.startsWith('คุณ') || e?.message?.startsWith('ยัง') ? e.message : 'ทำรายการไม่สำเร็จ: ' + errText(e), 'error'); }
+  finally { btn.disabled = false; renderPush(); }
+}
+
+async function testPush() {
+  const btn = $('pushTestBtn');
+  btn.disabled = true;
+  try {
+    const r = await sendTestPush();
+    if (!r?.devices) toast('ไม่พบเครื่องที่เปิดแจ้งเตือน ลองปิดแล้วเปิดใหม่', 'error');
+    else toast(`ส่งแล้ว ${r.sent}/${r.devices} เครื่อง — รอสักครู่`, r.sent ? 'success' : 'error');
+  } catch (e) {
+    toast('ส่งทดสอบไม่สำเร็จ: ' + (/not found|404|failed to send/i.test(e?.message || '') ? 'ยังไม่ได้ deploy Edge Function send-push' : errText(e)), 'error');
+  } finally { btn.disabled = false; }
+}
+
+async function renderPrefs() {
+  document.querySelectorAll('[data-admin-pref]').forEach(el => el.classList.toggle('hidden', !store.isAdmin));
+  try {
+    const prefs = await loadPrefs();
+    document.querySelectorAll('[data-pref]').forEach(el => { el.checked = !!prefs[el.dataset.pref]; });
+  } catch (e) { toast('โหลดตัวเลือกแจ้งเตือนไม่สำเร็จ: ' + errText(e), 'error'); }
+}
+
+async function onPrefChange(e) {
+  const el = e.target.closest('[data-pref]');
+  if (!el) return;
+  el.disabled = true;
+  try { await savePref(el.dataset.pref, el.checked); }
+  catch (err) { el.checked = !el.checked; toast('บันทึกไม่สำเร็จ: ' + errText(err), 'error'); }
+  finally { el.disabled = false; }
+}
+
 // ---------- ติดตั้งแอป ----------
 const ICON_SHARE = '<svg class="step-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M8 7l4-4 4 4"/><path d="M6 11H5v10h14V11h-1"/></svg>';
 const ICON_ADD = '<svg class="step-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>';
@@ -193,6 +257,7 @@ function renderInstall() {
 export async function renderSettings() {
   if (!ready) bind();
   renderInstall();
+  renderPush();
   const role = store.isAdmin ? `Admin ${adminProjects().length} Project` : 'Member';
   $('userRole').textContent = store.projects.length ? role + ` · สมาชิก ${store.projects.length} Project` : 'ยังไม่มี Project';
   const admin = store.isAdmin;
@@ -207,6 +272,7 @@ export async function renderSettings() {
 function bind() {
   ready = true;
   onInstallChange(() => { if (store.currentPage === 'settings') renderInstall(); });
+  $('prefBox').addEventListener('change', onPrefChange);
   $('changePwBtn').onclick = () => openNewPassword();
   $('newProjectBtn').onclick = createProject;
   $('settingsProjectList').onclick = e => {

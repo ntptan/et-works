@@ -278,6 +278,17 @@
       </div>
 
       <div class="panel">
+        <h2>การแจ้งเตือน</h2>
+        <div id="pushBox" class="push-box"></div>
+        <div id="prefBox" class="pref-list hidden">
+          <label class="switch-row" data-admin-pref><span><b>รายการเงินใหม่</b><small>เมื่อ Admin คนอื่นบันทึกรายรับ/รายจ่าย</small></span><input type="checkbox" role="switch" data-pref="new_transaction"></label>
+          <label class="switch-row" data-admin-pref><span><b>งบใกล้เกิน</b><small>เมื่อ Project ใช้งบถึง 80% และ 100%</small></span><input type="checkbox" role="switch" data-pref="budget_alert"></label>
+          <label class="switch-row"><span><b>งานที่ได้รับมอบหมาย</b><small>เมื่อมีคนใส่ชื่อคุณในงาน</small></span><input type="checkbox" role="switch" data-pref="assigned_work"></label>
+          <label class="switch-row"><span><b>สรุปงานทุกเช้า 07:30</b><small>งานวันนี้และพรุ่งนี้ของคุณ</small></span><input type="checkbox" role="switch" data-pref="daily_reminder"></label>
+        </div>
+      </div>
+
+      <div class="panel">
         <h2>ติดตั้งแอปบนมือถือ</h2>
         <div id="installBox" class="install-box"></div>
       </div>

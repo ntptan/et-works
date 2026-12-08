@@ -2,18 +2,18 @@
 // - เก็บไฟล์หน้าเว็บ (app shell) ไว้ในเครื่อง แบบ stale-while-revalidate: เปิดจากที่เก็บไว้ทันที แล้วอัปเดตเบื้องหลัง
 // - ไม่ยุ่งกับ request ไป Supabase เลย (ข้อมูลเงิน/งานต้องสดเสมอ และไม่ค้างในเครื่อง)
 // - เปลี่ยน VERSION ทุกครั้งที่ deploy เพื่อให้ผู้ใช้เห็นข้อความ "มีเวอร์ชันใหม่"
-// - Phase 3 จะเพิ่ม event push / notificationclick ในไฟล์นี้
+// - Web Push (Phase 3): แสดงแจ้งเตือน และแตะแล้วเปิดหน้าที่เกี่ยวข้องในแอป
 
-const VERSION = 'v2.0.0-pwa1';
+const VERSION = 'v2.1.0-push1';
 const SHELL_CACHE = 'etworks-shell-' + VERSION;
 const CDN_CACHE = 'etworks-cdn-v1';
 
 const SHELL = [
   './', './index.html', './manifest.json', './css/style.css',
-  './js/app.js', './js/config.js', './js/supabase.js', './js/store.js', './js/router.js', './js/ui.js', './js/pwa.js',
+  './js/app.js', './js/config.js', './js/supabase.js', './js/store.js', './js/router.js', './js/ui.js', './js/pwa.js', './js/push.js',
   './js/pages/home.js', './js/pages/money.js', './js/pages/txform.js', './js/pages/projects.js',
   './js/pages/schedule.js', './js/pages/jobform.js', './js/pages/report.js', './js/pages/settings.js',
-  './icons/192.png', './icons/512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png',
+  './icons/192.png', './icons/512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png', './icons/badge-96.png',
 ];
 // CDN ที่เก็บไว้ได้ (ไฟล์ library / ฟอนต์ ไม่ใช่ข้อมูลผู้ใช้)
 const CDN_HOSTS = ['esm.sh', 'fonts.googleapis.com', 'fonts.gstatic.com'];
@@ -60,4 +60,39 @@ self.addEventListener('fetch', event => {
     event.respondWith(staleWhileRevalidate(req, CDN_CACHE, event));
   }
   // อย่างอื่น (Supabase API, Storage, Auth) → ปล่อยให้เบราว์เซอร์ส่งตรง ไม่ cache
+});
+
+// ---------- Web Push ----------
+self.addEventListener('push', event => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch { data = { body: event.data?.text() }; }
+  const title = data.title || 'ET Works';
+  event.waitUntil(self.registration.showNotification(title, {
+    body: data.body || '',
+    icon: './icons/192.png',
+    badge: './icons/badge-96.png',
+    lang: 'th',
+    tag: data.tag || undefined,
+    renotify: !!data.tag,
+    data: { url: data.url || '#/' },
+  }));
+});
+
+// แตะแจ้งเตือน → ใช้หน้าต่างแอปที่เปิดอยู่ (ถ้ามี) แล้วพาไปหน้าที่เกี่ยวข้อง ไม่งั้นเปิดใหม่
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  // รับเฉพาะลิงก์ภายในแอป (#/...) กันข้อมูลแปลก ๆ ใน payload
+  const raw = String(event.notification.data?.url || '');
+  const hash = raw.startsWith('#/') ? raw : '#/';
+  const target = new URL('./index.html' + hash, self.registration.scope).href;
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const win = wins.find(w => w.url.startsWith(self.registration.scope));
+    if (win) {
+      await win.focus();
+      win.postMessage({ type: 'navigate', hash });
+      return;
+    }
+    await self.clients.openWindow(target);
+  })());
 });

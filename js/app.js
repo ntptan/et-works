@@ -7,9 +7,10 @@ import { renderHome } from './pages/home.js';
 import { renderDashboard } from './pages/report.js';
 import { initMoney, reloadMoney, openQuickAdd } from './pages/money.js';
 import { createProject, createSampleProject } from './pages/projects.js';
-import { initSchedule, openNewJob, resetScheduleCache } from './pages/schedule.js';
+import { initSchedule, openNewJob, resetScheduleCache, goToDate } from './pages/schedule.js';
 import { renderSettings, openNewPassword } from './pages/settings.js';
 import { initPwa } from './pwa.js';
+import { detachDeviceOnLogout } from './push.js';
 
 let mode = 'login';
 let loadedUserId = null;
@@ -42,7 +43,12 @@ function renderRoute(name) {
   if (name === 'home') renderHome();
   if (name === 'money') reloadMoney();
   if (name === 'report') renderDashboard();
-  if (name === 'schedule') initSchedule();
+  if (name === 'schedule') {
+    // ลิงก์จากแจ้งเตือน เช่น #/schedule?date=2026-12-08 → เปิดที่วันนั้น
+    const d = location.hash.match(/[?&]date=(\d{4}-\d{2}-\d{2})/);
+    if (d) goToDate(d[1]);
+    initSchedule();
+  }
   if (name === 'settings') renderSettings();
 }
 
@@ -230,6 +236,7 @@ function bindEvents() {
   $('pwToggle').onclick = togglePassword;
   $('password').addEventListener('keydown', e => { if (e.key === 'Enter') auth(); });
   $('logoutBtn').onclick = async () => {
+    await detachDeviceOnLogout();
     const { error } = await sb.auth.signOut();
     if (error) toast('ออกจากระบบไม่สำเร็จ: ' + errText(error), 'error');
   };
@@ -257,6 +264,10 @@ function bindEvents() {
 
 function init() {
   initPwa();
+  // แตะแจ้งเตือนตอนแอปเปิดอยู่ → service worker ส่งหน้าที่ต้องไปมาให้
+  navigator.serviceWorker?.addEventListener('message', e => {
+    if (e.data?.type === 'navigate' && typeof e.data.hash === 'string' && e.data.hash.startsWith('#/')) location.hash = e.data.hash;
+  });
   if (!sb) {
     authMsg('ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase — ผู้ดูแลระบบต้องใส่ค่าในไฟล์ js/config.js');
     $('authBtn').disabled = true;
