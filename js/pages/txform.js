@@ -2,9 +2,10 @@
 // เป้าหมาย: กด + → ใส่ยอด → แตะหมวด → บันทึก (≤ 3 แตะ)
 import { sb } from '../supabase.js';
 import { store, remember, recall } from '../store.js';
-import { esc, toISODate, toast, openSheet, closeSheet, confirmDialog, errText } from '../ui.js';
+import { esc, money, toISODate, toast, openSheet, closeSheet, confirmDialog, errText } from '../ui.js';
 import { reloadMoney } from './money.js';
 import { renderHome } from './home.js';
+import { VAT_RATE, WHT_RATES, round2, vatFromGross, whtFromBase, isMissingTaxColumn, TAX_SETUP_MSG } from '../tax.js';
 import { RECEIPT_ACCEPT, isPdfPath, prepareReceipt, uploadReceipt, moveReceipt, removeReceipt, receiptUrl, receiptErrText } from '../receipt.js';
 
 const BASE_CATS = {
@@ -59,6 +60,14 @@ function formHtml(tx, projects, defaults) {
     <datalist id="descList">${descOptions}</datalist>
     <label class="sheet-field"><span>วันที่</span><input name="date" type="date" value="${esc(defaults.date)}"></label>
     <label class="sheet-field"><span>หมายเหตุ</span><input name="note" placeholder="ไม่บังคับ" value="${esc(tx?.note || '')}"></label>
+    <details class="tax-box"${tx?.vat || tx?.wht ? ' open' : ''}>
+      <summary><span>ภาษี (VAT / หัก ณ ที่จ่าย)</span><small data-tax-brief></small></summary>
+      <label class="switch-row"><span><b>ยอดนี้รวม VAT ${VAT_RATE}%</b><small>คิด VAT จากยอดเงินให้อัตโนมัติ</small></span><input type="checkbox" role="switch" name="hasVat"></label>
+      <label class="sheet-field" data-vat-field><span>VAT (บาท)</span><input name="vat" inputmode="decimal" autocomplete="off"></label>
+      <div class="sheet-field"><span>หัก ณ ที่จ่าย</span><div class="chips" data-wht-chips></div></div>
+      <label class="sheet-field" data-wht-field><span>ภาษีหัก ณ ที่จ่าย (บาท)</span><input name="wht" inputmode="decimal" autocomplete="off"></label>
+      <p class="tax-summary" data-tax-summary aria-live="polite"></p>
+    </details>
     <div class="sheet-field"><span>ใบเสร็จ</span><div class="receipt-box" data-receipt></div>
       <input type="file" class="hidden" accept="${RECEIPT_ACCEPT}" data-receipt-file tabindex="-1" aria-hidden="true"></div>
     ${tx ? '<button type="button" class="ghost-danger block" data-delete>ลบรายการนี้</button>' : ''}
@@ -111,6 +120,7 @@ export async function openTxForm(tx = null, { projectId } = {}) {
     state.type = b.dataset.type;
     state.category = recall('tx_cat_' + state.type) || '';
     renderType();
+    recalcTax();
   });
   form.querySelector('[data-chips]').onclick = e => {
     const chip = e.target.closest('[data-cat]');
@@ -186,12 +196,65 @@ export async function openTxForm(tx = null, { projectId } = {}) {
     return { value: receipt.removed ? null : receipt.path };
   }
 
+  // ---------- ภาษี ----------
+  // vatManual / whtManual = ผู้ใช้พิมพ์ตัวเลขเอง (ไม่คำนวณทับ)
+  const tax = initTax(tx);
+  f.vat.value = tax.initialVat ? tax.initialVat.toFixed(2) : '';
+  f.wht.value = tax.initialWht ? tax.initialWht.toFixed(2) : '';
+  const num = v => Number(String(v).replace(/,/g, '')) || 0;
+  const amountNow = () => num(f.amount.value);
+  function renderWhtChips() {
+    const opts = [['0', 'ไม่มี'], ...WHT_RATES.map(r => [String(r), r + '%']), ['custom', 'กำหนดเอง']];
+    form.querySelector('[data-wht-chips]').innerHTML = opts.map(([v, label]) =>
+      `<button type="button" class="chip" data-wht="${v}" aria-pressed="${String(tax.rate) === v}">${label}</button>`).join('');
+  }
+  function recalcTax() {
+    const amount = amountNow();
+    f.hasVat.checked = tax.hasVat;
+    form.querySelector('[data-vat-field]').classList.toggle('hidden', !tax.hasVat);
+    if (tax.hasVat && !tax.vatManual) f.vat.value = amount ? vatFromGross(amount).toFixed(2) : '';
+    const vat = tax.hasVat ? num(f.vat.value) : 0;
+    const base = round2(amount - vat);
+    form.querySelector('[data-wht-field]').classList.toggle('hidden', tax.rate === 0);
+    if (typeof tax.rate === 'number' && tax.rate > 0) f.wht.value = amount ? whtFromBase(base, tax.rate).toFixed(2) : '';
+    const wht = tax.rate === 0 ? 0 : num(f.wht.value);
+    const parts = [];
+    if (vat) parts.push(`ก่อน VAT ${money(base)}`, `VAT ${money(vat)}`);
+    if (wht) parts.push(`หัก ณ ที่จ่าย ${money(wht)}`);
+    const verb = state.type === 'income' ? 'รับจริง' : 'จ่ายจริง';
+    form.querySelector('[data-tax-summary]').innerHTML = parts.length && amount
+      ? esc(parts.join(' · ')) + ` · <b>${verb} ${esc(money(round2(amount - wht)))}</b>` : '';
+    form.querySelector('[data-tax-brief]').textContent = [vat ? 'VAT ' + money(vat) : '', wht ? 'หัก ' + money(wht) : ''].filter(Boolean).join(' · ');
+  }
+  f.hasVat.onchange = () => { tax.hasVat = f.hasVat.checked; tax.vatManual = false; recalcTax(); };
+  f.vat.oninput = () => { tax.vatManual = true; recalcTax(); };
+  f.wht.oninput = () => { tax.rate = 'custom'; renderWhtChips(); recalcTax(); };
+  f.amount.addEventListener('input', recalcTax);
+  form.querySelector('[data-wht-chips]').onclick = e => {
+    const chip = e.target.closest('[data-wht]');
+    if (!chip) return;
+    const v = chip.dataset.wht;
+    tax.rate = v === 'custom' ? 'custom' : Number(v);
+    renderWhtChips(); recalcTax();
+    if (v === 'custom') f.wht.focus();
+  };
+  // คืน { vat, wht } (null = ไม่มี) หรือข้อความ error
+  function readTax(amount) {
+    const vat = tax.hasVat ? round2(num(f.vat.value)) : 0;
+    const wht = tax.rate === 0 ? 0 : round2(num(f.wht.value));
+    if (vat < 0 || vat >= amount) return 'VAT ต้องน้อยกว่ายอดเงิน';
+    if (wht < 0 || wht > amount) return 'ภาษีหัก ณ ที่จ่ายต้องไม่เกินยอดเงิน';
+    return { vat: vat || null, wht: wht || null };
+  }
+
   async function save(keepOpen) {
     errBox.textContent = '';
     const amount = Number(String(f.amount.value).replace(/,/g, ''));
     if (!Number.isFinite(amount) || amount <= 0) { errBox.textContent = 'กรุณากรอกจำนวนเงินมากกว่า 0'; f.amount.focus(); return; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(f.date.value)) { errBox.textContent = 'กรุณาเลือกวันที่'; return; }
     const category = state.category === OTHER ? f.customCat.value.trim() : state.category;
+    const taxes = readTax(amount);
+    if (typeof taxes === 'string') { errBox.textContent = taxes; form.querySelector('.tax-box').open = true; return; }
     const payload = {
       project_id: f.project.value, type: state.type, amount, category,
       description: f.description.value.trim(), note: f.note.value.trim(),
@@ -206,6 +269,9 @@ export async function openTxForm(tx = null, { projectId } = {}) {
     catch (e) { return done('แนบใบเสร็จไม่สำเร็จ: ' + receiptErrText(e)); }
     // ส่ง receipt_path เฉพาะเมื่อมีใบเสร็จหรือมีการเปลี่ยน (ฐานข้อมูลที่ยังไม่รัน migration ก็บันทึกได้ตามปกติ)
     if (rc.value || tx?.receipt_path) payload.receipt_path = rc.value;
+    // เหมือนกัน: ส่ง vat/wht เฉพาะเมื่อมีค่าหรือรายการเดิมเคยมี
+    if (taxes.vat || tx?.vat) payload.vat = taxes.vat;
+    if (taxes.wht || tx?.wht) payload.wht = taxes.wht;
 
     const { error } = tx
       ? await sb.from('transactions').update(payload).eq('id', tx.id)
@@ -213,7 +279,7 @@ export async function openTxForm(tx = null, { projectId } = {}) {
     if (error) {
       if (rc.uploaded) removeReceipt(rc.value);                       // ไม่ให้ไฟล์ค้าง
       if (rc.moved) moveReceipt(rc.value, tx.project_id).catch(() => {});
-      return done('บันทึกไม่สำเร็จ: ' + errText(error));
+      return done('บันทึกไม่สำเร็จ: ' + (isMissingTaxColumn(error) ? TAX_SETUP_MSG : errText(error)));
     }
     done();
     // ไฟล์เดิมถูกแทนที่หรือถูกลบ → ลบออกจาก Storage
@@ -232,6 +298,7 @@ export async function openTxForm(tx = null, { projectId } = {}) {
       // คง project / ประเภท / หมวด / วันที่ ล้างแค่ยอดและรายละเอียด
       f.amount.value = ''; f.description.value = ''; f.note.value = '';
       clearNewFile(); receipt.path = null; receipt.removed = false; renderReceipt();
+      tax.vatManual = false; if (tax.rate === 'custom') f.wht.value = ''; recalcTax();
       f.amount.focus();
     } else closeSheet();
   }
@@ -241,8 +308,18 @@ export async function openTxForm(tx = null, { projectId } = {}) {
   form.querySelector('[data-delete]')?.addEventListener('click', () => deleteTx(tx));
 
   renderType();
+  renderWhtChips();
+  recalcTax();
   renderReceipt();
   f.amount.focus();
+}
+
+// สถานะภาษีเริ่มต้นของฟอร์ม (รายการเดิม → เดาอัตราหัก ณ ที่จ่ายจากตัวเลข)
+function initTax(tx) {
+  const amount = Number(tx?.amount) || 0, vat = Number(tx?.vat) || 0, wht = Number(tx?.wht) || 0;
+  const base = round2(amount - vat);
+  const rate = !wht ? 0 : (WHT_RATES.find(r => whtFromBase(base, r) === round2(wht)) ?? 'custom');
+  return { hasVat: vat > 0, vatManual: vat > 0 && vat !== vatFromGross(amount), rate, initialVat: vat, initialWht: wht };
 }
 
 // วันนี้ = เวลาปัจจุบัน, วันอื่น = 12:00 ของวันนั้น, แก้ไขโดยไม่เปลี่ยนวัน = เวลาเดิม

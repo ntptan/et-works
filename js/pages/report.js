@@ -2,6 +2,7 @@
 // ตัวกรอง Project + ช่วงเวลา · KPI · กราฟรายเดือน (SVG) · รายจ่ายแยกหมวด · เปรียบเทียบ Project · CSV
 import { sb, fetchAll } from '../supabase.js';
 import { store, remember, recall } from '../store.js';
+import { taxOf, round2, isMissingTaxColumn, TAX_SETUP_MSG } from '../tax.js';
 import { $, esc, money, signedMoney, setMoneyColor, toISODate, errText, toast, downloadCsv } from '../ui.js';
 
 const PERIODS = { month: 'เดือนนี้', '3m': '3 เดือนล่าสุด', '6m': '6 เดือนล่าสุด', year: 'ปีนี้', all: 'ทั้งหมด' };
@@ -56,10 +57,19 @@ function monthsBetween(from, to) {
 }
 
 // ---------- โหลด + คำนวณ ----------
+// hasTax = false เมื่อฐานข้อมูลยังไม่มีคอลัมน์ vat/wht (ยังไม่รัน migration) → รายงานส่วนอื่นยังใช้ได้
+let hasTax = true;
 async function loadPeriod() {
+  const cols = 'project_id,type,amount,category,created_at';
+  let res = await queryPeriod(cols + ',vat,wht');
+  hasTax = !res.error;
+  if (res.error && isMissingTaxColumn(res.error)) res = await queryPeriod(cols);
+  return res;
+}
+function queryPeriod(cols) {
   const from = periodStart(state.period);
   return fetchAll(() => {
-    let q = sb.from('transactions').select('project_id,type,amount,category,created_at');
+    let q = sb.from('transactions').select(cols);
     if (state.project !== 'all') q = q.eq('project_id', state.project);
     if (from) q = q.gte('created_at', from.toISOString());
     return q.order('id');
@@ -71,6 +81,8 @@ function summarize(rows, allTime) {
   const byProject = new Map(projects.map(p => [p.id, { project: p, income: 0, expense: 0 }]));
   const byMonth = new Map();
   const byCat = new Map();
+  const taxMonths = new Map();
+  const tax = { vatSales: 0, vatPurchase: 0, whtWithheld: 0, whtDeducted: 0 };
   let income = 0, expense = 0, first = null;
 
   rows.forEach(t => {
@@ -84,6 +96,16 @@ function summarize(rows, allTime) {
     if (isIncome) { income += n; m.income += n; if (p) p.income += n; }
     else { expense += n; m.expense += n; if (p) p.expense += n; const c = (t.category || '').trim() || 'ไม่ระบุหมวด'; byCat.set(c, (byCat.get(c) || 0) + n); }
     byMonth.set(k, m);
+    // ภาษี: รายรับ → ภาษีขาย / ถูกหัก ณ ที่จ่าย · รายจ่าย → ภาษีซื้อ / หักไว้ต้องนำส่ง
+    const { vat, wht } = taxOf(t);
+    if (vat || wht) {
+      const tm = taxMonths.get(k) || { vatSales: 0, vatPurchase: 0, whtWithheld: 0, whtDeducted: 0 };
+      for (const target of [tax, tm]) {
+        if (isIncome) { target.vatSales += vat; target.whtDeducted += wht; }
+        else { target.vatPurchase += vat; target.whtWithheld += wht; }
+      }
+      taxMonths.set(k, tm);
+    }
   });
 
   // เดือนที่แสดงในกราฟ
@@ -100,7 +122,8 @@ function summarize(rows, allTime) {
   });
 
   const cats = [...byCat.entries()].sort((a, b) => b[1] - a[1]);
-  return { income, expense, profit: income - expense, monthly, clipped, cats, compare, count: rows.length };
+  const taxMonthly = [...taxMonths.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([key, v]) => ({ key, ...v }));
+  return { tax, taxMonthly, income, expense, profit: income - expense, monthly, clipped, cats, compare, count: rows.length };
 }
 
 export async function renderDashboard() {
@@ -126,6 +149,7 @@ export async function renderDashboard() {
   renderKpi();
   renderMonthly();
   renderCats();
+  renderTax();
   renderCompare();
   renderProjectChart();
 }
@@ -273,6 +297,42 @@ function renderCats() {
     </div>`).join('');
 }
 
+// ---------- สรุปภาษี ----------
+const vatNet = x => round2(x.vatSales - x.vatPurchase);
+function taxRow(label, note, value, cls = '') {
+  return `<div class="${cls}"><dt>${esc(label)}${note ? `<small>${esc(note)}</small>` : ''}</dt><dd>${esc(value)}</dd></div>`;
+}
+function renderTax() {
+  const box = $('taxSummary');
+  $('taxCsvBtn').classList.toggle('hidden', !hasTax || !data.taxMonthly.length);
+  $('taxTableWrap').classList.toggle('hidden', !hasTax || !data.taxMonthly.length);
+  if (!hasTax) { box.innerHTML = `<div class="empty">${esc(TAX_SETUP_MSG)}</div>`; return; }
+  const t = data.tax;
+  const net = vatNet(t);
+  const profitExVat = round2((data.income - t.vatSales) - (data.expense - t.vatPurchase));
+  box.innerHTML = '<dl class="tax-list">' +
+    taxRow('ภาษีขาย', 'VAT ในรายรับ', money(t.vatSales)) +
+    taxRow('ภาษีซื้อ', 'VAT ในรายจ่าย', money(t.vatPurchase)) +
+    taxRow(net >= 0 ? 'VAT ที่ต้องชำระ' : 'VAT ขอคืนได้', 'ภาษีขาย − ภาษีซื้อ', money(Math.abs(net)), 'is-total') +
+    taxRow('หัก ณ ที่จ่ายที่ต้องนำส่ง', 'เราหักไว้จากรายจ่าย', money(t.whtWithheld)) +
+    taxRow('ภาษีที่ถูกหัก ณ ที่จ่าย', 'ลูกค้าหักจากรายรับ (เครดิตภาษี)', money(t.whtDeducted)) +
+    taxRow('กำไร (ไม่รวม VAT)', 'สำหรับกิจการที่จด VAT', signedMoney(profitExVat), 'is-total') +
+    '</dl>' + (data.taxMonthly.length ? '' : '<p class="muted small-note left">ยังไม่มีรายการที่ใส่ VAT / หัก ณ ที่จ่าย ในช่วงนี้</p>');
+  $('taxTable').innerHTML = `<table class="data-table"><thead><tr><th>เดือน</th><th>ภาษีขาย</th><th>ภาษีซื้อ</th><th>VAT สุทธิ</th><th>หักนำส่ง</th><th>ถูกหัก</th></tr></thead><tbody>` +
+    data.taxMonthly.map(m => `<tr><td>${esc(monthLong(m.key))}</td><td>${money(m.vatSales)}</td><td>${money(m.vatPurchase)}</td>
+      <td>${signedMoney(vatNet(m))}</td><td>${money(m.whtWithheld)}</td><td>${money(m.whtDeducted)}</td></tr>`).join('') + '</tbody></table>';
+}
+
+function exportTaxCsv() {
+  if (!data?.taxMonthly.length) return toast('ไม่มีข้อมูลภาษีให้ export', 'error');
+  const head = ['เดือน', 'ภาษีขาย', 'ภาษีซื้อ', 'VAT สุทธิ (+ ชำระ / − ขอคืน)', 'หัก ณ ที่จ่ายที่ต้องนำส่ง', 'ภาษีที่ถูกหัก ณ ที่จ่าย'];
+  const line = (label, m) => [label, m.vatSales.toFixed(2), m.vatPurchase.toFixed(2), vatNet(m).toFixed(2), m.whtWithheld.toFixed(2), m.whtDeducted.toFixed(2)];
+  const rows = data.taxMonthly.map(m => line(m.key, m));
+  rows.push(line('รวม', data.tax));
+  downloadCsv(`et-works-tax-${state.period}-${toISODate(new Date())}.csv`, head, rows);
+  toast('Export ภาษี ' + data.taxMonthly.length + ' เดือนแล้ว', 'success');
+}
+
 // ---------- เปรียบเทียบ Project ----------
 function sortedCompare() {
   const by = {
@@ -373,6 +433,7 @@ function bind() {
   });
   $('rSort').onchange = e => { state.sort = e.target.value; remember('report_sort', state.sort); renderCompare(); };
   $('reportCsvBtn').onclick = exportCsv;
+  $('taxCsvBtn').onclick = exportTaxCsv;
   // หมุนจอ / ย่อขยายหน้าต่าง → วาดกราฟใหม่ให้พอดีความกว้าง
   let t;
   window.addEventListener('resize', () => {

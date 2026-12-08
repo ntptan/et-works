@@ -5,6 +5,7 @@ import { $, esc, money, signedMoney, setMoneyColor, toISODate, thaiDateShort, to
 import { navigate } from '../router.js';
 import { openTxForm } from './txform.js';
 import { openProjectManager } from './projects.js';
+import { taxOf } from '../tax.js';
 
 const PAGE = 100;
 const filters = { project: 'all', type: 'all', month: '', q: '' };
@@ -63,7 +64,7 @@ function fillMonthFilter() {
 export function txRow(t) {
   const inc = t.type === 'income';
   const initial = (t.category || (inc ? 'รับ' : 'จ่าย')).trim().charAt(0);
-  const meta = [projectName(t.project_id), t.category, t.recorded_by?.split('@')[0]].filter(Boolean).map(esc).join(' · ');
+  const meta = [projectName(t.project_id), t.category, t.recorded_by?.split('@')[0], t.vat ? 'VAT' : '', t.wht ? 'หัก ณ ที่จ่าย' : ''].filter(Boolean).map(esc).join(' · ');
   return `<button type="button" class="tx-row" data-id="${esc(t.id)}">
     <span class="tx-icon ${inc ? 'is-income' : 'is-expense'}" aria-hidden="true">${esc(initial)}</span>
     <span class="tx-main"><span class="tx-desc">${esc(t.description || t.category || (inc ? 'รายรับ' : 'รายจ่าย'))}</span>
@@ -164,10 +165,11 @@ async function exportCsv() {
   btn.disabled = false; btn.textContent = 'Export CSV';
   if (error) return toast('Export ไม่สำเร็จ: ' + errText(error), 'error');
   if (!data.length) return toast('ไม่มีรายการให้ export', 'error');
-  const head = ['วันที่', 'Project', 'ประเภท', 'รายละเอียด', 'หมวดหมู่', 'จำนวนเงิน', 'ผู้บันทึก', 'หมายเหตุ', 'ใบเสร็จ'];
+  const head = ['วันที่', 'Project', 'ประเภท', 'รายละเอียด', 'หมวดหมู่', 'จำนวนเงิน', 'ผู้บันทึก', 'หมายเหตุ', 'ใบเสร็จ', 'ยอดก่อน VAT', 'VAT', 'หัก ณ ที่จ่าย', 'ยอดรับ/จ่ายจริง'];
   const rows = data.map(t => [
     toISODate(new Date(t.created_at)), projectName(t.project_id), t.type === 'income' ? 'รายรับ' : 'รายจ่าย',
     t.description, t.category, Number(t.amount).toFixed(2), t.recorded_by, t.note, t.receipt_path ? 'มี' : '',
+    ...(x => [x.base, x.vat, x.wht, x.net].map(v => v.toFixed(2)))(taxOf(t)),
   ]);
   downloadCsv(`et-works-transactions-${toISODate(new Date())}.csv`, head, rows);
   toast(`Export ${data.length} รายการแล้ว`, 'success');

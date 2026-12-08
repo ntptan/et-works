@@ -419,6 +419,27 @@ button.link-btn { justify-self: center; min-height: var(--tap); background: tran
 .chip { min-height: var(--tap); padding: 6px 14px; border-radius: 99px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); font-weight: 500; }
 .chip[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); font-weight: 700; }
 .tx-form .ghost-danger { margin-top: 4px; }
+/* ภาษีในฟอร์มรายการเงิน (พับเก็บได้) */
+.tax-box { border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; }
+.tax-box > summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; min-height: var(--tap); padding: 8px 0; cursor: pointer; font-weight: 600; list-style: none; }
+.tax-box > summary::-webkit-details-marker { display: none; }
+.tax-box > summary::after { content: "▾"; color: var(--muted); }
+.tax-box[open] > summary::after { content: "▴"; }
+.tax-box > summary small { color: var(--muted); font-weight: 400; font-size: var(--fs-sm); margin-left: auto; }
+.tax-box[open] { padding-bottom: 12px; }
+.tax-box[open] > * + * { margin-top: 10px; }
+.tax-box .switch-row { border-top: 1px solid var(--line); min-height: 56px; }
+.tax-summary { margin: 0; font-size: var(--fs-sm); color: var(--muted); font-variant-numeric: tabular-nums; }
+.tax-summary b { color: var(--ink); }
+.tax-summary:empty { display: none; }
+/* สรุปภาษีในหน้ารายงาน */
+.tax-list { display: grid; margin: 0; }
+.tax-list > div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.tax-list dt { color: var(--ink); }
+.tax-list dt small { display: block; color: var(--muted); font-size: var(--fs-xs); }
+.tax-list dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tax-list .is-total dt, .tax-list .is-total dd { font-weight: 700; }
+.tax-list .is-total dt small { font-weight: 400; }
 /* ใบเสร็จในฟอร์มรายการเงิน */
 .receipt-box { display: grid; gap: 10px; }
 .receipt-thumb { display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--ink); text-decoration: none; }
