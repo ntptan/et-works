@@ -8,13 +8,18 @@ import { renderDashboard } from './pages/report.js';
 import { initMoney, reloadMoney, openQuickAdd } from './pages/money.js';
 import { createProject, createSampleProject } from './pages/projects.js';
 import { initSchedule, openNewJob, resetScheduleCache } from './pages/schedule.js';
+import { renderSettings, openNewPassword } from './pages/settings.js';
 
 let mode = 'login';
 let loadedUserId = null;
 let loadingUserId = null;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function authMsg(t) { $('authMsg').textContent = t || ''; }
+// ok = true → ข้อความแจ้งผลสำเร็จ (สีเขียว) แทนข้อความ error
+function authMsg(t, ok = false) {
+  $('authMsg').textContent = t || '';
+  $('authMsg').classList.toggle('is-ok', ok);
+}
 
 // ---------- สลับหน้า ----------
 // ใช้จากหน้าอื่น: ไปหน้าที่ต้องการผ่าน router
@@ -37,6 +42,7 @@ function renderRoute(name) {
   if (name === 'money') reloadMoney();
   if (name === 'report') renderDashboard();
   if (name === 'schedule') initSchedule();
+  if (name === 'settings') renderSettings();
 }
 
 // ปุ่ม + : หน้าตารางงาน (หรือ member) = เพิ่มงาน, หน้าอื่น = เพิ่มรายการเงิน
@@ -103,6 +109,7 @@ function setMode(m) {
   $('signupTab').setAttribute('aria-pressed', String(!login));
   $('password').autocomplete = login ? 'current-password' : 'new-password';
   $('password').setAttribute('minlength', '6');
+  $('forgotBtn').classList.toggle('hidden', !login);
   authMsg('');
 }
 
@@ -119,7 +126,7 @@ async function resendConfirmation() {
         ? 'ส่งอีเมลบ่อยเกินกำหนด กรุณารอสักครู่แล้วลองใหม่ หรือให้ผู้ดูแลระบบตรวจสอบ SMTP'
         : 'ส่งอีเมลยืนยันไม่สำเร็จ: ' + errText(error));
     }
-    authMsg('ส่งลิงก์ยืนยันไปที่ ' + email + ' แล้ว กรุณาตรวจสอบ Inbox และ Spam');
+    authMsg('ส่งลิงก์ยืนยันไปที่ ' + email + ' แล้ว กรุณาตรวจสอบ Inbox และ Spam', true);
   } catch (e) {
     authMsg('ส่งอีเมลไม่สำเร็จ: ' + errText(e));
   } finally {
@@ -148,13 +155,36 @@ async function auth() {
     if (mode === 'signup') {
       authMsg(r.data?.session
         ? 'สมัครสมาชิกสำเร็จ! บัญชีนี้จะปรากฏในรายชื่อ Work Schedules ของทุก Project อัตโนมัติ'
-        : 'สมัครสมาชิกสำเร็จ กรุณายืนยัน Email บัญชีจะถูกเพิ่มเป็นสมาชิกทั่วไปในทุก Project อัตโนมัติ');
+        : 'สมัครสมาชิกสำเร็จ กรุณายืนยัน Email บัญชีจะถูกเพิ่มเป็นสมาชิกทั่วไปในทุก Project อัตโนมัติ', true);
     }
   } catch (e) {
     authMsg('ไม่สามารถสมัคร/เข้าสู่ระบบได้: ' + errText(e));
   } finally {
     btn.disabled = false;
   }
+}
+
+// ลืมรหัสผ่าน: ส่งลิงก์ไปที่อีเมล → กลับมาที่หน้านี้ (event PASSWORD_RECOVERY)
+async function forgotPassword() {
+  const email = $('email').value.trim().toLowerCase();
+  if (!EMAIL_RE.test(email)) { authMsg('กรอก Email ของบัญชีก่อน แล้วกด "ลืมรหัสผ่าน?" อีกครั้ง'); $('email').focus(); return; }
+  const btn = $('forgotBtn');
+  btn.disabled = true;
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname });
+  btn.disabled = false;
+  if (error) {
+    authMsg(/rate limit/i.test(error.message || '') ? 'ส่งอีเมลบ่อยเกินกำหนด กรุณารอสักครู่แล้วลองใหม่' : 'ส่งลิงก์ไม่สำเร็จ: ' + errText(error));
+    return;
+  }
+  authMsg('ถ้ามีบัญชีนี้ในระบบ เราส่งลิงก์ตั้งรหัสผ่านใหม่ไปที่ ' + email + ' แล้ว กรุณาตรวจสอบ Inbox และ Spam', true);
+}
+
+function togglePassword() {
+  const show = $('password').type === 'password';
+  $('password').type = show ? 'text' : 'password';
+  $('pwToggle').textContent = show ? 'ซ่อน' : 'แสดง';
+  $('pwToggle').setAttribute('aria-pressed', String(show));
+  $('pwToggle').setAttribute('aria-label', show ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน');
 }
 
 function renderAuth() {
@@ -190,6 +220,9 @@ function bindEvents() {
   $('signupTab').onclick = () => setMode('signup');
   $('authBtn').onclick = auth;
   $('resendConfirmBtn').onclick = resendConfirmation;
+  $('forgotBtn').onclick = forgotPassword;
+  $('pwToggle').onclick = togglePassword;
+  $('password').addEventListener('keydown', e => { if (e.key === 'Enter') auth(); });
   $('logoutBtn').onclick = async () => {
     const { error } = await sb.auth.signOut();
     if (error) toast('ออกจากระบบไม่สำเร็จ: ' + errText(error), 'error');
@@ -225,6 +258,11 @@ function init() {
   bindEvents();
   sb.auth.onAuthStateChange((event, s) => {
     if (event === 'SIGNED_OUT') { syncSignedInUser(null); return; }
+    if (event === 'PASSWORD_RECOVERY') {
+      // กลับมาจากลิงก์ลืมรหัสผ่านในอีเมล → ให้ตั้งรหัสใหม่ทันที
+      syncSignedInUser(s?.user || null).then(() => openNewPassword({ recovery: true }));
+      return;
+    }
     if (['INITIAL_SESSION', 'SIGNED_IN', 'USER_UPDATED'].includes(event)) syncSignedInUser(s?.user || null);
   });
   sb.auth.getSession().then(({ data }) => syncSignedInUser(data.session?.user || null));

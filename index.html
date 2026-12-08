@@ -24,8 +24,11 @@
       <button id="signupTab" type="button" class="secondary" aria-pressed="false">สมัครสมาชิก</button>
     </div>
     <label class="field"><span>Email</span><input id="email" type="email" autocomplete="email" inputmode="email"></label>
-    <label class="field"><span>รหัสผ่าน</span><input id="password" type="password" autocomplete="current-password"></label>
+    <div class="field"><label for="password">รหัสผ่าน</label>
+      <div class="pw-wrap"><input id="password" type="password" autocomplete="current-password">
+        <button id="pwToggle" type="button" class="pw-toggle" aria-label="แสดงรหัสผ่าน" aria-pressed="false">แสดง</button></div></div>
     <button id="authBtn" type="button" class="block">เข้าสู่ระบบ</button>
+    <button id="forgotBtn" type="button" class="link-btn">ลืมรหัสผ่าน?</button>
     <button id="resendConfirmBtn" type="button" class="secondary block hidden">ส่งอีเมลยืนยันอีกครั้ง</button>
     <div id="authMsg" class="error" role="alert"></div>
   </div>
@@ -229,24 +232,51 @@
       <div class="section-head"><h2>งานของฉัน</h2><span class="muted">7 วันข้างหน้า</span></div>
       <div id="myJobs" class="job-list"></div>
 
-      <details id="teamAdminPanel" class="panel admin-details hidden">
-        <summary>กำหนดสิทธิ์ Admin</summary>
-        <p class="muted">ทุกคนที่สมัครจะอยู่ในรายชื่อตารางงานของทุก Project โดยอัตโนมัติในฐานะสมาชิกทั่วไป ใช้ช่องนี้เพื่อให้สิทธิ์ Admin กับบัญชีที่สมัครแล้ว</p>
-        <label class="field"><span>Project</span><select id="teamMemberProject"></select></label>
-        <label class="field"><span>Email ของบัญชี</span><input id="teamMemberEmail" type="email" inputmode="email" autocomplete="off"></label>
-        <input id="teamMemberRole" type="hidden" value="admin">
-        <button type="button" id="addTeamMemberBtn">ให้สิทธิ์ Admin</button>
-        <div id="teamAdminMsg" class="error" role="alert"></div>
-      </details>
     </section>
 
     <!-- ตั้งค่า -->
     <section id="settingsArea" class="page hidden">
       <div class="panel">
         <h2>บัญชี</h2>
-        <p class="account-line"><span class="avatar avatar-lg" id="settingsAvatar" aria-hidden="true"></span><span id="userEmail"></span></p>
-        <button id="logoutBtn" type="button" class="secondary block">ออกจากระบบ</button>
+        <p class="account-line"><span class="avatar avatar-lg" id="settingsAvatar" aria-hidden="true"></span><span><span id="userEmail"></span><br><small id="userRole" class="muted"></small></span></p>
+        <div class="btn-row">
+          <button id="changePwBtn" type="button" class="secondary">เปลี่ยนรหัสผ่าน</button>
+          <button id="logoutBtn" type="button" class="secondary">ออกจากระบบ</button>
+        </div>
       </div>
+
+      <div id="settingsProjects" class="panel hidden">
+        <div class="section-head"><h2>Project</h2><button id="newProjectBtn" type="button" class="secondary">+ สร้าง Project</button></div>
+        <div id="settingsProjectList" class="pm-list"></div>
+      </div>
+
+      <div id="settingsMembers" class="panel hidden">
+        <h2>สมาชิก</h2>
+        <label class="field"><span>Project</span><select id="memberProject"></select></label>
+        <div id="memberList" class="member-list"></div>
+        <form id="addMemberForm" class="add-member" novalidate>
+          <h3>เพิ่มสมาชิก</h3>
+          <p class="muted small-note left">ผู้ใช้ต้องสมัครบัญชีก่อน (คนที่สมัครใหม่จะเป็น member ของทุก Project อัตโนมัติ — ใช้ช่องนี้เพื่อเพิ่มเข้า Project หรือเปลี่ยนเป็น Admin)</p>
+          <label class="field"><span>Email</span><input id="memberEmail" type="email" inputmode="email" autocomplete="off" placeholder="name@example.com"></label>
+          <div class="type-toggle role-toggle" role="radiogroup" aria-label="Role">
+            <button type="button" role="radio" data-role-pick="member" aria-checked="true">Member</button>
+            <button type="button" role="radio" data-role-pick="admin" aria-checked="false">Admin</button>
+          </div>
+          <button type="submit" id="addMemberBtn" class="block">เพิ่มสมาชิก</button>
+          <div id="memberMsg" class="error" role="alert"></div>
+        </form>
+      </div>
+
+      <details class="panel admin-details">
+        <summary>ติดตั้งแอปบนมือถือ</summary>
+        <div class="install-steps">
+          <h3>Android (Chrome)</h3>
+          <ol><li>เปิดเว็บนี้ใน Chrome</li><li>แตะเมนู ⋮ มุมขวาบน</li><li>เลือก "เพิ่มลงในหน้าจอหลัก" หรือ "ติดตั้งแอป"</li></ol>
+          <h3>iPhone (Safari)</h3>
+          <ol><li>เปิดเว็บนี้ใน Safari</li><li>แตะปุ่มแชร์ (สี่เหลี่ยมมีลูกศรขึ้น)</li><li>เลือก "เพิ่มไปยังหน้าจอโฮม" แล้วกด "เพิ่ม"</li></ol>
+        </div>
+      </details>
+
       <p class="version">ET Works v2.0.0</p>
     </section>
   </main>

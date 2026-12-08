@@ -1,4 +1,4 @@
-// จัดการ Project (สร้าง / แก้ชื่อ-งบ / ลบ) — ขั้น 7 จะย้ายไปอยู่หน้าตั้งค่า
+// จัดการ Project (สร้าง / แก้ชื่อ-งบ / ลบ) — ใช้จากหน้าตั้งค่าและหน้ารายการเงิน
 import { sb } from '../supabase.js';
 import { store } from '../store.js';
 import { esc, money, toast, openSheet, closeSheet, confirmDialog, formSheet, errText } from '../ui.js';
@@ -31,7 +31,7 @@ export function createProject() {
   });
 }
 
-function editProject(p) {
+export function editProject(p) {
   formSheet({
     title: 'แก้ไข Project',
     fields: projectFields(p),
@@ -45,7 +45,7 @@ function editProject(p) {
   });
 }
 
-async function deleteProject(p) {
+export async function deleteProject(p) {
   const ok = await confirmDialog({
     title: 'ลบ Project',
     message: `ลบ Project "${p.name}" ใช่หรือไม่?\nรายการเงินทั้งหมดของ Project นี้จะถูกลบด้วย และกู้คืนไม่ได้`,

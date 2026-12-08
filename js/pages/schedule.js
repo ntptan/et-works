@@ -7,7 +7,6 @@ import { openJobForm, openJobDetail } from './jobform.js';
 
 const PALETTE = ['#0A6E7F', '#C2410C', '#7C3AED', '#15803D', '#B45309', '#BE185D', '#1D4ED8', '#4D7C0F'];
 const WEEKDAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 let view = 'week';
 let selected = toISODate(new Date());
@@ -183,29 +182,6 @@ function fillProjectFilter() {
   $('sProject').value = filterProject;
 }
 
-function renderAdminPanel() {
-  const mine = store.projects.filter(p => store.projectRoles.get(p.id) === 'admin');
-  $('teamAdminPanel').classList.toggle('hidden', !mine.length);
-  $('teamMemberProject').innerHTML = mine.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
-}
-
-async function addTeamMember() {
-  const email = $('teamMemberEmail').value.trim().toLowerCase();
-  const projectId = $('teamMemberProject').value;
-  const out = $('teamAdminMsg');
-  out.textContent = '';
-  if (store.projectRoles.get(projectId) !== 'admin') { out.textContent = 'เฉพาะ Admin ของ Project เท่านั้น'; return; }
-  if (!EMAIL_RE.test(email)) { out.textContent = 'กรุณากรอก Email ให้ถูกต้อง'; return; }
-  const btn = $('addTeamMemberBtn');
-  btn.disabled = true;
-  const { error } = await sb.rpc('add_project_member', { p_project_id: projectId, p_email: email, p_role: $('teamMemberRole').value });
-  btn.disabled = false;
-  if (error) { out.textContent = 'ให้สิทธิ์ไม่สำเร็จ: ' + errText(error); return; }
-  membersCache.delete(projectId);
-  toast('ให้สิทธิ์ Admin กับ ' + email + ' แล้ว', 'success');
-  $('teamMemberEmail').value = '';
-}
-
 function setView(v) {
   view = v;
   document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.view === v)));
@@ -227,7 +203,7 @@ export function goToDate(date) {
   if (ready) reloadSchedule();
 }
 
-// เคลียร์ cache สมาชิก (เมื่อรายชื่อ Project เปลี่ยน)
+// เคลียร์ cache สมาชิก (เมื่อรายชื่อ Project หรือสมาชิกเปลี่ยน)
 export function resetScheduleCache() { membersCache.clear(); }
 
 // ปุ่ม + บนหน้าตารางงาน
@@ -245,7 +221,6 @@ export async function initSchedule() {
     $('calToday').onclick = () => { selected = toISODate(new Date()); reloadSchedule(); };
     $('sProject').onchange = e => { filterProject = e.target.value; reloadSchedule(); };
     document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => setView(b.dataset.view));
-    $('addTeamMemberBtn').onclick = addTeamMember;
     $('calendar').onclick = e => {
       const day = e.target.closest('[data-date]');
       if (!day) return;
@@ -256,6 +231,5 @@ export async function initSchedule() {
     };
   }
   fillProjectFilter();
-  renderAdminPanel();
   await reloadSchedule();
 }

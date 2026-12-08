@@ -1,0 +1,192 @@
+// หน้าตั้งค่า — UPGRADE_SPEC 4.7
+// บัญชี (เปลี่ยนรหัสผ่าน) · Project (admin) · สมาชิก (admin) · วิธีติดตั้งแอป
+import { sb } from '../supabase.js';
+import { store, remember, recall } from '../store.js';
+import { $, esc, money, toast, openSheet, closeSheet, confirmDialog, formSheet, errText } from '../ui.js';
+import { createProject, editProject, deleteProject } from './projects.js';
+import { resetScheduleCache } from './schedule.js';
+import { loadProjects } from '../app.js';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ROLE_TH = { admin: 'Admin', member: 'Member' };
+let ready = false;
+let members = [];
+let newRole = 'member';
+let memberToken = 0;
+
+const adminProjects = () => store.projects.filter(p => store.projectRoles.get(p.id) === 'admin');
+
+// ---------- รหัสผ่าน (ใช้ทั้งหน้าตั้งค่า และตอนกลับมาจากลิงก์ลืมรหัสผ่าน) ----------
+export function openNewPassword({ recovery = false } = {}) {
+  formSheet({
+    title: recovery ? 'ตั้งรหัสผ่านใหม่' : 'เปลี่ยนรหัสผ่าน',
+    submitText: 'บันทึกรหัสผ่าน',
+    fields: [
+      { name: 'pw', label: 'รหัสผ่านใหม่ (อย่างน้อย 6 ตัว)', type: 'password' },
+      { name: 'pw2', label: 'ยืนยันรหัสผ่านใหม่', type: 'password' },
+    ],
+    validate: v => (v.pw.length < 6 ? 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร' : v.pw !== v.pw2 ? 'รหัสผ่านทั้งสองช่องไม่ตรงกัน' : ''),
+    onSubmit: async v => {
+      const { error } = await sb.auth.updateUser({ password: v.pw });
+      if (error) return 'เปลี่ยนรหัสผ่านไม่สำเร็จ: ' + errText(error);
+      toast('เปลี่ยนรหัสผ่านแล้ว', 'success');
+    },
+  });
+  document.querySelectorAll('#sheet input[type=password]').forEach(i => { i.autocomplete = 'new-password'; });
+}
+
+// ---------- Project ----------
+function renderProjects() {
+  const mine = adminProjects();
+  $('settingsProjectList').innerHTML = mine.map(p => `
+    <button type="button" class="list-row" data-project="${esc(p.id)}">
+      <span class="pm-info"><b>${esc(p.name)}</b><span class="muted">งบ ${money(p.budget)}</span></span>
+      <span class="chev" aria-hidden="true">›</span>
+    </button>`).join('') || '<p class="muted">ยังไม่มี Project</p>';
+}
+
+function openProjectActions(p) {
+  const sheet = openSheet(`
+    <p class="muted">งบ ${money(p.budget)}</p>
+    <div class="sheet-actions"><button type="button" class="secondary" data-del>ลบ Project</button><button type="button" data-edit>แก้ชื่อ / งบ</button></div>`,
+  { title: p.name });
+  sheet.querySelector('[data-edit]').onclick = () => editProject(p);
+  sheet.querySelector('[data-del]').onclick = () => deleteProject(p);
+}
+
+// ---------- สมาชิก ----------
+function fillMemberProject() {
+  const mine = adminProjects();
+  const sel = $('memberProject');
+  const keep = sel.value || recall('settings_project');
+  sel.innerHTML = mine.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+  if (mine.some(p => p.id === keep)) sel.value = keep;
+}
+
+async function loadMembers() {
+  const projectId = $('memberProject').value;
+  const host = $('memberList');
+  if (!projectId) { host.innerHTML = ''; return; }
+  const token = ++memberToken;
+  host.innerHTML = '<p class="muted">กำลังโหลด…</p>';
+  const { data, error } = await sb.rpc('get_project_members', { p_project_id: projectId });
+  if (token !== memberToken) return;
+  if (error) { host.innerHTML = `<div class="empty">โหลดรายชื่อสมาชิกไม่สำเร็จ: ${esc(errText(error))}</div>`; return; }
+  members = (data || []).sort((a, b) => (a.role === b.role ? String(a.email).localeCompare(String(b.email)) : a.role === 'admin' ? -1 : 1));
+  const admins = members.filter(m => m.role === 'admin').length;
+  host.innerHTML = `<p class="muted small-note left">${members.length} คน · Admin ${admins} คน</p>` + members.map(m => `
+    <button type="button" class="list-row" data-user="${esc(m.user_id)}">
+      <span class="pm-info"><b>${esc(m.email)}${m.user_id === store.user.id ? ' (ฉัน)' : ''}</b></span>
+      <span class="role-badge role-${m.role === 'admin' ? 'admin' : 'member'}">${ROLE_TH[m.role] || esc(m.role)}</span>
+    </button>`).join('');
+}
+
+const isLastAdmin = m => m.role === 'admin' && members.filter(x => x.role === 'admin').length <= 1;
+
+function openMemberActions(m) {
+  const projectId = $('memberProject').value;
+  const other = m.role === 'admin' ? 'member' : 'admin';
+  const locked = isLastAdmin(m);
+  const sheet = openSheet(`
+    <p>Role ปัจจุบัน: <b>${ROLE_TH[m.role] || esc(m.role)}</b></p>
+    ${locked ? '<p class="muted">นี่คือ Admin คนสุดท้ายของ Project นี้ ต้องเพิ่ม Admin คนอื่นก่อน จึงจะเปลี่ยน role หรือเอาออกได้</p>' : ''}
+    <div class="sheet-actions">
+      <button type="button" class="secondary" data-remove${locked ? ' disabled' : ''}>เอาออกจาก Project</button>
+      <button type="button" data-role${locked ? ' disabled' : ''}>เปลี่ยนเป็น ${ROLE_TH[other]}</button>
+    </div>`, { title: m.email });
+  sheet.querySelector('[data-role]').onclick = () => changeRole(projectId, m, other);
+  sheet.querySelector('[data-remove]').onclick = () => removeMember(projectId, m);
+}
+
+async function changeRole(projectId, m, role) {
+  if (isLastAdmin(m)) return toast('ต้องมี Admin อย่างน้อย 1 คนใน Project', 'error');
+  const self = m.user_id === store.user.id;
+  if (self && role === 'member') {
+    const ok = await confirmDialog({ title: 'ลดสิทธิ์ตัวเอง', message: 'คุณจะเปลี่ยนตัวเองเป็น Member ของ Project นี้\nจะไม่เห็นข้อมูลเงินของ Project นี้อีก ต้องให้ Admin คนอื่นเปลี่ยนกลับ', okText: 'เปลี่ยนเป็น Member', danger: true });
+    if (!ok) return;
+  } else closeSheet();
+  const { error } = await sb.from('project_members').update({ role }).eq('project_id', projectId).eq('user_id', m.user_id);
+  if (error) return toast('เปลี่ยน role ไม่สำเร็จ: ' + errText(error), 'error');
+  toast(`เปลี่ยน ${m.email} เป็น ${ROLE_TH[role]} แล้ว`, 'success');
+  await afterMemberChange(self);
+}
+
+async function removeMember(projectId, m) {
+  if (isLastAdmin(m)) return toast('ต้องมี Admin อย่างน้อย 1 คนใน Project', 'error');
+  const self = m.user_id === store.user.id;
+  const name = store.projects.find(p => p.id === projectId)?.name || 'Project';
+  const ok = await confirmDialog({
+    title: 'เอาสมาชิกออก',
+    message: `เอา ${m.email} ออกจาก "${name}" ใช่หรือไม่?\nรายการเงินและงานที่เคยบันทึกไว้จะยังอยู่ครบ${self ? '\nคุณจะไม่เห็น Project นี้อีก' : ''}`,
+    okText: 'เอาออก', danger: true,
+  });
+  if (!ok) return;
+  const { error } = await sb.from('project_members').delete().eq('project_id', projectId).eq('user_id', m.user_id);
+  if (error) return toast('เอาสมาชิกออกไม่สำเร็จ: ' + errText(error), 'error');
+  toast(`เอา ${m.email} ออกแล้ว`, 'success');
+  await afterMemberChange(self);
+}
+
+async function addMember(e) {
+  e.preventDefault();
+  const out = $('memberMsg');
+  out.textContent = '';
+  const projectId = $('memberProject').value;
+  const email = $('memberEmail').value.trim().toLowerCase();
+  if (store.projectRoles.get(projectId) !== 'admin') { out.textContent = 'เฉพาะ Admin ของ Project เท่านั้น'; return; }
+  if (!EMAIL_RE.test(email)) { out.textContent = 'กรุณากรอก Email ให้ถูกต้อง'; return; }
+  const existing = members.find(m => String(m.email).toLowerCase() === email);
+  if (existing && isLastAdmin(existing) && newRole === 'member') { out.textContent = 'ต้องมี Admin อย่างน้อย 1 คนใน Project'; return; }
+  const btn = $('addMemberBtn');
+  btn.disabled = true;
+  const { error } = await sb.rpc('add_project_member', { p_project_id: projectId, p_email: email, p_role: newRole });
+  btn.disabled = false;
+  if (error) { out.textContent = 'เพิ่มสมาชิกไม่สำเร็จ: ' + errText(error); return; }
+  toast(existing ? `เปลี่ยน ${email} เป็น ${ROLE_TH[newRole]} แล้ว` : `เพิ่ม ${email} เป็น ${ROLE_TH[newRole]} แล้ว`, 'success');
+  $('memberEmail').value = '';
+  await afterMemberChange(email === store.user.email?.toLowerCase());
+}
+
+async function afterMemberChange(self) {
+  resetScheduleCache();
+  if (self) { await loadProjects(); return; } // สิทธิ์ตัวเองเปลี่ยน → โหลดเมนูใหม่ทั้งหมด
+  await loadMembers();
+}
+
+function setNewRole(role) {
+  newRole = role;
+  document.querySelectorAll('[data-role-pick]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.rolePick === role)));
+}
+
+// ---------- render ----------
+export async function renderSettings() {
+  if (!ready) bind();
+  const role = store.isAdmin ? `Admin ${adminProjects().length} Project` : 'Member';
+  $('userRole').textContent = store.projects.length ? role + ` · สมาชิก ${store.projects.length} Project` : 'ยังไม่มี Project';
+  const admin = store.isAdmin;
+  $('settingsProjects').classList.toggle('hidden', !admin);
+  $('settingsMembers').classList.toggle('hidden', !admin);
+  if (!admin) return;
+  renderProjects();
+  fillMemberProject();
+  await loadMembers();
+}
+
+function bind() {
+  ready = true;
+  $('changePwBtn').onclick = () => openNewPassword();
+  $('newProjectBtn').onclick = createProject;
+  $('settingsProjectList').onclick = e => {
+    const row = e.target.closest('[data-project]');
+    const p = row && store.projects.find(x => x.id === row.dataset.project);
+    if (p) openProjectActions(p);
+  };
+  $('memberProject').onchange = () => { remember('settings_project', $('memberProject').value); loadMembers(); };
+  $('memberList').onclick = e => {
+    const row = e.target.closest('[data-user]');
+    const m = row && members.find(x => x.user_id === row.dataset.user);
+    if (m) openMemberActions(m);
+  };
+  document.querySelectorAll('[data-role-pick]').forEach(b => { b.onclick = () => setNewRole(b.dataset.rolePick); });
+  $('addMemberForm').onsubmit = addMember;
+}

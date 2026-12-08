@@ -87,6 +87,8 @@ a { color: var(--brand); }
 .muted { color: var(--muted); font-size: var(--fs-sm); }
 .error { color: var(--danger); font-size: var(--fs-sm); margin-top: 8px; }
 .error:empty { display: none; }
+.error.is-ok { color: var(--income); }
+#settingsArea .section-head h2 { font-size: var(--fs-md); }
 .grow { flex: 1 1 200px; min-width: 0; }
 .ui-icon { width: 22px; height: 22px; flex: 0 0 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -156,6 +158,13 @@ button.icon-btn { width: var(--tap); padding: 0; font-size: 22px; background: tr
 .segmented { display: grid; grid-template-columns: 1fr 1fr; padding: 4px; gap: 4px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--r-md); }
 .segmented button { background: transparent; color: var(--muted); border: 0; }
 .segmented button:not(.secondary) { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+
+/* ช่องรหัสผ่าน + ปุ่มแสดง/ซ่อน */
+.field > label { font-size: var(--fs-sm); font-weight: 500; color: var(--muted); }
+.pw-wrap { position: relative; }
+.pw-wrap input { padding-right: 72px; }
+.pw-toggle { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); min-height: var(--tap); padding: 0 12px; background: transparent; color: var(--brand); font-size: var(--fs-sm); }
+button.link-btn { justify-self: center; min-height: var(--tap); background: transparent; color: var(--brand); font-weight: 600; font-size: var(--fs-sm); }
 
 /* ---------- app shell (mobile) ---------- */
 .shell { min-height: 100dvh; }
@@ -586,6 +595,23 @@ button.icon-btn { width: var(--tap); padding: 0; font-size: 22px; background: tr
 
 /* ---------- settings ---------- */
 .account-line { display: flex; align-items: center; gap: 12px; overflow-wrap: anywhere; font-weight: 500; }
+.btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.list-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center;
+  width: 100%; min-height: 56px; padding: 8px 4px;
+  background: transparent; color: var(--ink); border-radius: 0; border-bottom: 1px solid var(--line);
+  text-align: left; font-weight: 400;
+}
+.list-row:hover { background: var(--surface-2); }
+.chev { font-size: 22px; color: var(--muted); }
+.member-list { display: grid; }
+.role-badge { padding: 2px 10px; border-radius: 99px; font-size: var(--fs-xs); font-weight: 700; border: 1px solid var(--line); color: var(--muted); }
+.role-badge.role-admin { background: var(--brand-soft); color: var(--brand); border-color: transparent; }
+.add-member { display: grid; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.add-member h3, .install-steps h3 { font-size: var(--fs-md); }
+.role-toggle button[aria-checked="true"] { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+.install-steps { display: grid; gap: 6px; }
+.install-steps ol { margin: 0 0 8px; padding-left: 22px; color: var(--muted); line-height: 1.8; }
 .version { text-align: center; color: var(--muted); font-size: var(--fs-xs); }
 
 /* ---------- bottom sheet / confirm (js/ui.js) ---------- */
