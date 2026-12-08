@@ -137,6 +137,14 @@ select {
   background-repeat: no-repeat; background-position: right 10px center; background-size: 18px;
   text-overflow: ellipsis;
 }
+/* iPhone Safari: ช่องวันที่/เวลามีความกว้างขั้นต่ำของตัวเอง ไม่หดตามกล่อง → ล้นขอบจอ/ล้นคู่ "เริ่ม–ถึง"
+   และถ้ายังว่างความสูงจะยุบ — บังคับให้เหมือนช่องอื่น (เฉพาะ iOS เพื่อคงไอคอนปฏิทินบน Android) */
+input[type=date], input[type=time] { display: block; min-width: 0; max-width: 100%; }
+@supports (-webkit-touch-callout: none) {
+  input[type=date], input[type=time] { -webkit-appearance: none; appearance: none; min-height: var(--tap); line-height: 24px; }
+  input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-and-time-value { text-align: left; min-height: 24px; }
+}
+.sheet-field, .field-pair > * { min-width: 0; }
 input:focus, select:focus, textarea:focus { outline: none; box-shadow: 0 0 0 3px var(--brand-soft), inset 0 0 0 1px var(--brand); }
 
 button {
