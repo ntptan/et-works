@@ -82,7 +82,7 @@ schema ทั้งหมดอยู่ใน `supabase/000_full_schema.sql` (�
 - [ ] Phase 0 สร้าง Supabase ของตัวเองด้วย 000_full_schema.sql + แยกไฟล์ index.html ให้เป็นโครงสร้างใหม่ (แยกไฟล์เสร็จ, ใส่ค่าใน js/config.js แล้ว — รอยืนยันว่ารัน supabase/setup_all.sql สำเร็จและ login ได้)
 - [ ] Phase 1 ฟีเจอร์หลักบนมือถือ
 - [x] Phase 2 PWA (manifest.json, sw.js, icons/, js/pwa.js — **ทุกครั้งที่ deploy ให้เปลี่ยน `VERSION` ใน sw.js** ผู้ใช้จะเห็นแถบ "มีเวอร์ชันใหม่")
-- [x] Phase 3 Web Push (js/push.js, supabase/functions/send-push, migration 20261208100000 — รอตั้งค่า VAPID/Secrets/Vault ใน Supabase ตาม TESTING.md ข้อ 8)
+- [x] Phase 3 Web Push (js/push.js, supabase/functions/send-push, migration 20261208100000 — ตั้งค่าใน Supabase แล้ว: Secrets, deploy send-push, Vault, VAPID public key ใน config.js)
 - [x] Phase 4 ใบเสร็จ + ตารางงาน (js/receipt.js, bucket receipts + migration 20261209100000 — ตารางงานใช้ attendee_ids ที่ทำไว้ในขั้น 5 แทน assignees)
 - [x] Phase 5 การเงินและรายงาน (js/tax.js, VAT/หัก ณ ที่จ่ายในฟอร์ม + สรุปภาษีในรายงาน, migration 20261210100000 — ไม่เพิ่มคอลัมน์ date เพราะใช้ created_at เป็นวันที่รายการอยู่แล้ว)
-- [x] Phase 6 backup + keep-alive + audit log (audit: js/pages/audit.js + migration 20261211100000 · backup: supabase/functions/backup + js/pages/backup.js + migration 20261212100000 · keep-alive: .github/workflows/keep-alive.yml — ทำงานเมื่อ merge เข้า branch หลัก)
+- [x] Phase 6 backup + keep-alive + audit log (audit: js/pages/audit.js + migration 20261211100000 · backup: supabase/functions/backup + js/pages/backup.js + migration 20261212100000 · keep-alive: .github/workflows/keep-alive.yml — ทำงานเมื่อ merge เข้า branch หลัก · deploy backup + Vault แล้ว · migration 20261215100000 ให้สิทธิ์ service_role)
