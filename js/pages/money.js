@@ -67,7 +67,7 @@ export function txRow(t) {
   return `<button type="button" class="tx-row" data-id="${esc(t.id)}">
     <span class="tx-icon ${inc ? 'is-income' : 'is-expense'}" aria-hidden="true">${esc(initial)}</span>
     <span class="tx-main"><span class="tx-desc">${esc(t.description || t.category || (inc ? 'รายรับ' : 'รายจ่าย'))}</span>
-      <span class="tx-meta">${meta}</span>${t.note ? `<span class="tx-note">${esc(t.note)}</span>` : ''}</span>
+      <span class="tx-meta">${t.receipt_path ? '<span class="tx-clip" aria-hidden="true">📎</span><span class="sr-only">มีใบเสร็จ</span> ' : ''}${meta}</span>${t.note ? `<span class="tx-note">${esc(t.note)}</span>` : ''}</span>
     <span class="tx-amount ${inc ? 'money-positive' : 'money-negative'}">${inc ? '+' : '-'}${money(t.amount)}</span>
   </button>`;
 }
@@ -164,10 +164,10 @@ async function exportCsv() {
   btn.disabled = false; btn.textContent = 'Export CSV';
   if (error) return toast('Export ไม่สำเร็จ: ' + errText(error), 'error');
   if (!data.length) return toast('ไม่มีรายการให้ export', 'error');
-  const head = ['วันที่', 'Project', 'ประเภท', 'รายละเอียด', 'หมวดหมู่', 'จำนวนเงิน', 'ผู้บันทึก', 'หมายเหตุ'];
+  const head = ['วันที่', 'Project', 'ประเภท', 'รายละเอียด', 'หมวดหมู่', 'จำนวนเงิน', 'ผู้บันทึก', 'หมายเหตุ', 'ใบเสร็จ'];
   const rows = data.map(t => [
     toISODate(new Date(t.created_at)), projectName(t.project_id), t.type === 'income' ? 'รายรับ' : 'รายจ่าย',
-    t.description, t.category, Number(t.amount).toFixed(2), t.recorded_by, t.note,
+    t.description, t.category, Number(t.amount).toFixed(2), t.recorded_by, t.note, t.receipt_path ? 'มี' : '',
   ]);
   downloadCsv(`et-works-transactions-${toISODate(new Date())}.csv`, head, rows);
   toast(`Export ${data.length} รายการแล้ว`, 'success');

@@ -419,6 +419,14 @@ button.link-btn { justify-self: center; min-height: var(--tap); background: tran
 .chip { min-height: var(--tap); padding: 6px 14px; border-radius: 99px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); font-weight: 500; }
 .chip[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); font-weight: 700; }
 .tx-form .ghost-danger { margin-top: 4px; }
+/* ใบเสร็จในฟอร์มรายการเงิน */
+.receipt-box { display: grid; gap: 10px; }
+.receipt-thumb { display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); color: var(--ink); text-decoration: none; }
+.receipt-thumb img { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; flex: none; background: #fff; }
+.receipt-thumb > span:last-child { font-weight: 600; color: var(--brand); }
+.receipt-thumb.is-loading > span { color: var(--muted); font-weight: 400; }
+.receipt-pdf { display: grid; place-items: center; width: 56px; height: 56px; flex: none; border-radius: 8px; background: #B42318; color: #fff; font-weight: 700; font-size: var(--fs-xs); }
+.tx-clip { font-size: var(--fs-xs); }
 /* ปุ่มบันทึกติดขอบล่างของ sheet เสมอ ไม่ต้องเลื่อนหา */
 .tx-form .sheet-actions {
   position: sticky; bottom: calc(-16px - var(--safe-b)); z-index: 1;

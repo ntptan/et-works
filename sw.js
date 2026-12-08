@@ -4,13 +4,13 @@
 // - เปลี่ยน VERSION ทุกครั้งที่ deploy เพื่อให้ผู้ใช้เห็นข้อความ "มีเวอร์ชันใหม่"
 // - Web Push (Phase 3): แสดงแจ้งเตือน และแตะแล้วเปิดหน้าที่เกี่ยวข้องในแอป
 
-const VERSION = 'v2.1.0-push1';
+const VERSION = 'v2.2.0-receipt1';
 const SHELL_CACHE = 'etworks-shell-' + VERSION;
 const CDN_CACHE = 'etworks-cdn-v1';
 
 const SHELL = [
   './', './index.html', './manifest.json', './css/style.css',
-  './js/app.js', './js/config.js', './js/supabase.js', './js/store.js', './js/router.js', './js/ui.js', './js/pwa.js', './js/push.js',
+  './js/app.js', './js/config.js', './js/supabase.js', './js/store.js', './js/router.js', './js/ui.js', './js/pwa.js', './js/push.js', './js/receipt.js',
   './js/pages/home.js', './js/pages/money.js', './js/pages/txform.js', './js/pages/projects.js',
   './js/pages/schedule.js', './js/pages/jobform.js', './js/pages/report.js', './js/pages/settings.js',
   './icons/192.png', './icons/512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png', './icons/badge-96.png',

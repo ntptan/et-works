@@ -5,6 +5,7 @@ import { store, remember, recall } from '../store.js';
 import { esc, toISODate, toast, openSheet, closeSheet, confirmDialog, errText } from '../ui.js';
 import { reloadMoney } from './money.js';
 import { renderHome } from './home.js';
+import { RECEIPT_ACCEPT, isPdfPath, prepareReceipt, uploadReceipt, moveReceipt, removeReceipt, receiptUrl, receiptErrText } from '../receipt.js';
 
 const BASE_CATS = {
   expense: ['วัสดุ/อุปกรณ์', 'ค่าแรง', 'เดินทาง', 'อาหาร', 'จ้างช่วง', 'เครื่องมือ'],
@@ -58,6 +59,8 @@ function formHtml(tx, projects, defaults) {
     <datalist id="descList">${descOptions}</datalist>
     <label class="sheet-field"><span>วันที่</span><input name="date" type="date" value="${esc(defaults.date)}"></label>
     <label class="sheet-field"><span>หมายเหตุ</span><input name="note" placeholder="ไม่บังคับ" value="${esc(tx?.note || '')}"></label>
+    <div class="sheet-field"><span>ใบเสร็จ</span><div class="receipt-box" data-receipt></div>
+      <input type="file" class="hidden" accept="${RECEIPT_ACCEPT}" data-receipt-file tabindex="-1" aria-hidden="true"></div>
     ${tx ? '<button type="button" class="ghost-danger block" data-delete>ลบรายการนี้</button>' : ''}
     <div class="sheet-error error" role="alert"></div>
     <div class="sheet-actions">
@@ -80,6 +83,8 @@ export async function openTxForm(tx = null, { projectId } = {}) {
     category: tx ? (tx.category || '') : null,
   };
   if (!tx) state.category = recall('tx_cat_' + state.type) || '';
+  // ใบเสร็จ: path = ไฟล์เดิมใน Storage, file = ไฟล์ใหม่ที่เตรียมไว้ (ยังไม่อัปโหลด), removed = กดลบไฟล์เดิม
+  const receipt = { path: tx?.receipt_path || null, file: null, preview: null, removed: false };
   const defaults = {
     project: tx?.project_id || pick(projectId) || pick(lastProject) || pick(store.currentProject?.id) || projects[0].id,
     date: tx ? toISODate(new Date(tx.created_at)) : toISODate(new Date()),
@@ -115,6 +120,72 @@ export async function openTxForm(tx = null, { projectId } = {}) {
     if (state.category === OTHER) f.customCat.focus();
   };
 
+  // ---------- ใบเสร็จ ----------
+  const fileInput = form.querySelector('[data-receipt-file]');
+  const receiptBox = form.querySelector('[data-receipt]');
+  const hasReceipt = () => !!receipt.file || (!!receipt.path && !receipt.removed);
+
+  function thumbHtml(url, pdf) {
+    const inner = pdf ? '<span class="receipt-pdf" aria-hidden="true">PDF</span>' : `<img src="${esc(url)}" alt="">`;
+    return `<a class="receipt-thumb" href="${esc(url)}" target="_blank" rel="noopener">${inner}<span>แตะเพื่อดูใบเสร็จ</span></a>`;
+  }
+  async function renderReceipt() {
+    if (!hasReceipt()) {
+      receiptBox.innerHTML = '<button type="button" class="secondary block" data-receipt-pick>📎 แนบใบเสร็จ (ถ่ายรูป / เลือกไฟล์)</button>';
+      return;
+    }
+    const actions = '<div class="btn-row"><button type="button" class="secondary" data-receipt-pick>เปลี่ยน</button>' +
+      '<button type="button" class="ghost-danger" data-receipt-remove>ลบใบเสร็จ</button></div>';
+    if (receipt.file) {
+      receiptBox.innerHTML = thumbHtml(receipt.preview, receipt.file.type === 'application/pdf') + actions;
+      return;
+    }
+    receiptBox.innerHTML = '<div class="receipt-thumb is-loading"><span>กำลังโหลดใบเสร็จ…</span></div>' + actions;
+    const path = receipt.path;
+    try {
+      const url = await receiptUrl(path);
+      if (receipt.path !== path || receipt.file || receipt.removed) return;
+      receiptBox.querySelector('.receipt-thumb').outerHTML = thumbHtml(url, isPdfPath(path));
+    } catch (e) {
+      const box = receiptBox.querySelector('.receipt-thumb');
+      if (box) box.innerHTML = `<span>เปิดใบเสร็จไม่ได้: ${esc(receiptErrText(e))}</span>`;
+    }
+  }
+  function clearNewFile() {
+    if (receipt.preview) URL.revokeObjectURL(receipt.preview);
+    receipt.file = null; receipt.preview = null;
+  }
+  receiptBox.onclick = e => {
+    if (e.target.closest('[data-receipt-pick]')) fileInput.click();
+    if (e.target.closest('[data-receipt-remove]')) {
+      if (receipt.file) clearNewFile(); else receipt.removed = true;
+      renderReceipt();
+    }
+  };
+  fileInput.onchange = async () => {
+    const file = fileInput.files[0];
+    fileInput.value = '';
+    if (!file) return;
+    const pick = receiptBox.querySelector('[data-receipt-pick]');
+    if (pick) { pick.disabled = true; pick.textContent = 'กำลังเตรียมรูป…'; }
+    try {
+      const prepared = await prepareReceipt(file);
+      clearNewFile();
+      receipt.file = prepared;
+      receipt.preview = URL.createObjectURL(prepared.blob);
+    } catch (e) { toast(e.message, 'error'); }
+    renderReceipt();
+  };
+
+  // อัปโหลด/ย้าย/ลบ ตามที่ผู้ใช้เลือก — คืน { value, uploaded, moved } หรือ throw
+  async function syncReceipt(projectId) {
+    if (receipt.file) return { value: await uploadReceipt(projectId, receipt.file), uploaded: true };
+    if (receipt.path && !receipt.removed && !receipt.path.startsWith(projectId + '/')) {
+      return { value: await moveReceipt(receipt.path, projectId), moved: true };
+    }
+    return { value: receipt.removed ? null : receipt.path };
+  }
+
   async function save(keepOpen) {
     errBox.textContent = '';
     const amount = Number(String(f.amount.value).replace(/,/g, ''));
@@ -128,11 +199,26 @@ export async function openTxForm(tx = null, { projectId } = {}) {
     };
     const buttons = form.querySelectorAll('button');
     buttons.forEach(b => { b.disabled = true; });
+    const done = msg => { buttons.forEach(b => { b.disabled = false; }); if (msg) errBox.textContent = msg; };
+
+    let rc = { value: receipt.path };
+    try { rc = await syncReceipt(payload.project_id); }
+    catch (e) { return done('แนบใบเสร็จไม่สำเร็จ: ' + receiptErrText(e)); }
+    // ส่ง receipt_path เฉพาะเมื่อมีใบเสร็จหรือมีการเปลี่ยน (ฐานข้อมูลที่ยังไม่รัน migration ก็บันทึกได้ตามปกติ)
+    if (rc.value || tx?.receipt_path) payload.receipt_path = rc.value;
+
     const { error } = tx
       ? await sb.from('transactions').update(payload).eq('id', tx.id)
       : await sb.from('transactions').insert({ ...payload, user_id: store.user.id, recorded_by: store.user.email });
-    buttons.forEach(b => { b.disabled = false; });
-    if (error) { errBox.textContent = 'บันทึกไม่สำเร็จ: ' + errText(error); return; }
+    if (error) {
+      if (rc.uploaded) removeReceipt(rc.value);                       // ไม่ให้ไฟล์ค้าง
+      if (rc.moved) moveReceipt(rc.value, tx.project_id).catch(() => {});
+      return done('บันทึกไม่สำเร็จ: ' + errText(error));
+    }
+    done();
+    // ไฟล์เดิมถูกแทนที่หรือถูกลบ → ลบออกจาก Storage
+    if (receipt.path && (rc.uploaded || receipt.removed)) removeReceipt(receipt.path);
+    if (tx) tx.receipt_path = rc.value;
 
     // จำค่าล่าสุดต่อ user
     remember('tx_project', payload.project_id);
@@ -145,6 +231,7 @@ export async function openTxForm(tx = null, { projectId } = {}) {
     if (keepOpen) {
       // คง project / ประเภท / หมวด / วันที่ ล้างแค่ยอดและรายละเอียด
       f.amount.value = ''; f.description.value = ''; f.note.value = '';
+      clearNewFile(); receipt.path = null; receipt.removed = false; renderReceipt();
       f.amount.focus();
     } else closeSheet();
   }
@@ -154,6 +241,7 @@ export async function openTxForm(tx = null, { projectId } = {}) {
   form.querySelector('[data-delete]')?.addEventListener('click', () => deleteTx(tx));
 
   renderType();
+  renderReceipt();
   f.amount.focus();
 }
 
@@ -173,6 +261,7 @@ async function deleteTx(tx) {
   if (!ok) return;
   const { error } = await sb.from('transactions').delete().eq('id', tx.id);
   if (error) return toast('ลบรายการไม่สำเร็จ: ' + errText(error), 'error');
+  removeReceipt(tx.receipt_path);
   toast('ลบรายการแล้ว', 'success');
   afterChange();
 }

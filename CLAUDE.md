@@ -82,6 +82,6 @@ schema ทั้งหมดอยู่ใน `supabase/000_full_schema.sql` (�
 - [ ] Phase 1 ฟีเจอร์หลักบนมือถือ
 - [x] Phase 2 PWA (manifest.json, sw.js, icons/, js/pwa.js — **ทุกครั้งที่ deploy ให้เปลี่ยน `VERSION` ใน sw.js** ผู้ใช้จะเห็นแถบ "มีเวอร์ชันใหม่")
 - [x] Phase 3 Web Push (js/push.js, supabase/functions/send-push, migration 20261208100000 — รอตั้งค่า VAPID/Secrets/Vault ใน Supabase ตาม TESTING.md ข้อ 8)
-- [ ] Phase 4 ใบเสร็จ + ตารางงาน
+- [x] Phase 4 ใบเสร็จ + ตารางงาน (js/receipt.js, bucket receipts + migration 20261209100000 — ตารางงานใช้ attendee_ids ที่ทำไว้ในขั้น 5 แทน assignees)
 - [ ] Phase 5 การเงินและรายงาน
 - [ ] Phase 6 backup + keep-alive + audit log
