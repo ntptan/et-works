@@ -135,15 +135,63 @@
     </section>
     <!-- รายงาน -->
     <section id="dashboardArea" class="page hidden">
-      <div class="stats">
-        <div class="stat"><span>รายรับรวม</span><b id="dashIncome">฿0</b></div>
-        <div class="stat"><span>ค่าใช้จ่ายรวม</span><b id="dashExpense">฿0</b></div>
-        <div class="stat"><span>กำไรสุทธิ</span><b id="dashProfit">฿0</b></div>
-        <div class="stat"><span>จำนวน Project</span><b id="dashProjectCount">0</b></div>
+      <div class="report-filters">
+        <label class="sr-only" for="rProject">Project</label>
+        <select id="rProject" class="filter"></select>
+        <div class="period-chips" role="radiogroup" aria-label="ช่วงเวลา">
+          <button type="button" class="chip" role="radio" data-period="month">เดือนนี้</button>
+          <button type="button" class="chip" role="radio" data-period="3m">3 เดือน</button>
+          <button type="button" class="chip" role="radio" data-period="6m">6 เดือน</button>
+          <button type="button" class="chip" role="radio" data-period="year">ปีนี้</button>
+          <button type="button" class="chip" role="radio" data-period="all">ทั้งหมด</button>
+        </div>
       </div>
+      <p id="reportRange" class="page-lead" aria-live="polite"></p>
+
+      <div class="stats">
+        <div class="stat"><span>รายรับ</span><b id="dashIncome">฿0</b></div>
+        <div class="stat"><span>รายจ่าย</span><b id="dashExpense">฿0</b></div>
+        <div class="stat"><span>กำไร</span><b id="dashProfit">฿0</b></div>
+        <div class="stat"><span>% กำไร</span><b id="dashMargin">–</b></div>
+      </div>
+
+      <div class="panel">
+        <div class="section-head"><h2>รายรับ–รายจ่ายรายเดือน</h2></div>
+        <div class="chart-legend">
+          <span><i class="legend-dot legend-income"></i>รายรับ</span>
+          <span><i class="legend-dot legend-expense"></i>รายจ่าย</span>
+          <span><i class="legend-line"></i>กำไร</span>
+        </div>
+        <div id="monthReadout" class="month-readout" aria-live="polite"></div>
+        <div id="monthChart" class="month-chart"></div>
+        <p id="monthNote" class="muted small-note"></p>
+        <details class="table-view"><summary>ดูเป็นตาราง</summary><div id="monthTable"></div></details>
+      </div>
+
+      <div class="panel">
+        <div class="section-head"><h2>รายจ่ายแยกหมวด</h2><span id="catTotal" class="muted"></span></div>
+        <div id="catBars" class="cat-bars"></div>
+      </div>
+
+      <div class="panel">
+        <div class="section-head">
+          <h2>เปรียบเทียบ Project</h2>
+          <label class="sr-only" for="rSort">เรียงตาม</label>
+          <select id="rSort" class="filter">
+            <option value="profit">เรียง: กำไร</option>
+            <option value="expense">เรียง: รายจ่าย</option>
+            <option value="budget">เรียง: % ใช้งบ</option>
+            <option value="name">เรียง: ชื่อ</option>
+          </select>
+        </div>
+        <p class="muted small-note left">% ใช้งบ คิดจากรายจ่ายสะสมทั้งหมดของ Project เทียบกับงบ</p>
+        <div id="projectCompare"></div>
+        <button type="button" id="reportCsvBtn" class="secondary">Export CSV สรุปราย Project</button>
+      </div>
+
       <div class="panel">
         <h2>ค่าใช้จ่ายและกำไรแยกตาม Project</h2>
-        <p class="muted">ยอดสะสมตั้งแต่เริ่มบันทึก เรียงตามค่าใช้จ่ายมากไปน้อย</p>
+        <p class="muted">ยอดในช่วงเวลาที่เลือก เรียงตามค่าใช้จ่ายมากไปน้อย</p>
         <div class="chart-legend">
           <span><i class="legend-dot legend-expense"></i>ค่าใช้จ่าย</span>
           <span><i class="legend-dot legend-profit"></i>กำไรสุทธิ</span>
@@ -151,10 +199,6 @@
         </div>
         <div id="projectChart" class="project-chart-list"></div>
         <p id="chartCaption" class="muted"></p>
-      </div>
-      <div class="panel">
-        <h2>วิธีคำนวณ</h2>
-        <p class="muted">กำไรสุทธิ = รายรับรวม − ค่าใช้จ่ายรวม ของแต่ละ Project แยกจากกัน ความยาวแท่งเทียบกันระหว่าง Project ในประเภทเดียวกัน</p>
       </div>
     </section>
 

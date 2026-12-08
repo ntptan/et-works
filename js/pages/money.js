@@ -1,7 +1,7 @@
 // หน้ารายการเงิน — ตัวกรอง, สรุป, การ์ดจัดกลุ่มตามวัน, โหลดเพิ่ม, export CSV (UPGRADE_SPEC 4.3)
 import { sb, fetchAll } from '../supabase.js';
 import { store } from '../store.js';
-import { $, esc, money, signedMoney, setMoneyColor, toISODate, thaiDateShort, toast, errText } from '../ui.js';
+import { $, esc, money, signedMoney, setMoneyColor, toISODate, thaiDateShort, toast, errText, downloadCsv } from '../ui.js';
 import { navigate } from '../router.js';
 import { openTxForm } from './txform.js';
 import { openProjectManager } from './projects.js';
@@ -157,12 +157,6 @@ export function openQuickAdd() {
 }
 
 // ---------- export CSV ----------
-const csvCell = v => {
-  let s = String(v ?? '');
-  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;        // กัน formula injection ใน Excel
-  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-};
-
 async function exportCsv() {
   const btn = $('exportCsvBtn');
   btn.disabled = true; btn.textContent = 'กำลังเตรียมไฟล์…';
@@ -171,18 +165,11 @@ async function exportCsv() {
   if (error) return toast('Export ไม่สำเร็จ: ' + errText(error), 'error');
   if (!data.length) return toast('ไม่มีรายการให้ export', 'error');
   const head = ['วันที่', 'Project', 'ประเภท', 'รายละเอียด', 'หมวดหมู่', 'จำนวนเงิน', 'ผู้บันทึก', 'หมายเหตุ'];
-  const lines = data.map(t => [
+  const rows = data.map(t => [
     toISODate(new Date(t.created_at)), projectName(t.project_id), t.type === 'income' ? 'รายรับ' : 'รายจ่าย',
     t.description, t.category, Number(t.amount).toFixed(2), t.recorded_by, t.note,
-  ].map(csvCell).join(','));
-  const blob = new Blob(['﻿' + [head.join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = `et-works-รายการเงิน-${toISODate(new Date())}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  ]);
+  downloadCsv(`et-works-transactions-${toISODate(new Date())}.csv`, head, rows);
   toast(`Export ${data.length} รายการแล้ว`, 'success');
 }
 

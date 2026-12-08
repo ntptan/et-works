@@ -43,6 +43,25 @@ export function errText(error) {
   return m || 'เกิดข้อผิดพลาด';
 }
 
+// ---------- CSV ----------
+// มี BOM ให้ Excel อ่านภาษาไทยได้ และกัน formula injection (ยกเว้นตัวเลขล้วน)
+export function csvCell(v) {
+  let s = String(v ?? '');
+  if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s;
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+export function downloadCsv(filename, head, rows) {
+  const text = [head, ...rows].map(r => r.map(csvCell).join(',')).join('\r\n');
+  const blob = new Blob(['\uFEFF' + text], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
 // ---------- toast ----------
 export function toast(text, type = 'info') {
   const host = $('toastHost');
