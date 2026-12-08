@@ -31,7 +31,7 @@
 ## กฎที่ต้องทำตามเสมอ
 1. **ความปลอดภัย**
    - ทุกตารางต้อง `enable row level security` และมี policy ครบ select/insert/update/delete
-   - ผู้ใช้เห็นเฉพาะข้อมูลของทีมที่ตัวเองเป็นสมาชิก (ผ่าน `team_members`)
+   - ผู้ใช้เห็นเฉพาะข้อมูลของ project ที่ตัวเองเป็นสมาชิก (ผ่าน `project_members`)
    - service_role key และ VAPID private key ห้ามอยู่ใน frontend เด็ดขาด — ใช้ Supabase Secrets
    - Storage bucket ต้องมี RLS ด้วย
 2. **Mobile-first**
@@ -46,7 +46,7 @@
    - จัดการ error ทุกครั้งที่เรียก Supabase และแสดงข้อความภาษาไทยที่เข้าใจง่าย
 4. **ก่อนจบงานทุกครั้ง** สรุปว่าแก้ไฟล์อะไร และบอกขั้นตอนที่ผมต้องทำเองใน Supabase Dashboard (ถ้ามี)
 
-## ฐานข้อมูลเดิม (มีข้อมูลจริงอยู่แล้ว — ห้ามทำหาย)
+## ฐานข้อมูล (ห้ามทำข้อมูลหาย)
 โปรเจกต์นี้ต่อยอดจากโค้ดเว็บเดิม team-money แต่ใช้ Supabase project ของตัวเอง
 schema ทั้งหมดอยู่ใน `supabase/000_full_schema.sql` (อ่านไฟล์นี้แทน old_schema.sql)
 ห้ามรันไฟล์เก่าใน `supabase/migrations/` ซ้ำ — รวมไว้ใน 000 แล้ว
@@ -78,7 +78,7 @@ schema ทั้งหมดอยู่ใน `supabase/000_full_schema.sql` (�
 - member: เห็นและจัดการตารางงานของโปรเจกต์ที่ตัวเองอยู่ ไม่เห็นข้อมูลเงิน
 
 ## Phase
-- [ ] Phase 0 backup + dump schema เดิม + แยกไฟล์ index.html ให้เป็นโครงสร้างใหม่ (ข้อมูลเดิมต้องใช้ได้)
+- [ ] Phase 0 สร้าง Supabase ของตัวเองด้วย 000_full_schema.sql + แยกไฟล์ index.html ให้เป็นโครงสร้างใหม่ (ทำตาม UPGRADE_SPEC ขั้น 1)
 - [ ] Phase 1 ฟีเจอร์หลักบนมือถือ
 - [ ] Phase 2 PWA
 - [ ] Phase 3 Web Push
