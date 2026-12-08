@@ -60,7 +60,7 @@ function fillMonthFilter() {
 }
 
 // ---------- แสดงผล ----------
-function txRow(t) {
+export function txRow(t) {
   const inc = t.type === 'income';
   const initial = (t.category || (inc ? 'รับ' : 'จ่าย')).trim().charAt(0);
   const meta = [projectName(t.project_id), t.category, t.recorded_by?.split('@')[0]].filter(Boolean).map(esc).join(' · ');

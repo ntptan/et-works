@@ -303,7 +303,10 @@ button.icon-btn { width: var(--tap); padding: 0; font-size: 22px; background: tr
 .money-neutral { color: var(--ink); }
 
 .bar { height: 10px; border-radius: 99px; background: var(--surface-2); border: 1px solid var(--line); overflow: hidden; }
-.bar > div { height: 100%; background: var(--brand); }
+.bar { display: block; }
+.bar > * { display: block; height: 100%; background: var(--brand); }
+.bar > .is-warn { background: #D97706; }
+.bar > .is-over { background: var(--loss); }
 
 /* ---------- home ---------- */
 .empty-project-panel { display: none; gap: 10px; padding: 20px; background: var(--surface); border: 1px dashed var(--brand); border-radius: var(--r-md); }
@@ -319,20 +322,24 @@ button.icon-btn { width: var(--tap); padding: 0; font-size: 22px; background: tr
 .home-project small { color: var(--muted); font-size: var(--fs-sm); }
 .home-project .profit { font-weight: 700; font-variant-numeric: tabular-nums; }
 
-.home-schedule-count { font-weight: 700; color: var(--ink); }
-.home-schedule-list { display: grid; }
-.home-schedule-item {
-  display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 12px; align-items: center;
-  min-height: 56px; padding: 10px 0;
-  border-top: 1px solid var(--line);
-  cursor: pointer;
-}
-.home-schedule-date { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--brand); }
-.home-schedule-date small { display: none; }
-.home-schedule-title { font-weight: 600; }
-.home-schedule-meta { font-size: var(--fs-sm); color: var(--muted); }
-.home-schedule-type { grid-column: 2; justify-self: start; font-size: var(--fs-xs); color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 1px 8px; }
-.home-schedule-empty { color: var(--muted); font-size: var(--fs-sm); }
+.greeting h2 { font-size: var(--fs-xl); font-weight: 700; overflow-wrap: anywhere; }
+.alerts { display: grid; gap: 8px; }
+.alerts:empty { display: none; }
+.alert { padding: 12px 14px; border-radius: var(--r-md); border-left: 4px solid; font-size: var(--fs-sm); }
+.alert.is-warn { background: color-mix(in srgb, #D97706 12%, var(--surface)); border-color: #D97706; }
+.alert.is-over { background: var(--danger-soft); border-color: var(--loss); }
+.home-project-head { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.home-project .bar { margin-top: 6px; }
+.home-jobs { display: grid; gap: 10px; }
+.job-row { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 10px; align-items: start; width: 100%; min-height: 56px; padding: 10px 14px; background: transparent; color: var(--ink); border-radius: 0; text-align: left; font-weight: 400; }
+.job-row + .job-row { border-top: 1px solid var(--line); }
+.job-row:hover { background: var(--surface-2); }
+.job-time { font-weight: 700; color: var(--brand); font-variant-numeric: tabular-nums; font-size: var(--fs-sm); padding-top: 1px; }
+.job-main { display: grid; min-width: 0; }
+.job-name { font-weight: 600; }
+.job-sub { font-size: var(--fs-xs); color: var(--muted); overflow-wrap: anywhere; }
+.job-empty { padding: 12px 14px; color: var(--muted); font-size: var(--fs-sm); }
+.shell.no-projects .home-recent-head, .shell.no-projects #homeRecent { display: none; }
 
 /* ---------- money (UPGRADE_SPEC 4.3) ---------- */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -363,8 +370,6 @@ button.icon-btn { width: var(--tap); padding: 0; font-size: 22px; background: tr
   .money-summary b { font-size: var(--fs-num); }
 }
 
-.budget-box .bar > div.is-warn { background: #D97706; }
-.budget-box .bar > div.is-over { background: var(--loss); }
 .money-tools { display: flex; gap: 8px; justify-content: flex-end; }
 
 .tx-list { display: grid; gap: 14px; }
