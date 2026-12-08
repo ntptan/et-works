@@ -4,8 +4,8 @@ import { sb } from '../supabase.js';
 import { store } from '../store.js';
 import { $, esc, money, signedMoney, setMoneyColor, toISODate, thaiDate, errText } from '../ui.js';
 import { loadProjectTotals } from './report.js';
-import { selectProject, showPage } from '../app.js';
-import { goToDate, loadScheduleProject } from './schedule.js';
+import { showPage } from '../app.js';
+import { goToDate } from './schedule.js';
 import { openMoneyFor, txRow } from './money.js';
 import { openTxForm } from './txform.js';
 
@@ -122,14 +122,13 @@ async function renderJobs() {
     return `<section class="tx-group"><h3 class="tx-day"><span>${label}</span><span class="muted">${list.length} งาน</span></h3>
       ${list.length ? list.map(j => jobRow(j, emails, names)).join('') : '<p class="job-empty">ไม่มีงาน</p>'}</section>`;
   }).join('');
-  host.querySelectorAll('[data-project]').forEach(el => el.onclick = () => openHomeSchedule(el.dataset.project, el.dataset.date));
+  host.querySelectorAll('[data-project]').forEach(el => el.onclick = () => openHomeSchedule(el.dataset.date));
 }
 
-async function openHomeSchedule(projectId, workDate) {
-  if (store.projects.some(p => p.id === projectId) && store.currentProject?.id !== projectId) await selectProject(projectId);
+// แตะงาน → ไปหน้าตารางงานที่วันนั้น (ตารางงานรวมทุก Project อยู่แล้ว)
+function openHomeSchedule(workDate) {
+  goToDate(workDate);
   showPage('schedule');
-  await loadScheduleProject();
-  await goToDate(workDate);
 }
 
 // ---------- 5 รายการล่าสุด ----------

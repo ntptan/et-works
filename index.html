@@ -160,46 +160,40 @@
 
     <!-- ตารางงาน -->
     <section id="scheduleArea" class="page hidden">
-      <div id="teamAdminPanel" class="panel hidden">
-        <h2>กำหนดสิทธิ์ Admin</h2>
-        <p class="muted">ทุกคนที่สมัครจะอยู่ในรายชื่อตารางงานของทุก Project โดยอัตโนมัติในฐานะสมาชิกทั่วไป ใช้ช่องนี้เพื่อให้สิทธิ์ Admin กับบัญชีที่สมัครแล้ว</p>
-        <div class="row">
-          <input id="teamMemberEmail" type="email" inputmode="email" placeholder="Email ของบัญชี" aria-label="Email ของบัญชี" class="grow">
-          <select id="teamMemberRole" aria-label="สิทธิ์"><option value="admin">Admin</option></select>
-          <button type="button" id="addTeamMemberBtn">ให้สิทธิ์</button>
+      <div class="sched-bar">
+        <label class="sr-only" for="sProject">Project</label>
+        <select id="sProject" class="filter"></select>
+        <div class="view-toggle" role="radiogroup" aria-label="มุมมอง">
+          <button type="button" role="radio" data-view="week" aria-checked="true">สัปดาห์</button>
+          <button type="button" role="radio" data-view="month" aria-checked="false">เดือน</button>
         </div>
+      </div>
+
+      <div class="panel cal-panel">
+        <div class="month-bar">
+          <button id="calPrev" type="button" class="icon-btn" aria-label="ก่อนหน้า">‹</button>
+          <div id="calTitle" class="month-title"></div>
+          <button id="calNext" type="button" class="icon-btn" aria-label="ถัดไป">›</button>
+          <button id="calToday" type="button" class="secondary small">วันนี้</button>
+        </div>
+        <div id="calendar" class="calendar"></div>
+      </div>
+
+      <div class="section-head"><h2 id="selectedTitle">งาน</h2><span id="dayCount" class="muted"></span></div>
+      <div id="dayJobs" class="job-list"></div>
+
+      <div class="section-head"><h2>งานของฉัน</h2><span class="muted">7 วันข้างหน้า</span></div>
+      <div id="myJobs" class="job-list"></div>
+
+      <details id="teamAdminPanel" class="panel admin-details hidden">
+        <summary>กำหนดสิทธิ์ Admin</summary>
+        <p class="muted">ทุกคนที่สมัครจะอยู่ในรายชื่อตารางงานของทุก Project โดยอัตโนมัติในฐานะสมาชิกทั่วไป ใช้ช่องนี้เพื่อให้สิทธิ์ Admin กับบัญชีที่สมัครแล้ว</p>
+        <label class="field"><span>Project</span><select id="teamMemberProject"></select></label>
+        <label class="field"><span>Email ของบัญชี</span><input id="teamMemberEmail" type="email" inputmode="email" autocomplete="off"></label>
+        <input id="teamMemberRole" type="hidden" value="admin">
+        <button type="button" id="addTeamMemberBtn">ให้สิทธิ์ Admin</button>
         <div id="teamAdminMsg" class="error" role="alert"></div>
-      </div>
-      <div class="schedule-grid">
-        <section class="panel">
-          <div class="month-bar">
-            <button id="prevMonth" type="button" class="icon-btn" aria-label="เดือนก่อน">‹</button>
-            <div id="monthTitle" class="month-title"></div>
-            <button id="nextMonth" type="button" class="icon-btn" aria-label="เดือนถัดไป">›</button>
-            <button id="todayBtn" type="button" class="secondary small">วันนี้</button>
-          </div>
-          <div class="calendar" id="calendar"></div>
-        </section>
-        <section class="panel">
-          <div class="section-head"><h2 id="selectedTitle">รายการงาน</h2><span id="dayCount" class="muted"></span></div>
-          <div id="dayJobs"></div>
-          <div class="section-head job-form-head">
-            <h2 id="formTitle">เพิ่มงาน</h2>
-            <button id="cancelEdit" type="button" class="secondary small" style="display:none">ยกเลิกแก้ไข</button>
-          </div>
-          <form id="jobForm" class="form-grid">
-            <label class="field"><span>ประเภทงาน</span><select id="workType"><option>ประชุม (Meeting)</option><option>งานก่อสร้าง</option><option>นัดคุยกับลูกค้า</option><option>สำรวจหน้างาน</option><option>ติดตั้งระบบ</option><option>PM / ซ่อมบำรุง</option><option>ส่งมอบงาน</option><option>งานเอกสาร</option><option>งานทั่วไป</option><option>อื่น ๆ</option></select></label>
-            <label class="field"><span>ชื่องาน *</span><input id="jobTitle" required maxlength="160" placeholder="เช่น ติดตั้ง Solar"></label>
-            <label class="field full"><span>สถานที่</span><input id="workSite" maxlength="200" placeholder="ชื่อลูกค้า / โรงงาน / พื้นที่"></label>
-            <label class="field"><span>วันที่ *</span><input id="workDate" type="date" required></label>
-            <div class="field full"><span>คนไปหน้างาน</span><div id="attendeeChoices" class="attendee-choices"></div></div>
-            <label class="field"><span>เวลาเริ่ม</span><input id="startTime" type="time"></label>
-            <label class="field"><span>เวลาสิ้นสุด</span><input id="endTime" type="time"></label>
-            <label class="field full"><span>หมายเหตุ</span><textarea id="jobNote" maxlength="1000" rows="3" placeholder="อุปกรณ์ที่ต้องเตรียม หรือรายละเอียดอื่น"></textarea></label>
-            <div class="full row"><button id="saveJob" type="submit">บันทึกงาน</button><span id="formMsg" class="error" role="alert"></span></div>
-          </form>
-        </section>
-      </div>
+      </details>
     </section>
 
     <!-- ตั้งค่า -->

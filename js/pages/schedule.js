@@ -1,263 +1,261 @@
-// หน้าตารางงาน (ปฏิทินรายเดือน + ฟอร์มเพิ่ม/แก้งาน) — ย้ายจาก index.html เดิม ฟังก์ชันเหมือนเดิม
+// หน้าตารางงาน — รวมทุก Project ที่เป็นสมาชิก (UPGRADE_SPEC 4.5)
+// มุมมองสัปดาห์ / เดือน · งานของวันที่เลือก · งานของฉัน 7 วัน
 import { sb } from '../supabase.js';
 import { store } from '../store.js';
-import { $, esc, toISODate, parseDate, thaiDate, toast, confirmDialog, errText } from '../ui.js';
+import { $, esc, toISODate, parseDate, thaiDate, toast, errText } from '../ui.js';
+import { openJobForm, openJobDetail } from './jobform.js';
 
-let teamMembers = [];
-let monthCursor = firstOfMonth(new Date());
-let selectedDate = toISODate(new Date());
+const PALETTE = ['#0A6E7F', '#C2410C', '#7C3AED', '#15803D', '#B45309', '#BE185D', '#1D4ED8', '#4D7C0F'];
+const WEEKDAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+let view = 'week';
+let selected = toISODate(new Date());
+let filterProject = 'all';
 let jobs = [];
-let editingId = null;
 let ready = false;
+let loadToken = 0;
+const membersCache = new Map(); // project_id → [{ user_id, email }]
 
-const memberPalette = [['#dbeafe', '#1e40af', '#60a5fa'], ['#dcfce7', '#166534', '#4ade80'], ['#fce7f3', '#9d174d', '#f472b6'], ['#fef3c7', '#92400e', '#fbbf24'], ['#ede9fe', '#5b21b6', '#a78bfa'], ['#cffafe', '#155e75', '#22d3ee'], ['#ffedd5', '#9a3412', '#fb923c'], ['#f3e8ff', '#6b21a8', '#c084fc']];
-
-function firstOfMonth(d) { return new Date(d.getFullYear(), d.getMonth(), 1); }
-function timeRange(j) {
-  return [j.start_time ? j.start_time.slice(0, 5) : '', j.end_time ? j.end_time.slice(0, 5) : ''].filter(Boolean).join(' – ') || 'ไม่ระบุเวลา';
+// ---------- helpers ----------
+export function projectColor(id) {
+  const i = store.projects.findIndex(p => p.id === id);
+  return PALETTE[(i < 0 ? 0 : i) % PALETTE.length];
 }
-function changeMonth(n) {
-  monthCursor = new Date(monthCursor.getFullYear(), monthCursor.getMonth() + n, 1);
-  loadJobs();
-}
-async function selectDate(date) {
-  selectedDate = date;
-  $('workDate').value = date;
-  resetForm(false);
-  await loadJobs();
+export const projectName = id => store.projects.find(p => p.id === id)?.name || 'Project';
+export const canEditJob = j => j.created_by === store.user?.id || store.projectRoles.get(j.project_id) === 'admin';
+export const shortName = email => (email || 'สมาชิก').split('@')[0];
+export function timeText(j) {
+  if (!j.start_time) return 'ทั้งวัน';
+  return j.start_time.slice(0, 5) + (j.end_time ? '–' + j.end_time.slice(0, 5) : '');
 }
 
-// ใช้จากหน้าหลัก: เปิดตารางงานไปที่วันที่กำหนด
-export async function goToDate(date) {
-  monthCursor = firstOfMonth(parseDate(date));
-  await selectDate(date);
+// รายชื่อสมาชิกของ project (cache ไว้)
+export async function membersOf(projectId) {
+  if (membersCache.has(projectId)) return membersCache.get(projectId);
+  const { data, error } = await sb.rpc('get_project_members', { p_project_id: projectId });
+  if (error) { toast('โหลดรายชื่อสมาชิกไม่สำเร็จ: ' + errText(error), 'error'); return []; }
+  const list = (data || []).sort((a, b) => String(a.email).localeCompare(String(b.email)));
+  membersCache.set(projectId, list);
+  return list;
 }
 
-export async function loadTeamMembers() {
-  if (!store.currentProject) return;
-  const { data, error } = await sb.rpc('get_project_members', { p_project_id: store.currentProject.id });
-  if (error) {
-    teamMembers = [];
-    $('attendeeChoices').innerHTML = '<div class="attendee-empty">โหลดรายชื่อสมาชิกไม่สำเร็จ: ' + esc(errText(error)) + '</div>';
-    return;
-  }
-  teamMembers = data || [];
-  renderAttendeeChoices([]);
-}
-
-function memberColor(id) {
-  const ordered = [...teamMembers].sort((a, b) => String(a.email || '').localeCompare(String(b.email || '')));
-  const index = ordered.findIndex(m => m.user_id === id);
-  return memberPalette[(index < 0 ? 0 : index) % memberPalette.length];
-}
-
-function memberBadges(ids) {
-  const members = (ids || []).map(id => teamMembers.find(m => m.user_id === id)).filter(Boolean);
-  if (!members.length) return '';
-  return '<span class="member-badges">' + members.map(m => {
-    const p = memberColor(m.user_id);
-    return '<span class="member-badge" style="background:' + p[0] + ';color:' + p[1] + ';border:1px solid ' + p[2] + '">' + esc(m.email) + '</span>';
-  }).join('') + '</span>';
-}
-
-function renderAttendeeChoices(selectedIds = []) {
-  const host = $('attendeeChoices');
-  const selected = new Set(selectedIds);
-  if (!teamMembers.length) { host.innerHTML = '<div class="attendee-empty">ไม่พบสมาชิกใน Project นี้</div>'; return; }
-  host.innerHTML = teamMembers.map(m => {
-    const p = memberColor(m.user_id);
-    const on = selected.has(m.user_id);
-    return '<button type="button" class="attendee-choice ' + (on ? 'selected' : '') + '" style="--member-bg:' + p[0] + ';--member-fg:' + p[1] + ';--member-border:' + p[2] + '" data-member="' + esc(m.user_id) + '" aria-pressed="' + on + '">' + (on ? '✓ ' : '') + esc(m.email) + '</button>';
-  }).join('');
-  host.querySelectorAll('[data-member]').forEach(b => b.onclick = () => {
-    const id = b.dataset.member;
-    const ids = selectedAttendeeIds();
-    renderAttendeeChoices(ids.includes(id) ? ids.filter(x => x !== id) : [...ids, id]);
-  });
-}
-
-function selectedAttendeeIds() {
-  return Array.from($('attendeeChoices').querySelectorAll('[data-member].selected')).map(b => b.dataset.member);
-}
-
-function attendeeLabel(j) {
+// ชื่อคนไป: จาก attendee_ids หรือข้อความเดิมใน attendees (งานเก่า)
+export function attendeeNames(j) {
   const ids = j.attendee_ids || [];
-  if (ids.length) return ids.map(id => teamMembers.find(m => m.user_id === id)?.email || 'สมาชิกทีม').join(', ');
-  return j.attendees || 'ยังไม่ระบุผู้เข้าหน้างาน';
+  if (!ids.length) return j.attendees || '';
+  const members = membersCache.get(j.project_id) || [];
+  return ids.map(id => shortName(members.find(m => m.user_id === id)?.email)).join(', ');
 }
 
-async function loadJobs() {
-  if (!store.currentProject) return;
-  const start = toISODate(monthCursor);
-  const end = toISODate(new Date(monthCursor.getFullYear(), monthCursor.getMonth() + 1, 0));
-  const { data, error } = await sb.from('work_schedules').select('*')
-    .eq('project_id', store.currentProject.id).gte('work_date', start).lte('work_date', end)
-    .order('start_time', { ascending: true });
-  if (error) { $('dayJobs').innerHTML = '<div class="empty">โหลดตารางงานไม่สำเร็จ: ' + esc(errText(error)) + '</div>'; return; }
+const addDays = (iso, n) => { const d = parseDate(iso); d.setDate(d.getDate() + n); return toISODate(d); };
+const weekStart = iso => addDays(iso, -parseDate(iso).getDay());
+
+function range() {
+  if (view === 'week') { const s = weekStart(selected); return [s, addDays(s, 6)]; }
+  const d = parseDate(selected);
+  const first = toISODate(new Date(d.getFullYear(), d.getMonth(), 1));
+  const s = weekStart(first);
+  return [s, addDays(s, 41)];
+}
+
+// ---------- โหลดข้อมูล ----------
+function scheduleQuery(from, to) {
+  let q = sb.from('work_schedules').select('*').gte('work_date', from).lte('work_date', to);
+  if (filterProject !== 'all') q = q.eq('project_id', filterProject);
+  return q.order('work_date', { ascending: true }).order('start_time', { ascending: true, nullsFirst: true });
+}
+
+async function loadMembersFor(list) {
+  const ids = [...new Set(list.filter(j => j.attendee_ids?.length).map(j => j.project_id))];
+  await Promise.all(ids.map(membersOf));
+}
+
+export async function reloadSchedule() {
+  if (!store.projects.length) { renderNoProjects(); return; }
+  const token = ++loadToken;
+  const [from, to] = range();
+  const { data, error } = await scheduleQuery(from, to);
+  if (token !== loadToken) return;
+  if (error) { $('dayJobs').innerHTML = `<div class="empty">โหลดตารางงานไม่สำเร็จ: ${esc(errText(error))}</div>`; return; }
   jobs = data || [];
+  await loadMembersFor(jobs);
+  if (token !== loadToken) return;
   renderCalendar();
-  renderDayJobs();
+  renderDay();
+  renderMyJobs();
 }
 
-function dayCell(dateObj, other, today) {
-  const iso = toISODate(dateObj);
-  const items = jobs.filter(j => j.work_date === iso);
-  const cls = ['day', other ? 'other' : '', iso === today ? 'today' : '', iso === selectedDate ? 'selected' : ''].filter(Boolean).join(' ');
-  const events = items.slice(0, 2).map(j => {
-    const people = (j.attendee_ids || []).map(id => teamMembers.find(m => m.user_id === id)).filter(Boolean);
-    const badges = people.length ? '<span class="day-members">' + people.map(m => {
-      const p = memberColor(m.user_id);
-      const label = (m.email || 'สมาชิก').split('@')[0];
-      return '<span class="day-member" title="' + esc(m.email) + '" style="background:' + p[0] + ';color:' + p[1] + '">' + esc(label) + '</span>';
-    }).join('') + '</span>' : '';
-    const text = esc(j.work_type || 'งานทั่วไป') + ' · ' + esc(j.job_title);
-    return '<span class="day-events" title="' + text + '">' + text + '</span>' + badges;
-  }).join('');
-  const more = items.length > 2 ? '<span class="day-more">+' + (items.length - 2) + ' งาน</span>' : '';
-  return '<button type="button" class="' + cls + '" data-date="' + iso + '"><span class="day-num">' + dateObj.getDate() + '</span>' + events + more + '</button>';
+// ---------- ปฏิทิน ----------
+function dots(list) {
+  const colors = [...new Set(list.map(j => projectColor(j.project_id)))].slice(0, 3);
+  return colors.map(c => `<i class="dot" style="background:${c}"></i>`).join('');
+}
+
+function dayCell(iso, { other = false } = {}) {
+  const list = jobs.filter(j => j.work_date === iso);
+  const d = parseDate(iso);
+  const cls = ['day', other && 'other', iso === toISODate(new Date()) && 'today', iso === selected && 'selected'].filter(Boolean).join(' ');
+  const label = `${thaiDate(iso)} ${list.length ? list.length + ' งาน' : 'ไม่มีงาน'}`;
+  return `<button type="button" class="${cls}" data-date="${iso}" aria-label="${esc(label)}" aria-pressed="${iso === selected}">
+    ${view === 'week' ? `<span class="day-wd">${WEEKDAYS[d.getDay()]}</span>` : ''}
+    <span class="day-num">${d.getDate()}</span>
+    <span class="day-dots">${dots(list)}</span>
+    ${list.length && view === 'month' ? `<span class="day-count">${list.length}</span>` : ''}
+  </button>`;
 }
 
 function renderCalendar() {
-  const y = monthCursor.getFullYear(), m = monthCursor.getMonth();
-  $('monthTitle').textContent = monthCursor.toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
-  const offset = new Date(y, m, 1).getDay();
-  const today = toISODate(new Date());
-  let out = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'].map(x => '<div class="weekday">' + x + '</div>').join('');
-  for (let i = 0; i < 42; i++) {
-    const d = new Date(y, m, i - offset + 1); // Date จัดการเดือนก่อน/ถัดไปให้เอง
-    out += dayCell(d, d.getMonth() !== m, today);
+  const [from] = range();
+  const cal = $('calendar');
+  cal.className = 'calendar is-' + view;
+  if (view === 'week') {
+    const end = addDays(from, 6);
+    const a = parseDate(from), b = parseDate(end);
+    $('calTitle').textContent = `${a.getDate()} ${a.toLocaleDateString('th-TH', { month: 'short' })} – ${b.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+    cal.innerHTML = Array.from({ length: 7 }, (_, i) => dayCell(addDays(from, i))).join('');
+  } else {
+    const month = parseDate(selected).getMonth();
+    $('calTitle').textContent = parseDate(selected).toLocaleDateString('th-TH', { month: 'long', year: 'numeric' });
+    cal.innerHTML = WEEKDAYS.map(w => `<span class="weekday">${w}</span>`).join('') +
+      Array.from({ length: 42 }, (_, i) => { const iso = addDays(from, i); return dayCell(iso, { other: parseDate(iso).getMonth() !== month }); }).join('');
   }
-  $('calendar').innerHTML = out;
-  $('calendar').querySelectorAll('[data-date]').forEach(b => b.onclick = () => {
-    const d = b.dataset.date;
-    if (parseDate(d).getMonth() !== m) monthCursor = firstOfMonth(parseDate(d));
-    selectDate(d);
-  });
 }
 
-function canEdit(j) {
-  return j.created_by === store.user.id || store.currentProjectRole === 'admin';
+// ---------- การ์ดงาน ----------
+export function jobCard(j, { showDate = false } = {}) {
+  const who = attendeeNames(j);
+  const date = showDate ? `${parseDate(j.work_date).toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short' })} · ` : '';
+  return `<button type="button" class="job-card" data-job="${esc(j.id)}" style="--pc:${projectColor(j.project_id)}">
+    <span class="job-time">${esc(date + timeText(j))}</span>
+    <span class="job-name">${esc(j.job_title)}</span>
+    <span class="job-sub">${esc(projectName(j.project_id))}${j.work_type ? ' · ' + esc(j.work_type) : ''}</span>
+    ${j.work_site ? `<span class="job-sub">📍 ${esc(j.work_site)}</span>` : ''}
+    ${who ? `<span class="job-sub">👷 ${esc(who)}</span>` : ''}
+  </button>`;
 }
 
-function renderDayJobs() {
-  const list = jobs.filter(j => j.work_date === selectedDate);
-  $('selectedTitle').textContent = thaiDate(selectedDate);
-  $('dayCount').textContent = list.length + ' งาน';
-  if (!list.length) {
-    $('dayJobs').innerHTML = '<div class="empty">วันนี้ยังไม่มีงาน<br><span class="muted">กดปุ่ม + เพื่อเพิ่มงาน</span></div>';
-    return;
-  }
-  $('dayJobs').innerHTML = list.map(j =>
-    '<article class="job"><div class="job-head"><div><div class="job-title">' + esc(j.job_title) + '</div><div class="job-meta">' +
-    (j.work_site ? '📍 ' + esc(j.work_site) + '<br>' : '') + '🕒 ' + esc(timeRange(j)) + '<br>👷 ' +
-    (j.attendee_ids?.length ? memberBadges(j.attendee_ids) : esc(attendeeLabel(j))) +
-    (j.note ? '<br>📝 ' + esc(j.note) : '') + '</div></div><div class="job-actions">' +
-    (canEdit(j) ? '<button type="button" class="secondary" data-edit="' + j.id + '">แก้ไข</button><button type="button" class="danger" data-delete="' + j.id + '">ลบ</button>' : '') +
-    '</div></div></article>'
-  ).join('');
-  $('dayJobs').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editJob(b.dataset.edit));
-  $('dayJobs').querySelectorAll('[data-delete]').forEach(b => b.onclick = () => deleteJob(b.dataset.delete));
-}
-
-function resetForm(clearMessage = true) {
-  editingId = null;
-  $('jobForm').reset();
-  renderAttendeeChoices([]);
-  $('workDate').value = selectedDate;
-  $('formTitle').textContent = 'เพิ่มงาน';
-  $('saveJob').textContent = 'บันทึกงาน';
-  $('cancelEdit').style.display = 'none';
-  if (clearMessage) $('formMsg').textContent = '';
-}
-
-function editJob(id) {
-  const j = jobs.find(x => x.id === id);
-  if (!j) return;
-  editingId = id;
-  selectedDate = j.work_date;
-  $('workDate').value = j.work_date;
-  $('workType').value = j.work_type || 'งานทั่วไป';
-  $('jobTitle').value = j.job_title || '';
-  $('workSite').value = j.work_site || '';
-  renderAttendeeChoices(j.attendee_ids || []);
-  $('startTime').value = j.start_time || '';
-  $('endTime').value = j.end_time || '';
-  $('jobNote').value = j.note || '';
-  $('formTitle').textContent = 'แก้ไขงาน';
-  $('saveJob').textContent = 'บันทึกการแก้ไข';
-  $('cancelEdit').style.display = 'inline-block';
-  renderCalendar();
-  renderDayJobs();
-  $('formTitle').scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
-
-async function saveJob(e) {
-  e.preventDefault();
-  $('formMsg').textContent = '';
-  if (!store.currentProject) return;
-  const work_date = $('workDate').value, job_title = $('jobTitle').value.trim();
-  const start_time = $('startTime').value || null, end_time = $('endTime').value || null;
-  if (!work_date || !job_title) { $('formMsg').textContent = 'กรุณากรอกวันที่และชื่องาน'; return; }
-  if (start_time && end_time && end_time < start_time) { $('formMsg').textContent = 'เวลาสิ้นสุดต้องไม่น้อยกว่าเวลาเริ่ม'; return; }
-  const payload = {
-    project_id: store.currentProject.id, work_date, job_title, work_type: $('workType').value,
-    work_site: $('workSite').value.trim() || null, start_time, end_time,
-    attendee_ids: selectedAttendeeIds(), attendees: null, note: $('jobNote').value.trim() || null,
+function bindCards(host, list) {
+  host.onclick = e => {
+    const el = e.target.closest('[data-job]');
+    const j = el && list.find(x => x.id === el.dataset.job);
+    if (j) openJobDetail(j);
   };
-  $('saveJob').disabled = true;
-  const result = editingId
-    ? await sb.from('work_schedules').update(payload).eq('id', editingId).select().single()
-    : await sb.from('work_schedules').insert({ ...payload, created_by: store.user.id }).select().single();
-  $('saveJob').disabled = false;
-  if (result.error) { $('formMsg').textContent = 'บันทึกไม่สำเร็จ: ' + errText(result.error); return; }
-  toast(editingId ? 'บันทึกการแก้ไขแล้ว' : 'เพิ่มงานแล้ว', 'success');
-  selectedDate = work_date;
-  monthCursor = firstOfMonth(parseDate(work_date));
-  resetForm();
-  await loadJobs();
 }
 
-async function deleteJob(id) {
-  const j = jobs.find(x => x.id === id);
-  if (!j) return;
-  const ok = await confirmDialog({ title: 'ลบงาน', message: 'ยืนยันลบงาน "' + j.job_title + '" ใช่หรือไม่?', okText: 'ลบงาน', danger: true });
-  if (!ok) return;
-  const { error } = await sb.from('work_schedules').delete().eq('id', id);
-  if (error) { toast('ลบไม่สำเร็จ: ' + errText(error), 'error'); return; }
-  toast('ลบงานแล้ว', 'success');
-  await loadJobs();
+function renderDay() {
+  const list = jobs.filter(j => j.work_date === selected);
+  $('selectedTitle').textContent = thaiDate(selected);
+  $('dayCount').textContent = list.length + ' งาน';
+  $('dayJobs').innerHTML = list.length ? list.map(j => jobCard(j)).join('')
+    : '<div class="empty">ไม่มีงานวันนี้ กดปุ่ม + เพื่อเพิ่มงาน</div>';
+  bindCards($('dayJobs'), list);
 }
 
-export function isScheduleReady() { return ready; }
-
-// ปุ่ม + บนหน้าตารางงาน: เลื่อนไปฟอร์มเพิ่มงาน
-export function focusJobForm() {
-  resetForm();
-  $('formTitle').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  $('jobTitle').focus({ preventScroll: true });
+async function renderMyJobs() {
+  const host = $('myJobs');
+  const today = toISODate(new Date());
+  const { data, error } = await sb.from('work_schedules').select('*')
+    .gte('work_date', today).lte('work_date', addDays(today, 6))
+    .contains('attendee_ids', [store.user.id])
+    .order('work_date', { ascending: true }).order('start_time', { ascending: true, nullsFirst: true });
+  if (error) { host.innerHTML = `<div class="empty">โหลดงานของฉันไม่สำเร็จ: ${esc(errText(error))}</div>`; return; }
+  const list = data || [];
+  await loadMembersFor(list);
+  host.innerHTML = list.length ? list.map(j => jobCard(j, { showDate: true })).join('')
+    : '<div class="empty">ไม่มีงานที่คุณต้องไปใน 7 วันนี้</div>';
+  bindCards(host, list);
 }
 
+function renderNoProjects() {
+  // ระบบใหม่ที่ยังไม่มี Project: ให้ผู้ใช้คนแรกสร้างได้ (ฝั่ง DB อนุญาตเมื่อยังไม่มี admin เลย)
+  $('calendar').innerHTML = '<div class="empty">ยังไม่มี Project ที่คุณเป็นสมาชิก<br>' +
+    '<button type="button" class="small" data-action="createProject">สร้าง Project แรก</button></div>';
+  $('dayJobs').innerHTML = '';
+  $('myJobs').innerHTML = '';
+}
+
+// ---------- ตัวกรอง / ตัวเลือก ----------
+function fillProjectFilter() {
+  if (filterProject !== 'all' && !store.projects.some(p => p.id === filterProject)) filterProject = 'all';
+  $('sProject').innerHTML = '<option value="all">ทุก Project</option>' +
+    store.projects.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+  $('sProject').value = filterProject;
+}
+
+function renderAdminPanel() {
+  const mine = store.projects.filter(p => store.projectRoles.get(p.id) === 'admin');
+  $('teamAdminPanel').classList.toggle('hidden', !mine.length);
+  $('teamMemberProject').innerHTML = mine.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+}
+
+async function addTeamMember() {
+  const email = $('teamMemberEmail').value.trim().toLowerCase();
+  const projectId = $('teamMemberProject').value;
+  const out = $('teamAdminMsg');
+  out.textContent = '';
+  if (store.projectRoles.get(projectId) !== 'admin') { out.textContent = 'เฉพาะ Admin ของ Project เท่านั้น'; return; }
+  if (!EMAIL_RE.test(email)) { out.textContent = 'กรุณากรอก Email ให้ถูกต้อง'; return; }
+  const btn = $('addTeamMemberBtn');
+  btn.disabled = true;
+  const { error } = await sb.rpc('add_project_member', { p_project_id: projectId, p_email: email, p_role: $('teamMemberRole').value });
+  btn.disabled = false;
+  if (error) { out.textContent = 'ให้สิทธิ์ไม่สำเร็จ: ' + errText(error); return; }
+  membersCache.delete(projectId);
+  toast('ให้สิทธิ์ Admin กับ ' + email + ' แล้ว', 'success');
+  $('teamMemberEmail').value = '';
+}
+
+function setView(v) {
+  view = v;
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.view === v)));
+  reloadSchedule();
+}
+
+function shift(dir) {
+  if (view === 'week') selected = addDays(selected, 7 * dir);
+  else { const d = parseDate(selected); selected = toISODate(new Date(d.getFullYear(), d.getMonth() + dir, 1)); }
+  reloadSchedule();
+}
+
+// ---------- จุดเข้าใช้จากที่อื่น ----------
+export function selectedDate() { return selected; }
+
+// เปิดที่วันที่กำหนด (ใช้จากหน้าหลัก)
+export function goToDate(date) {
+  selected = date;
+  if (ready) reloadSchedule();
+}
+
+// เคลียร์ cache สมาชิก (เมื่อรายชื่อ Project เปลี่ยน)
+export function resetScheduleCache() { membersCache.clear(); }
+
+// ปุ่ม + บนหน้าตารางงาน
+export function openNewJob() {
+  if (!store.projects.length) return toast('ยังไม่มี Project ให้เพิ่มงาน', 'error');
+  openJobForm(null, { date: selected, projectId: filterProject !== 'all' ? filterProject : undefined });
+}
+
+// เรียกทุกครั้งที่เปิดหน้าตารางงาน
 export async function initSchedule() {
-  if (ready) return;
-  ready = true;
-  $('prevMonth').onclick = () => changeMonth(-1);
-  $('nextMonth').onclick = () => changeMonth(1);
-  $('todayBtn').onclick = () => goToDate(toISODate(new Date()));
-  $('jobForm').onsubmit = saveJob;
-  $('cancelEdit').onclick = () => resetForm();
-  await loadScheduleProject();
-}
-
-export async function loadScheduleProject() {
-  if (!store.currentProject) {
-    // ระบบใหม่ที่ยังไม่มี Project: ให้ผู้ใช้คนแรกสร้างได้ (ฝั่ง DB อนุญาตเมื่อยังไม่มี admin เลย)
-    $('calendar').innerHTML = '<div class="empty">ยังไม่มี Project ที่คุณเป็นสมาชิก<br>' +
-      '<button type="button" class="small" data-action="createProject">สร้าง Project แรก</button></div>';
-    $('dayJobs').innerHTML = '';
-    $('attendeeChoices').innerHTML = '';
-    return;
+  if (!ready) {
+    ready = true;
+    $('calPrev').onclick = () => shift(-1);
+    $('calNext').onclick = () => shift(1);
+    $('calToday').onclick = () => { selected = toISODate(new Date()); reloadSchedule(); };
+    $('sProject').onchange = e => { filterProject = e.target.value; reloadSchedule(); };
+    document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => setView(b.dataset.view));
+    $('addTeamMemberBtn').onclick = addTeamMember;
+    $('calendar').onclick = e => {
+      const day = e.target.closest('[data-date]');
+      if (!day) return;
+      const before = range().join();
+      selected = day.dataset.date;
+      if (range().join() !== before) reloadSchedule(); // เดือนเปลี่ยน → โหลดใหม่
+      else { renderCalendar(); renderDay(); }
+    };
   }
-  teamMembers = [];
-  await loadTeamMembers();
-  await loadJobs();
+  fillProjectFilter();
+  renderAdminPanel();
+  await reloadSchedule();
 }

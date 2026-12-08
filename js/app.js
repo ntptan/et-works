@@ -7,7 +7,7 @@ import { renderHome } from './pages/home.js';
 import { renderDashboard } from './pages/report.js';
 import { initMoney, reloadMoney, openQuickAdd } from './pages/money.js';
 import { createProject, createSampleProject } from './pages/projects.js';
-import { initSchedule, loadScheduleProject, loadTeamMembers, isScheduleReady, focusJobForm } from './pages/schedule.js';
+import { initSchedule, openNewJob, resetScheduleCache } from './pages/schedule.js';
 
 let mode = 'login';
 let loadedUserId = null;
@@ -29,7 +29,9 @@ function renderRoute(name) {
   });
   $('pageTitle').textContent = ROUTES[name].title;
   document.title = ROUTES[name].title + ' · ET Works';
-  $('fabAdd').setAttribute('aria-label', name === 'schedule' || !store.isAdmin ? 'เพิ่มงาน' : 'เพิ่มรายการเงิน');
+  const addJob = name === 'schedule' || !store.isAdmin;
+  $('fabAdd').setAttribute('aria-label', addJob ? 'เพิ่มงาน' : 'เพิ่มรายการเงิน');
+  $('fabAdd').querySelector('.nav-add-label').textContent = addJob ? 'เพิ่มงาน' : 'เพิ่มรายการ';
   window.scrollTo(0, 0);
   if (name === 'home') renderHome();
   if (name === 'money') reloadMoney();
@@ -41,8 +43,7 @@ function renderRoute(name) {
 async function onAdd() {
   if (store.currentPage === 'schedule' || !store.isAdmin) {
     if (store.currentPage !== 'schedule') navigate('schedule');
-    await initSchedule();
-    focusJobForm();
+    openNewJob();
     return;
   }
   openQuickAdd();
@@ -56,18 +57,12 @@ function renderNavForRole() {
 }
 
 // ---------- Project ----------
-function renderAdminTools() {
-  $('teamAdminPanel').classList.toggle('hidden', store.currentProjectRole !== 'admin');
-}
-
 export async function selectProject(id) {
   const p = store.projects.find(x => x.id === id);
   if (!p) return;
   store.currentProject = p;
   store.currentProjectRole = store.projectRoles.get(id) || 'member';
-  renderAdminTools();
   remember('project', id);
-  if (isScheduleReady() && store.currentPage === 'schedule') await loadScheduleProject();
 }
 
 export async function loadProjects() {
@@ -79,11 +74,11 @@ export async function loadProjects() {
   const { data, error } = await sb.from('projects').select('*').order('created_at', { ascending: true });
   if (error) return toast('โหลด Project ไม่สำเร็จ: ' + errText(error), 'error');
   store.projects = data || [];
+  resetScheduleCache();
 
   if (!store.projects.length) {
     store.currentProject = null;
     store.currentProjectRole = null;
-    renderAdminTools();
     renderNavForRole();
     navigate(initialRoute(), { replace: true });
     return;
@@ -94,23 +89,6 @@ export async function loadProjects() {
   renderNavForRole();
   // ลิงก์เก่า schedule.html ส่งมาที่ #/schedule ก็ใช้ได้
   navigate(initialRoute(), { replace: true });
-}
-
-async function addTeamMember() {
-  const email = $('teamMemberEmail').value.trim().toLowerCase();
-  const role = $('teamMemberRole').value;
-  const out = $('teamAdminMsg');
-  out.textContent = '';
-  if (!store.currentProject || store.currentProjectRole !== 'admin') { out.textContent = 'เฉพาะ Admin ของ Project เท่านั้น'; return; }
-  if (!EMAIL_RE.test(email)) { out.textContent = 'กรุณากรอก Email สมาชิกให้ถูกต้อง'; return; }
-  const btn = $('addTeamMemberBtn');
-  btn.disabled = true;
-  const { error } = await sb.rpc('add_project_member', { p_project_id: store.currentProject.id, p_email: email, p_role: role });
-  btn.disabled = false;
-  if (error) { out.textContent = 'เพิ่มสมาชิกไม่สำเร็จ: ' + errText(error); return; }
-  toast('เพิ่มสมาชิก ' + email + ' แล้ว', 'success');
-  $('teamMemberEmail').value = '';
-  await loadTeamMembers();
 }
 
 // ---------- Auth ----------
@@ -216,7 +194,6 @@ function bindEvents() {
     const { error } = await sb.auth.signOut();
     if (error) toast('ออกจากระบบไม่สำเร็จ: ' + errText(error), 'error');
   };
-  $('addTeamMemberBtn').onclick = addTeamMember;
   $('fabAdd').onclick = onAdd;
   initMoney();
   startRouter(renderRoute);
