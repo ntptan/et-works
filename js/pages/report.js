@@ -1,11 +1,11 @@
 // หน้า Analytics & Profit — กราฟค่าใช้จ่ายและกำไรแยกโครงการ (ย้ายจาก index.html เดิม)
-import { sb } from '../supabase.js';
+import { sb, fetchAll } from '../supabase.js';
 import { store } from '../store.js';
 import { $, esc, money, signedMoney, setMoneyColor, errText } from '../ui.js';
 
 // รวมยอดรับ/จ่ายต่อ project จากรายการทั้งหมด (ใช้ร่วมกับหน้าหลัก)
 export async function loadProjectTotals() {
-  const { data, error } = await sb.from('transactions').select('project_id,type,amount');
+  const { data, error } = await fetchAll(() => sb.from('transactions').select('project_id,type,amount').order('id'));
   if (error) return { error };
   const totals = new Map(store.projects.map(p => [p.id, { project: p, income: 0, expense: 0, profit: 0 }]));
   (data || []).forEach(t => {

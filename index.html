@@ -94,49 +94,42 @@
 
     <!-- รายการเงิน -->
     <section id="projectArea" class="page hidden">
-      <div class="panel">
-        <label class="field"><span>Project</span><select id="projectSelect"></select></label>
-        <div class="row">
-          <button id="newProjectBtn" type="button">สร้าง Project</button>
-          <button id="editProjectBtn" type="button" class="secondary">แก้ไข Project</button>
-          <button id="deleteProjectBtn" type="button" class="ghost-danger">ลบ Project</button>
+      <div class="filter-bar" role="search">
+        <label class="sr-only" for="fSearch">ค้นหา</label>
+        <input id="fSearch" class="filter-search" type="search" placeholder="ค้นหา รายละเอียด หมวด หมายเหตุ ผู้บันทึก" autocomplete="off">
+        <div class="filter-scroll">
+          <label class="sr-only" for="fProject">Project</label>
+          <select id="fProject" class="filter"></select>
+          <label class="sr-only" for="fType">ประเภท</label>
+          <select id="fType" class="filter">
+            <option value="all">ทุกประเภท</option>
+            <option value="income">รายรับ</option>
+            <option value="expense">รายจ่าย</option>
+          </select>
+          <label class="sr-only" for="fMonth">เดือน</label>
+          <select id="fMonth" class="filter"></select>
         </div>
       </div>
-      <div class="stats">
-        <div class="stat"><span>งบประมาณ</span><b id="budget">฿0</b></div>
-        <div class="stat"><span>เงินเข้า</span><b id="income">฿0</b></div>
-        <div class="stat"><span>ใช้ไป</span><b id="expense">฿0</b></div>
-        <div class="stat"><span>คงเหลือ</span><b id="balance">฿0</b></div>
+
+      <div class="money-summary" aria-live="polite">
+        <div><span>รับ</span><b id="sumIncome" class="money-positive">฿0</b></div>
+        <div><span>จ่าย</span><b id="sumExpense" class="money-negative">฿0</b></div>
+        <div><span>คงเหลือ</span><b id="sumBalance">฿0</b></div>
       </div>
 
-      <div class="panel">
-        <h2>งบที่ใช้ไป</h2>
-        <div class="bar"><div id="progress"></div></div>
-        <p class="muted" id="progressText">0%</p>
+      <div id="budgetBox" class="panel budget-box hidden">
+        <div class="section-head"><h2 id="budgetTitle">งบประมาณ</h2><span id="budgetText" class="muted"></span></div>
+        <div class="bar"><div id="budgetBar"></div></div>
       </div>
 
-      <div class="panel">
-        <div class="section-head"><h2>เพิ่มรายการ</h2><span class="muted" id="projectName"></span></div>
-        <div class="form-stack">
-          <label class="field"><span>ประเภท</span><select id="type"><option value="income">เงินเข้า</option><option value="expense">ค่าใช้จ่าย</option></select></label>
-          <label class="field"><span>จำนวนเงิน</span><input id="amount" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00"></label>
-          <label class="field"><span>รายละเอียด</span><input id="desc" placeholder="เช่น ซื้อสายไฟ"></label>
-          <label class="field"><span>หมวดหมู่</span><input id="category" placeholder="เช่น อุปกรณ์"></label>
-          <label class="field"><span>หมายเหตุ</span><input id="note" placeholder="ไม่บังคับ"></label>
-          <button id="addTx" type="button">บันทึก</button>
-        </div>
-        <div id="txMsg" class="error" role="alert"></div>
+      <div class="money-tools">
+        <button id="exportCsvBtn" type="button" class="secondary small">Export CSV</button>
+        <button id="manageProjectsBtn" type="button" class="secondary small">จัดการ Project</button>
       </div>
 
-      <div class="panel">
-        <h2>รายการล่าสุด</h2>
-        <div class="table-scroll">
-          <table><thead><tr><th>วันที่</th><th>ประเภท</th><th>รายละเอียด</th><th>หมวดหมู่</th><th>จำนวน</th><th>ผู้บันทึก</th><th>หมายเหตุ</th><th>จัดการ</th></tr></thead>
-          <tbody id="txTable"></tbody></table>
-        </div>
-      </div>
+      <div id="txList" class="tx-list"></div>
+      <button id="txMore" type="button" class="secondary block hidden">โหลดเพิ่ม</button>
     </section>
-
     <!-- รายงาน -->
     <section id="dashboardArea" class="page hidden">
       <div class="stats">

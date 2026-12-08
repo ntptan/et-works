@@ -250,7 +250,9 @@ export async function initSchedule() {
 
 export async function loadScheduleProject() {
   if (!store.currentProject) {
-    $('calendar').innerHTML = '<div class="empty">ยังไม่มี Project ในระบบ หรือบัญชียังโหลดสิทธิ์ไม่เสร็จ กรุณาลองเข้าสู่ระบบใหม่อีกครั้ง</div>';
+    // ระบบใหม่ที่ยังไม่มี Project: ให้ผู้ใช้คนแรกสร้างได้ (ฝั่ง DB อนุญาตเมื่อยังไม่มี admin เลย)
+    $('calendar').innerHTML = '<div class="empty">ยังไม่มี Project ที่คุณเป็นสมาชิก<br>' +
+      '<button type="button" class="small" data-action="createProject">สร้าง Project แรก</button></div>';
     $('dayJobs').innerHTML = '';
     $('attendeeChoices').innerHTML = '';
     return;

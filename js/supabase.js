@@ -16,3 +16,15 @@ const cfg = readConfig();
 
 // sb เป็น null ถ้ายังไม่ได้ตั้งค่า — app.js จะแสดงข้อความแจ้ง
 export const sb = cfg ? createClient(cfg.url, cfg.key) : null;
+
+// ดึงทุกแถว ทีละ 1,000 (Supabase คืนได้สูงสุด 1,000 แถวต่อครั้ง)
+// build = () => query ใหม่ทุกครั้ง เช่น () => sb.from('transactions').select('type,amount')
+export async function fetchAll(build, pageSize = 1000) {
+  const all = [];
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await build().range(from, from + pageSize - 1);
+    if (error) return { data: null, error };
+    all.push(...(data || []));
+    if (!data || data.length < pageSize) return { data: all, error: null };
+  }
+}

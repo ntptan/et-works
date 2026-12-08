@@ -5,7 +5,8 @@ import { $, toast, errText } from './ui.js';
 import { ROUTES, startRouter, navigate, initialRoute } from './router.js';
 import { renderHome } from './pages/home.js';
 import { renderDashboard } from './pages/report.js';
-import { initMoney, refresh, createProject, createSampleProject, openQuickAdd } from './pages/money.js';
+import { initMoney, reloadMoney, openQuickAdd } from './pages/money.js';
+import { createProject, createSampleProject } from './pages/projects.js';
 import { initSchedule, loadScheduleProject, loadTeamMembers, isScheduleReady, focusJobForm } from './pages/schedule.js';
 
 let mode = 'login';
@@ -31,6 +32,7 @@ function renderRoute(name) {
   $('fabAdd').setAttribute('aria-label', name === 'schedule' || !store.isAdmin ? 'เพิ่มงาน' : 'เพิ่มรายการเงิน');
   window.scrollTo(0, 0);
   if (name === 'home') renderHome();
+  if (name === 'money') reloadMoney();
   if (name === 'report') renderDashboard();
   if (name === 'schedule') initSchedule();
 }
@@ -65,10 +67,6 @@ export async function selectProject(id) {
   store.currentProjectRole = store.projectRoles.get(id) || 'member';
   renderAdminTools();
   remember('project', id);
-  if ($('projectSelect').value !== id) $('projectSelect').value = id;
-  $('projectName').textContent = p.name;
-  // member ไม่มีสิทธิ์ดูเงิน ไม่ต้องโหลด
-  if (store.isAdmin) { await refresh(); renderHome(); }
   if (isScheduleReady() && store.currentPage === 'schedule') await loadScheduleProject();
 }
 
@@ -82,26 +80,16 @@ export async function loadProjects() {
   if (error) return toast('โหลด Project ไม่สำเร็จ: ' + errText(error), 'error');
   store.projects = data || [];
 
-  const sel = $('projectSelect');
-  sel.innerHTML = '';
   if (!store.projects.length) {
     store.currentProject = null;
     store.currentProjectRole = null;
-    $('projectName').textContent = 'ยังไม่มี Project ที่ได้รับมอบหมาย';
     renderAdminTools();
     renderNavForRole();
     navigate(initialRoute(), { replace: true });
     return;
   }
-  store.projects.forEach(p => {
-    const o = document.createElement('option');
-    o.value = p.id;
-    o.textContent = p.name;
-    sel.appendChild(o);
-  });
   const saved = recall('project');
   const chosen = store.projects.find(p => p.id === saved) || store.projects[0];
-  sel.value = chosen.id;
   await selectProject(chosen.id);
   renderNavForRole();
   // ลิงก์เก่า schedule.html ส่งมาที่ #/schedule ก็ใช้ได้

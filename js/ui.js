@@ -28,6 +28,10 @@ export function parseDate(s) {
 export function thaiDate(s) {
   return parseDate(s).toLocaleDateString('th-TH', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
+// วันที่แบบสั้น เช่น "จ. 8 ธ.ค. 69"
+export function thaiDateShort(s) {
+  return parseDate(s).toLocaleDateString('th-TH', { weekday: 'short', day: 'numeric', month: 'short', year: '2-digit' });
+}
 // แปลงข้อความ error จาก Supabase ให้อ่านง่ายขึ้น
 export function errText(error) {
   const m = error?.message || String(error || '');

@@ -5,6 +5,7 @@ import { $, esc, money, signedMoney, setMoneyColor, toISODate } from '../ui.js';
 import { loadProjectTotals } from './report.js';
 import { selectProject, showPage } from '../app.js';
 import { goToDate, loadScheduleProject } from './schedule.js';
+import { openMoneyFor } from './money.js';
 
 export async function renderHome() {
   if (!sb || !store.user) return;
@@ -20,10 +21,11 @@ export async function renderHome() {
   $('homeProfit').className = profit >= 0 ? 'profit-positive' : 'profit-negative';
   $('homeProjectCount').textContent = String(rows.length);
   $('homeProjectList').innerHTML = rows.length ? rows.map(x =>
-    '<div class="home-project"><b>' + esc(x.project.name || 'Project') + '</b><small>รายรับ ' + money(x.income) +
-    ' · ค่าใช้จ่าย ' + money(x.expense) + '</small><div class="profit ' + (x.profit >= 0 ? 'profit-positive' : 'profit-negative') + '">' +
-    (x.profit >= 0 ? 'กำไร ' : 'ขาดทุน ') + money(Math.abs(x.profit)) + '</div></div>'
+    '<button type="button" class="home-project" data-money-project="' + esc(x.project.id) + '"><b>' + esc(x.project.name || 'Project') + '</b><small>รายรับ ' + money(x.income) +
+    ' · ค่าใช้จ่าย ' + money(x.expense) + '</small><span class="profit ' + (x.profit >= 0 ? 'profit-positive' : 'profit-negative') + '">' +
+    (x.profit >= 0 ? 'กำไร ' : 'ขาดทุน ') + money(Math.abs(x.profit)) + '</span></button>'
   ).join('') : '<p class="muted">ยังไม่มี Project เริ่มต้นด้วยการกด “สร้าง Project” ด้านบน</p>';
+  $('homeProjectList').querySelectorAll('[data-money-project]').forEach(b => b.onclick = () => openMoneyFor(b.dataset.moneyProject));
   await renderHomeSchedule();
 }
 
