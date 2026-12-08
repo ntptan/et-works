@@ -35,6 +35,8 @@ function renderRoute(name) {
     else a.removeAttribute('aria-current');
   });
   $('pageTitle').textContent = ROUTES[name].title;
+  $('pageTitleSmall').textContent = ROUTES[name].title;
+  $('app').dataset.page = name;
   document.title = ROUTES[name].title + ' · ET Works';
   const addJob = name === 'schedule' || !store.isAdmin;
   $('fabAdd').setAttribute('aria-label', addJob ? 'เพิ่มงาน' : 'เพิ่มรายการเงิน');
@@ -287,3 +289,10 @@ function init() {
 }
 
 init();
+
+// ---------- แถบหัวเล็กแบบ iOS ----------
+// large title เลื่อนพ้นจอ → แสดงแถบหัวเล็กเบลอด้านบน
+const titleWatcher = new IntersectionObserver(([e]) => {
+  $('app').classList.toggle('is-scrolled', !e.isIntersecting && e.boundingClientRect.top < 0);
+}, { threshold: 0 });
+titleWatcher.observe($('pageTitle'));

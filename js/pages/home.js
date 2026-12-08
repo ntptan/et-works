@@ -43,7 +43,7 @@ function renderTotals(rows) {
   $('homeIncome').textContent = money(income); setMoneyColor($('homeIncome'), income);
   $('homeExpense').textContent = money(expense); setMoneyColor($('homeExpense'), -expense);
   $('homeProfit').textContent = signedMoney(profit);
-  $('homeProfit').className = profit >= 0 ? 'profit-positive' : 'profit-negative';
+  $('homeProfit').className = 'hero-value ' + (profit >= 0 ? 'profit-positive' : 'profit-negative');
   $('homeProjectCount').textContent = String(rows.length);
 }
 
@@ -62,18 +62,31 @@ function renderAlerts(rows) {
   }).join('');
 }
 
-// ---------- การ์ด Project ----------
+// ---------- รายการ Project ----------
+// แท่ง = ค่าใช้จ่ายคิดเป็นกี่ % ของรายรับ (เกิน 100% = ขาดทุน)
+const short = n => money(n).replace(/\.00(?=\D*$)/, '');
+
+function costText(x) {
+  if (x.income <= 0) return x.expense > 0 ? 'ยังไม่มีรายรับ' : 'ยังไม่มีรายการ';
+  return `รับ ${short(x.income)} · จ่าย ${short(x.expense)} (${Math.round(x.expense / x.income * 100)}%)`;
+}
+
+function budgetText(x) {
+  if (!(x.project.budget > 0)) return '';
+  const pct = budgetPct(x);
+  return ` · <span class="${budgetLevel(pct)}">งบใช้ไป ${pct.toFixed(0)}%</span>`;
+}
+
 function renderProjects(rows) {
-  $('homeProjectList').innerHTML = rows.map(x => {
-    const pct = budgetPct(x);
-    const budget = x.project.budget > 0
-      ? `<span class="bar"><span class="${budgetLevel(pct)}" style="width:${Math.min(100, pct)}%"></span></span>
-         <small>งบ ${money(x.project.budget)} · ใช้ไป ${pct.toFixed(0)}%</small>`
-      : '<small>ยังไม่ได้ตั้งงบ</small>';
+  const sorted = [...rows].sort((a, b) => (b.income + b.expense) - (a.income + a.expense));
+  $('homeProjectList').innerHTML = sorted.map(x => {
+    const ratio = x.income > 0 ? x.expense / x.income : (x.expense > 0 ? 1 : 0);
+    const loss = x.profit < 0;
     return `<button type="button" class="home-project" data-money-project="${esc(x.project.id)}">
       <span class="home-project-head"><b>${esc(x.project.name || 'Project')}</b>
-        <span class="profit ${x.profit >= 0 ? 'profit-positive' : 'profit-negative'}">${x.profit >= 0 ? 'กำไร' : 'ขาดทุน'} ${money(Math.abs(x.profit))}</span></span>
-      ${budget}</button>`;
+        <span class="profit ${loss ? 'profit-negative' : 'profit-positive'}">${signedMoney(x.profit)}</span></span>
+      <span class="cost-bar${loss ? ' is-loss' : ''}" aria-hidden="true"><i style="width:${Math.min(100, ratio * 100).toFixed(1)}%"></i></span>
+      <small>${costText(x)}${budgetText(x)}</small></button>`;
   }).join('');
   $('homeProjectList').querySelectorAll('[data-money-project]').forEach(b => b.onclick = () => openMoneyFor(b.dataset.moneyProject));
 }
