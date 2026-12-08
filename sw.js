@@ -4,7 +4,7 @@
 // - เปลี่ยน VERSION ทุกครั้งที่ deploy เพื่อให้ผู้ใช้เห็นข้อความ "มีเวอร์ชันใหม่"
 // - Web Push (Phase 3): แสดงแจ้งเตือน และแตะแล้วเปิดหน้าที่เกี่ยวข้องในแอป
 
-const VERSION = 'v2.5.0-backup1';
+const VERSION = 'v2.5.1-config1';
 const SHELL_CACHE = 'etworks-shell-' + VERSION;
 const CDN_CACHE = 'etworks-cdn-v1';
 

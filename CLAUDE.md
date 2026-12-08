@@ -78,7 +78,7 @@ schema ทั้งหมดอยู่ใน `supabase/000_full_schema.sql` (�
 - member: เห็นและจัดการตารางงานของโปรเจกต์ที่ตัวเองอยู่ ไม่เห็นข้อมูลเงิน
 
 ## Phase
-- [ ] Phase 0 สร้าง Supabase ของตัวเองด้วย 000_full_schema.sql + แยกไฟล์ index.html ให้เป็นโครงสร้างใหม่ (ทำตาม UPGRADE_SPEC ขั้น 1 — แยกไฟล์เสร็จแล้ว, รอใส่ค่าใน js/config.js + รัน 000_full_schema.sql ใน project ใหม่)
+- [ ] Phase 0 สร้าง Supabase ของตัวเองด้วย 000_full_schema.sql + แยกไฟล์ index.html ให้เป็นโครงสร้างใหม่ (แยกไฟล์เสร็จ, ใส่ค่าใน js/config.js แล้ว — รอยืนยันว่ารัน supabase/setup_all.sql สำเร็จและ login ได้)
 - [ ] Phase 1 ฟีเจอร์หลักบนมือถือ
 - [x] Phase 2 PWA (manifest.json, sw.js, icons/, js/pwa.js — **ทุกครั้งที่ deploy ให้เปลี่ยน `VERSION` ใน sw.js** ผู้ใช้จะเห็นแถบ "มีเวอร์ชันใหม่")
 - [x] Phase 3 Web Push (js/push.js, supabase/functions/send-push, migration 20261208100000 — รอตั้งค่า VAPID/Secrets/Vault ใน Supabase ตาม TESTING.md ข้อ 8)
