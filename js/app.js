@@ -182,9 +182,8 @@ async function forgotPassword() {
 function togglePassword() {
   const show = $('password').type === 'password';
   $('password').type = show ? 'text' : 'password';
-  $('pwToggle').textContent = show ? 'ซ่อน' : 'แสดง';
+  $('pwToggle').innerHTML = (show ? 'ซ่อน' : 'แสดง') + '<span class="sr-only">รหัสผ่าน</span>';
   $('pwToggle').setAttribute('aria-pressed', String(show));
-  $('pwToggle').setAttribute('aria-label', show ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน');
 }
 
 function renderAuth() {

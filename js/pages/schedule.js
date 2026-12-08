@@ -96,11 +96,13 @@ function dayCell(iso, { other = false } = {}) {
   const d = parseDate(iso);
   const cls = ['day', other && 'other', iso === toISODate(new Date()) && 'today', iso === selected && 'selected'].filter(Boolean).join(' ');
   const label = `${thaiDate(iso)} ${list.length ? list.length + ' งาน' : 'ไม่มีงาน'}`;
-  return `<button type="button" class="${cls}" data-date="${iso}" aria-label="${esc(label)}" aria-pressed="${iso === selected}">
-    ${view === 'week' ? `<span class="day-wd">${WEEKDAYS[d.getDay()]}</span>` : ''}
-    <span class="day-num">${d.getDate()}</span>
-    <span class="day-dots">${dots(list)}</span>
-    ${list.length && view === 'month' ? `<span class="day-count">${list.length}</span>` : ''}
+  // ชื่อสำหรับโปรแกรมอ่านหน้าจออยู่ใน sr-only ส่วนตัวเลขที่เห็นซ่อนจากโปรแกรมอ่าน
+  return `<button type="button" class="${cls}" data-date="${iso}" aria-pressed="${iso === selected}">
+    <span class="sr-only">${esc(label)}</span>
+    ${view === 'week' ? `<span class="day-wd" aria-hidden="true">${WEEKDAYS[d.getDay()]}</span>` : ''}
+    <span class="day-num" aria-hidden="true">${d.getDate()}</span>
+    <span class="day-dots" aria-hidden="true">${dots(list)}</span>
+    ${list.length && view === 'month' ? `<span class="day-count" aria-hidden="true">${list.length}</span>` : ''}
   </button>`;
 }
 

@@ -126,7 +126,7 @@ button.secondary { background: var(--surface-2); color: var(--ink); border: 1px 
 button.danger { background: var(--danger); color: #fff; }
 button.ghost-danger { background: transparent; color: var(--danger); border: 1px solid var(--line); }
 button.block { width: 100%; }
-button.small { min-height: 36px; padding: 6px 12px; font-size: var(--fs-sm); }
+button.small { min-height: var(--tap); padding: 6px 12px; font-size: var(--fs-sm); }
 button.icon-btn { width: var(--tap); padding: 0; font-size: 22px; background: transparent; color: var(--ink); }
 
 .field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
@@ -367,7 +367,7 @@ button.link-btn { justify-self: center; min-height: var(--tap); background: tran
 .filter-search { border-radius: 99px; }
 .filter-scroll { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--pad)); padding: 0 var(--pad); }
 .filter-scroll::-webkit-scrollbar { display: none; }
-.filter { flex: 0 0 auto; width: auto; max-width: 200px; min-height: 40px; padding: 6px 10px; border-radius: 99px; background: var(--surface); }
+.filter { flex: 0 0 auto; width: auto; max-width: 200px; min-height: var(--tap); padding: 6px 10px; border-radius: 99px; background: var(--surface); }
 @media (min-width: 700px) { .filter-bar { grid-template-columns: minmax(0, 1fr) auto; } .filter-scroll { margin: 0; padding: 0; } }
 @media (min-width: 900px) { .filter-bar { top: 78px; } }
 
@@ -416,7 +416,7 @@ button.link-btn { justify-self: center; min-height: var(--tap); background: tran
 .amount-field input { border: 0; box-shadow: none; padding: 8px 0; min-height: 64px; font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; background: transparent; }
 .amount-field input:focus { box-shadow: none; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { min-height: 40px; padding: 6px 14px; border-radius: 99px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); font-weight: 500; }
+.chip { min-height: var(--tap); padding: 6px 14px; border-radius: 99px; background: var(--surface); color: var(--ink); border: 1px solid var(--line); font-weight: 500; }
 .chip[aria-pressed="true"] { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); font-weight: 700; }
 .tx-form .ghost-danger { margin-top: 4px; }
 /* ปุ่มบันทึกติดขอบล่างของ sheet เสมอ ไม่ต้องเลื่อนหา */
@@ -527,7 +527,7 @@ button.link-btn { justify-self: center; min-height: var(--tap); background: tran
 .sched-bar { display: flex; align-items: center; gap: 8px; }
 .sched-bar .filter { flex: 1 1 auto; max-width: 360px; min-width: 0; min-height: var(--tap); }
 .view-toggle { display: flex; flex: 0 0 auto; padding: 3px; gap: 3px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 99px; }
-.view-toggle button { min-height: 38px; padding: 4px 14px; border-radius: 99px; background: transparent; color: var(--muted); font-size: var(--fs-sm); }
+.view-toggle button { min-height: var(--tap); padding: 4px 14px; border-radius: 99px; background: transparent; color: var(--muted); font-size: var(--fs-sm); }
 .view-toggle button[aria-checked="true"] { background: var(--brand); color: var(--brand-ink); }
 .cal-panel { padding: 10px; gap: 8px; }
 .month-bar { display: flex; align-items: center; gap: 4px; }

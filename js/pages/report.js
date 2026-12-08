@@ -143,7 +143,6 @@ function renderFilterState() {
   document.querySelectorAll('[data-period]').forEach(b => {
     const on = b.dataset.period === state.period;
     b.setAttribute('aria-checked', String(on));
-    b.setAttribute('aria-pressed', String(on));
   });
   $('rSort').value = state.sort;
 }

@@ -88,8 +88,8 @@ function renderList(hasMore) {
   });
   list.innerHTML = [...groups].map(([day, items]) => {
     const net = items.reduce((s, t) => s + (t.type === 'income' ? 1 : -1) * Number(t.amount), 0);
-    return `<section class="tx-group"><h3 class="tx-day"><span>${thaiDateShort(day)}</span>
-      <span class="${net >= 0 ? 'money-positive' : 'money-negative'}">${signedMoney(net)}</span></h3>${items.map(txRow).join('')}</section>`;
+    return `<section class="tx-group"><h2 class="tx-day"><span>${thaiDateShort(day)}</span>
+      <span class="${net >= 0 ? 'money-positive' : 'money-negative'}">${signedMoney(net)}</span></h2>${items.map(txRow).join('')}</section>`;
   }).join('');
   $('txMore').classList.toggle('hidden', !hasMore);
 }
