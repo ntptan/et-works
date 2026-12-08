@@ -1,0 +1,42 @@
+# กัน Supabase แบบฟรีถูกพัก (pause) เมื่อไม่มีการใช้งาน 7 วัน
+# เรียก REST API 1 ครั้ง ทุกวันจันทร์และพฤหัส ด้วย URL + publishable key จาก js/config.js (key นี้เปิดเผยได้อยู่แล้ว)
+# ไม่ต้องตั้ง secret ใน GitHub และไม่ commit อะไรลง repo
+# หมายเหตุ: GitHub รัน schedule จาก branch หลัก (default branch) เท่านั้น
+#           และจะหยุดเองถ้า repo ไม่มีความเคลื่อนไหว 60 วัน → เปิดใหม่ที่แท็บ Actions → Keep Supabase awake → Enable workflow
+name: Keep Supabase awake
+
+on:
+  schedule:
+    - cron: '17 2 * * 1,4'   # 09:17 เวลาไทย จันทร์ + พฤหัส
+  workflow_dispatch:          # กดรันเองได้ที่แท็บ Actions
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: js/config.js
+          sparse-checkout-cone-mode: false
+
+      - name: Ping Supabase
+        run: |
+          URL=$(sed -n "s/^export const SUPABASE_URL = '\(.*\)';.*/\1/p" js/config.js)
+          KEY=$(sed -n "s/^export const SUPABASE_ANON_KEY = '\(.*\)';.*/\1/p" js/config.js)
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then
+            echo "js/config.js ยังไม่มี SUPABASE_URL / SUPABASE_ANON_KEY — ข้าม"
+            exit 0
+          fi
+          for i in 1 2 3; do
+            CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 \
+              "$URL/rest/v1/projects?select=id&limit=1" -H "apikey: $KEY") || CODE=000
+            echo "ครั้งที่ $i: HTTP $CODE"
+            if [ "$CODE" -ge 200 ] && [ "$CODE" -lt 500 ]; then exit 0; fi
+            sleep 20
+          done
+          echo "เรียก Supabase ไม่สำเร็จ — ตรวจว่า project ถูกพักอยู่หรือไม่ใน Supabase Dashboard"
+          exit 1

@@ -4,7 +4,7 @@
 // - เปลี่ยน VERSION ทุกครั้งที่ deploy เพื่อให้ผู้ใช้เห็นข้อความ "มีเวอร์ชันใหม่"
 // - Web Push (Phase 3): แสดงแจ้งเตือน และแตะแล้วเปิดหน้าที่เกี่ยวข้องในแอป
 
-const VERSION = 'v2.4.0-audit1';
+const VERSION = 'v2.5.0-backup1';
 const SHELL_CACHE = 'etworks-shell-' + VERSION;
 const CDN_CACHE = 'etworks-cdn-v1';
 
@@ -12,7 +12,7 @@ const SHELL = [
   './', './index.html', './manifest.json', './css/style.css',
   './js/app.js', './js/config.js', './js/supabase.js', './js/store.js', './js/router.js', './js/ui.js', './js/pwa.js', './js/push.js', './js/receipt.js', './js/tax.js',
   './js/pages/home.js', './js/pages/money.js', './js/pages/txform.js', './js/pages/projects.js',
-  './js/pages/schedule.js', './js/pages/jobform.js', './js/pages/report.js', './js/pages/settings.js', './js/pages/audit.js',
+  './js/pages/schedule.js', './js/pages/jobform.js', './js/pages/report.js', './js/pages/settings.js', './js/pages/audit.js', './js/pages/backup.js',
   './icons/192.png', './icons/512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png', './icons/badge-96.png',
 ];
 // CDN ที่เก็บไว้ได้ (ไฟล์ library / ฟอนต์ ไม่ใช่ข้อมูลผู้ใช้)
