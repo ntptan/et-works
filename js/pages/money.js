@@ -6,6 +6,7 @@ import { navigate } from '../router.js';
 import { openTxForm } from './txform.js';
 import { openProjectManager } from './projects.js';
 import { taxOf } from '../tax.js';
+import { typeLabel, isInflow, cashSign, amountClass } from '../txtype.js';
 
 const PAGE = 100;
 const filters = { project: 'all', type: 'all', month: '', q: '' };
@@ -62,14 +63,14 @@ function fillMonthFilter() {
 
 // ---------- แสดงผล ----------
 export function txRow(t) {
-  const inc = t.type === 'income';
-  const initial = (t.category || (inc ? 'รับ' : 'จ่าย')).trim().charAt(0);
+  const inflow = isInflow(t.type);
+  const initial = (t.category || typeLabel(t.type)).trim().charAt(0);
   const meta = [projectName(t.project_id), t.category, t.recorded_by?.split('@')[0], t.vat ? 'VAT' : '', t.wht ? 'หัก ณ ที่จ่าย' : ''].filter(Boolean).map(esc).join(' · ');
   return `<button type="button" class="tx-row" data-id="${esc(t.id)}">
-    <span class="tx-icon ${inc ? 'is-income' : 'is-expense'}" aria-hidden="true">${esc(initial)}</span>
-    <span class="tx-main"><span class="tx-desc">${esc(t.description || t.category || (inc ? 'รายรับ' : 'รายจ่าย'))}</span>
+    <span class="tx-icon is-${esc(t.type)}" aria-hidden="true">${esc(initial)}</span>
+    <span class="tx-main"><span class="tx-desc">${esc(t.description || t.category || typeLabel(t.type))}</span>
       <span class="tx-meta">${t.receipt_path ? '<span class="tx-clip" aria-hidden="true">📎</span><span class="sr-only">มีใบเสร็จ</span> ' : ''}${meta}</span>${t.note ? `<span class="tx-note">${esc(t.note)}</span>` : ''}</span>
-    <span class="tx-amount ${inc ? 'money-positive' : 'money-negative'}">${inc ? '+' : '-'}${money(t.amount)}</span>
+    <span class="tx-amount ${amountClass(t.type)}">${inflow ? '+' : '-'}${money(t.amount)}</span>
   </button>`;
 }
 
@@ -88,7 +89,7 @@ function renderList(hasMore) {
     groups.get(day).push(t);
   });
   list.innerHTML = [...groups].map(([day, items]) => {
-    const net = items.reduce((s, t) => s + (t.type === 'income' ? 1 : -1) * Number(t.amount), 0);
+    const net = items.reduce((s, t) => s + cashSign(t.type) * Number(t.amount), 0);
     return `<section class="tx-group"><h2 class="tx-day"><span>${thaiDateShort(day)}</span>
       <span class="${net >= 0 ? 'money-positive' : 'money-negative'}">${signedMoney(net)}</span></h2>${items.map(txRow).join('')}</section>`;
   }).join('');
@@ -99,12 +100,16 @@ async function renderSummary(token) {
   const { data, error } = await fetchAll(() => filtered('type,amount').order('id'));
   if (token !== loadToken) return;
   if (error) { toast('คำนวณยอดรวมไม่สำเร็จ: ' + errText(error), 'error'); return; }
-  let income = 0, expense = 0;
-  data.forEach(t => { if (t.type === 'income') income += Number(t.amount); else expense += Number(t.amount); });
-  $('sumIncome').textContent = money(income);
-  $('sumExpense').textContent = money(expense);
-  $('sumBalance').textContent = signedMoney(income - expense);
-  setMoneyColor($('sumBalance'), income - expense);
+  const sum = { income: 0, expense: 0, investment: 0 };
+  data.forEach(t => { sum[t.type in sum ? t.type : 'expense'] += Number(t.amount); });
+  // คงเหลือ = เงินเข้า (รายรับ + เงินลงทุน) − รายจ่าย
+  const balance = sum.income + sum.investment - sum.expense;
+  $('sumIncome').textContent = money(sum.income);
+  $('sumExpense').textContent = money(sum.expense);
+  $('sumInvest').textContent = money(sum.investment);
+  $('sumInvestBox').classList.toggle('hidden', !sum.investment);
+  $('sumBalance').textContent = signedMoney(balance);
+  setMoneyColor($('sumBalance'), balance);
 }
 
 // งบของ Project ที่เลือก (ใช้รายจ่ายทั้งหมดของ Project ไม่สนตัวกรองอื่น)
@@ -167,7 +172,7 @@ async function exportCsv() {
   if (!data.length) return toast('ไม่มีรายการให้ export', 'error');
   const head = ['วันที่', 'Project', 'ประเภท', 'รายละเอียด', 'หมวดหมู่', 'จำนวนเงิน', 'ผู้บันทึก', 'หมายเหตุ', 'ใบเสร็จ', 'ยอดก่อน VAT', 'VAT', 'หัก ณ ที่จ่าย', 'ยอดรับ/จ่ายจริง'];
   const rows = data.map(t => [
-    toISODate(new Date(t.created_at)), projectName(t.project_id), t.type === 'income' ? 'รายรับ' : 'รายจ่าย',
+    toISODate(new Date(t.created_at)), projectName(t.project_id), typeLabel(t.type),
     t.description, t.category, Number(t.amount).toFixed(2), t.recorded_by, t.note, t.receipt_path ? 'มี' : '',
     ...(x => [x.base, x.vat, x.wht, x.net].map(v => v.toFixed(2)))(taxOf(t)),
   ]);

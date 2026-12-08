@@ -1,5 +1,6 @@
 // ประวัติการแก้ไข (audit log) ในหน้าตั้งค่า — เฉพาะ Admin ของ Project
 import { sb } from '../supabase.js';
+import { typeLabel } from '../txtype.js';
 import { store, remember, recall } from '../store.js';
 import { $, esc, money, thaiDateShort, toISODate, errText } from '../ui.js';
 
@@ -20,7 +21,7 @@ const FIELDS = {
   amount: ['จำนวนเงิน', v => money(v)],
   vat: ['VAT', v => (v ? money(v) : 'ไม่มี')],
   wht: ['หัก ณ ที่จ่าย', v => (v ? money(v) : 'ไม่มี')],
-  type: ['ประเภท', v => (v === 'income' ? 'รายรับ' : 'รายจ่าย')],
+  type: ['ประเภท', v => typeLabel(v)],
   description: ['รายละเอียด'], category: ['หมวดหมู่'], note: ['หมายเหตุ'],
   created_at: ['วันที่', v => dateOf(v)],
   project_id: ['Project', v => projectName(v)],
@@ -38,7 +39,7 @@ const show = (key, v) => (v === null || v === undefined || v === '' ? '–' : (F
 // รายการไหน (ชื่อสั้น ๆ ที่คนอ่านแล้วรู้)
 function subject(r) {
   const d = r.new_data || r.old_data || {};
-  if (r.table_name === 'transactions') return `"${d.description || d.category || (d.type === 'income' ? 'รายรับ' : 'รายจ่าย')}" ${money(d.amount)}`;
+  if (r.table_name === 'transactions') return `"${d.description || d.category || typeLabel(d.type)}" ${money(d.amount)}`;
   if (r.table_name === 'work_schedules') return `"${d.job_title || 'งาน'}" ${d.work_date ? thaiDateShort(d.work_date) : ''}`;
   if (r.table_name === 'project_members') return short(names.get(d.user_id)) || 'ผู้ใช้';
   return `"${d.name || ''}"`;

@@ -45,6 +45,9 @@ function renderTotals(rows) {
   $('homeProfit').textContent = signedMoney(profit);
   $('homeProfit').className = 'hero-value ' + (profit >= 0 ? 'profit-positive' : 'profit-negative');
   $('homeProjectCount').textContent = String(rows.length);
+  const investment = rows.reduce((s, x) => s + x.investment, 0);
+  $('homeInvest').textContent = money(investment);
+  $('homeInvestBox').classList.toggle('hidden', !investment);
 }
 
 const budgetPct = x => (x.project.budget > 0 ? x.expense / x.project.budget * 100 : 0);
@@ -66,9 +69,14 @@ function renderAlerts(rows) {
 // แท่ง = ค่าใช้จ่ายคิดเป็นกี่ % ของรายรับ (เกิน 100% = ขาดทุน)
 const short = n => money(n).replace(/\.00(?=\D*$)/, '');
 
+// Project ที่ยังไม่มีรายรับแต่มีเงินลงทุน → แท่ง = ใช้เงินลงทุนไปกี่ %
+const investOnly = x => x.income <= 0 && x.investment > 0;
+
 function costText(x) {
-  if (x.income <= 0) return x.expense > 0 ? 'ยังไม่มีรายรับ' : 'ยังไม่มีรายการ';
-  return `รับ ${short(x.income)} · จ่าย ${short(x.expense)} (${Math.round(x.expense / x.income * 100)}%)`;
+  const invest = x.investment > 0 ? ` · ลงทุน ${short(x.investment)}` : '';
+  if (investOnly(x)) return `จ่าย ${short(x.expense)} (${Math.round(x.expense / x.investment * 100)}% ของเงินลงทุน)${invest}`;
+  if (x.income <= 0) return (x.expense > 0 ? 'ยังไม่มีรายรับ' : 'ยังไม่มีรายการ') + invest;
+  return `รับ ${short(x.income)} · จ่าย ${short(x.expense)} (${Math.round(x.expense / x.income * 100)}%)${invest}`;
 }
 
 function budgetText(x) {
@@ -78,14 +86,16 @@ function budgetText(x) {
 }
 
 function renderProjects(rows) {
-  const sorted = [...rows].sort((a, b) => (b.income + b.expense) - (a.income + a.expense));
+  const sorted = [...rows].sort((a, b) => (b.income + b.expense + b.investment) - (a.income + a.expense + a.investment));
   $('homeProjectList').innerHTML = sorted.map(x => {
-    const ratio = x.income > 0 ? x.expense / x.income : (x.expense > 0 ? 1 : 0);
+    const base = investOnly(x) ? x.investment : x.income;
+    const ratio = base > 0 ? x.expense / base : (x.expense > 0 ? 1 : 0);
     const loss = x.profit < 0;
+    const barClass = investOnly(x) ? ' is-invest' : loss ? ' is-loss' : '';
     return `<button type="button" class="home-project" data-money-project="${esc(x.project.id)}">
       <span class="home-project-head"><b>${esc(x.project.name || 'Project')}</b>
         <span class="profit ${loss ? 'profit-negative' : 'profit-positive'}">${signedMoney(x.profit)}</span></span>
-      <span class="cost-bar${loss ? ' is-loss' : ''}" aria-hidden="true"><i style="width:${Math.min(100, ratio * 100).toFixed(1)}%"></i></span>
+      <span class="cost-bar${barClass}" aria-hidden="true"><i style="width:${Math.min(100, ratio * 100).toFixed(1)}%"></i></span>
       <small>${costText(x)}${budgetText(x)}</small></button>`;
   }).join('');
   $('homeProjectList').querySelectorAll('[data-money-project]').forEach(b => b.onclick = () => openMoneyFor(b.dataset.moneyProject));

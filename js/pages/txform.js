@@ -6,11 +6,13 @@ import { esc, money, toISODate, toast, openSheet, closeSheet, confirmDialog, err
 import { reloadMoney } from './money.js';
 import { renderHome } from './home.js';
 import { VAT_RATE, WHT_RATES, round2, vatFromGross, whtFromBase, isMissingTaxColumn, TAX_SETUP_MSG } from '../tax.js';
+import { TX_TYPES, isInflow } from '../txtype.js';
 import { RECEIPT_ACCEPT, isPdfPath, prepareReceipt, uploadReceipt, moveReceipt, removeReceipt, receiptUrl, receiptErrText } from '../receipt.js';
 
 const BASE_CATS = {
   expense: ['วัสดุ/อุปกรณ์', 'ค่าแรง', 'เดินทาง', 'อาหาร', 'จ้างช่วง', 'เครื่องมือ'],
   income: ['มัดจำ', 'รับเงินงวด', 'รับเงินปิดงาน'],
+  investment: ['เงินทุนเจ้าของ', 'หุ้นส่วนลงทุน', 'เงินกู้'],
 };
 const OTHER = 'อื่น ๆ';
 
@@ -20,10 +22,10 @@ async function loadHistory() {
   if (history) return history;
   const { data, error } = await sb.from('transactions').select('type,category,description')
     .order('created_at', { ascending: false }).limit(1000);
-  history = { income: new Set(), expense: new Set(), desc: new Set() };
+  history = { income: new Set(), expense: new Set(), investment: new Set(), desc: new Set() };
   if (error) return history; // ไม่มีประวัติก็ยังใช้ฟอร์มได้
   (data || []).forEach(t => {
-    if (t.category) history[t.type === 'income' ? 'income' : 'expense'].add(t.category.trim());
+    if (t.category) (history[t.type] || history.expense).add(t.category.trim());
     if (t.description) history.desc.add(t.description.trim());
   });
   return history;
@@ -50,6 +52,7 @@ function formHtml(tx, projects, defaults) {
     <div class="type-toggle" role="radiogroup" aria-label="ประเภท">
       <button type="button" role="radio" data-type="income" class="type-income">รายรับ</button>
       <button type="button" role="radio" data-type="expense" class="type-expense">รายจ่าย</button>
+      <button type="button" role="radio" data-type="investment" class="type-investment">เงินลงทุน</button>
     </div>
     <label class="amount-field"><span class="sr-only">จำนวนเงิน</span><span class="amount-prefix" aria-hidden="true">฿</span>
       <input name="amount" inputmode="decimal" autocomplete="off" placeholder="0.00" value="${tx ? esc(tx.amount) : ''}"></label>
@@ -88,7 +91,7 @@ export async function openTxForm(tx = null, { projectId } = {}) {
   const lastProject = recall('tx_project');
   const pick = id => projects.find(p => p.id === id)?.id;
   const state = {
-    type: tx?.type || recall('tx_type') || 'expense',
+    type: TX_TYPES.includes(tx?.type) ? tx.type : (TX_TYPES.includes(recall('tx_type')) ? recall('tx_type') : 'expense'),
     category: tx ? (tx.category || '') : null,
   };
   if (!tx) state.category = recall('tx_cat_' + state.type) || '';
@@ -106,6 +109,8 @@ export async function openTxForm(tx = null, { projectId } = {}) {
 
   function renderType() {
     form.querySelectorAll('[data-type]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.type === state.type)));
+    // เงินลงทุนไม่มี VAT / หัก ณ ที่จ่าย
+    form.querySelector('.tax-box').classList.toggle('hidden', state.type === 'investment');
     renderChips();
   }
   function renderChips() {
@@ -221,7 +226,7 @@ export async function openTxForm(tx = null, { projectId } = {}) {
     const parts = [];
     if (vat) parts.push(`ก่อน VAT ${money(base)}`, `VAT ${money(vat)}`);
     if (wht) parts.push(`หัก ณ ที่จ่าย ${money(wht)}`);
-    const verb = state.type === 'income' ? 'รับจริง' : 'จ่ายจริง';
+    const verb = isInflow(state.type) ? 'รับจริง' : 'จ่ายจริง';
     form.querySelector('[data-tax-summary]').innerHTML = parts.length && amount
       ? esc(parts.join(' · ')) + ` · <b>${verb} ${esc(money(round2(amount - wht)))}</b>` : '';
     form.querySelector('[data-tax-brief]').textContent = [vat ? 'VAT ' + money(vat) : '', wht ? 'หัก ' + money(wht) : ''].filter(Boolean).join(' · ');
@@ -240,6 +245,7 @@ export async function openTxForm(tx = null, { projectId } = {}) {
   };
   // คืน { vat, wht } (null = ไม่มี) หรือข้อความ error
   function readTax(amount) {
+    if (state.type === 'investment') return { vat: null, wht: null };
     const vat = tax.hasVat ? round2(num(f.vat.value)) : 0;
     const wht = tax.rate === 0 ? 0 : round2(num(f.wht.value));
     if (vat < 0 || vat >= amount) return 'VAT ต้องน้อยกว่ายอดเงิน';
@@ -289,7 +295,7 @@ export async function openTxForm(tx = null, { projectId } = {}) {
     // จำค่าล่าสุดต่อ user
     remember('tx_project', payload.project_id);
     remember('tx_type', state.type);
-    if (category) { remember('tx_cat_' + state.type, state.category === OTHER ? category : state.category); history?.[state.type].add(category); }
+    if (category) { remember('tx_cat_' + state.type, state.category === OTHER ? category : state.category); history?.[state.type]?.add(category); }
     if (payload.description) history?.desc.add(payload.description);
 
     toast(tx ? 'บันทึกการแก้ไขแล้ว' : 'บันทึกรายการแล้ว', 'success');

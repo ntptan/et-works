@@ -85,6 +85,7 @@
           <div><span>รายรับรวม</span><b id="homeIncome">฿0</b></div>
           <div><span>ค่าใช้จ่ายรวม</span><b id="homeExpense">฿0</b></div>
         </div>
+        <div id="homeInvestBox" class="hero-invest hidden"><span>เงินลงทุน (ไม่นับเป็นกำไร)</span><b id="homeInvest" class="money-invest">฿0</b></div>
       </div>
 
       <div id="homeAlerts" class="alerts" role="status"></div>
@@ -121,6 +122,7 @@
             <option value="all">ทุกประเภท</option>
             <option value="income">รายรับ</option>
             <option value="expense">รายจ่าย</option>
+            <option value="investment">เงินลงทุน</option>
           </select>
           <label class="sr-only" for="fMonth">เดือน</label>
           <select id="fMonth" class="filter"></select>
@@ -131,6 +133,7 @@
         <div><span>รับ</span><b id="sumIncome" class="money-positive">฿0</b></div>
         <div><span>จ่าย</span><b id="sumExpense" class="money-negative">฿0</b></div>
         <div><span>คงเหลือ</span><b id="sumBalance">฿0</b></div>
+        <div id="sumInvestBox" class="sum-invest hidden"><span>เงินลงทุน (รวมในคงเหลือ ไม่นับเป็นรายรับ)</span><b id="sumInvest" class="money-invest">฿0</b></div>
       </div>
 
       <div id="budgetBox" class="panel budget-box hidden">
@@ -166,6 +169,7 @@
         <div class="stat"><span>รายจ่าย</span><b id="dashExpense">฿0</b></div>
         <div class="stat"><span>กำไร</span><b id="dashProfit">฿0</b></div>
         <div class="stat"><span>% กำไร</span><b id="dashMargin">–</b></div>
+        <div id="dashInvestBox" class="stat stat-invest hidden"><span>เงินลงทุน (ไม่นับเป็นรายรับ/กำไร)</span><b id="dashInvest" class="money-invest">฿0</b></div>
       </div>
 
       <div class="panel">

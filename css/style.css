@@ -22,6 +22,7 @@
   --action: var(--brand);
   --action-ink: #FFFFFF;
   --income: #1E8E3E;
+  --invest: #5856D6;            /* indigo: เงินลงทุน */
   --expense: #D70015;
   --loss: #D70015;
   --warn: #C93400;
@@ -70,6 +71,7 @@
     --brand-ink: #FFFFFF;
     --brand-soft: rgb(10 132 255 / .2);
     --income: #30D158;
+    --invest: #8E8CFF;
     --expense: #FF453A;
     --loss: #FF453A;
     --warn: #FF9F0A;
@@ -378,6 +380,7 @@ button.link-btn { justify-self: center; background: transparent; color: var(--br
 .money-negative { color: var(--expense); }
 .profit-negative { color: var(--loss); }
 .money-neutral { color: var(--ink); }
+.money-invest { color: var(--invest); }
 
 .bar { display: block; height: 6px; border-radius: 99px; background: var(--fill); overflow: hidden; }
 .bar > * { display: block; height: 100%; border-radius: 99px; background: var(--brand); transition: width .5s var(--ease); }
@@ -405,6 +408,14 @@ button.link-btn { justify-self: center; background: transparent; color: var(--br
 .hero-row > div + div { padding-left: 16px; border-left: .5px solid var(--line); }
 .hero-row span { font-size: var(--fs-xs); color: var(--muted); }
 .hero-row b { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; line-height: 1.3; }
+/* เงินลงทุน: บรรทัดเต็มใต้รายรับ/ค่าใช้จ่าย */
+.hero-invest, .money-summary > .sum-invest { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; border-top: .5px solid var(--line); }
+.hero-invest { padding: 12px 0; }
+.hero-invest span { font-size: var(--fs-xs); color: var(--muted); }
+.hero-invest b { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stat-invest { grid-column: 1 / -1; }
+.cost-bar.is-invest { background: color-mix(in srgb, var(--invest) 18%, transparent); }
+.cost-bar.is-invest > i { background: var(--invest); }
 @media (max-width: 374px) { .hero-value { font-size: 34px; } .hero-row b { font-size: 16px; } }
 
 .alerts { display: grid; gap: 8px; }
@@ -485,11 +496,13 @@ input[type=search]::-webkit-search-decoration { -webkit-appearance: none; }
 .money-summary > div { display: grid; gap: 2px; padding: 12px 16px; min-width: 0; }
 .money-summary > div:nth-child(2) { border-left: .5px solid var(--line); }
 .money-summary > div:nth-child(3) { grid-column: 1 / -1; border-top: .5px solid var(--line); display: flex; justify-content: space-between; align-items: baseline; }
+.money-summary > .sum-invest { grid-column: 1 / -1; }
 .money-summary span { font-size: var(--fs-xs); color: var(--muted); }
 .money-summary b { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; letter-spacing: -.02em; }
 @media (min-width: 560px) {
   .money-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .money-summary > div:nth-child(3) { grid-column: auto; border-top: 0; border-left: .5px solid var(--line); display: grid; }
+  .money-summary > .sum-invest { display: flex; }
   .money-summary b { font-size: var(--fs-num); }
 }
 
@@ -510,6 +523,7 @@ input[type=search]::-webkit-search-decoration { -webkit-appearance: none; }
 .tx-row:active:not(:disabled) { transform: none; opacity: 1; background: var(--press); }
 .tx-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; font-weight: 700; font-size: var(--fs-sm); }
 .tx-icon.is-income { background: color-mix(in srgb, var(--income) 16%, transparent); color: var(--income); }
+.tx-icon.is-investment { background: color-mix(in srgb, var(--invest) 15%, transparent); color: var(--invest); }
 .tx-icon.is-expense { background: color-mix(in srgb, var(--expense) 13%, transparent); color: var(--expense); }
 .tx-main { display: grid; min-width: 0; }
 .tx-desc { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -520,6 +534,7 @@ input[type=search]::-webkit-search-decoration { -webkit-appearance: none; }
 .tx-form { display: grid; gap: 14px; }
 .type-toggle .type-income[aria-checked="true"] { color: var(--income); }
 .type-toggle .type-expense[aria-checked="true"] { color: var(--expense); }
+.type-toggle .type-investment[aria-checked="true"] { color: var(--invest); }
 .amount-field { display: flex; align-items: center; gap: 6px; padding: 0 16px; border-radius: var(--r-md); background: var(--fill); transition: box-shadow .15s; }
 .amount-field:focus-within { box-shadow: 0 0 0 3px var(--brand-soft), inset 0 0 0 1px var(--brand); }
 .amount-prefix { font-size: 30px; font-weight: 600; color: var(--muted); }

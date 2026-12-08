@@ -18,13 +18,14 @@ let ready = false;
 export async function loadProjectTotals() {
   const { data: rows, error } = await fetchAll(() => sb.from('transactions').select('project_id,type,amount').order('id'));
   if (error) return { error };
-  const totals = new Map(store.projects.map(p => [p.id, { project: p, income: 0, expense: 0, profit: 0 }]));
+  const totals = new Map(store.projects.map(p => [p.id, { project: p, income: 0, expense: 0, investment: 0, profit: 0 }]));
   (rows || []).forEach(t => {
     const item = totals.get(t.project_id);
     if (!item) return;
     const n = Number(t.amount) || 0;
     if (t.type === 'income') item.income += n;
     else if (t.type === 'expense') item.expense += n;
+    else if (t.type === 'investment') item.investment += n;
   });
   const list = [...totals.values()];
   list.forEach(x => { x.profit = x.income - x.expense; });
@@ -83,10 +84,12 @@ function summarize(rows, allTime) {
   const byCat = new Map();
   const taxMonths = new Map();
   const tax = { vatSales: 0, vatPurchase: 0, whtWithheld: 0, whtDeducted: 0 };
-  let income = 0, expense = 0, first = null;
+  let income = 0, expense = 0, investment = 0, first = null;
 
   rows.forEach(t => {
     const n = Number(t.amount) || 0;
+    // เงินลงทุนไม่ใช่รายรับ/รายจ่าย: นับแยก ไม่เข้ากราฟกำไร หมวด หรือภาษี
+    if (t.type === 'investment') { investment += n; return; }
     const isIncome = t.type === 'income';
     const d = new Date(t.created_at);
     if (!first || d < first) first = d;
@@ -123,7 +126,7 @@ function summarize(rows, allTime) {
 
   const cats = [...byCat.entries()].sort((a, b) => b[1] - a[1]);
   const taxMonthly = [...taxMonths.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([key, v]) => ({ key, ...v }));
-  return { tax, taxMonthly, income, expense, profit: income - expense, monthly, clipped, cats, compare, count: rows.length };
+  return { tax, taxMonthly, income, expense, investment, profit: income - expense, monthly, clipped, cats, compare, count: rows.length };
 }
 
 export async function renderDashboard() {
@@ -187,6 +190,8 @@ function renderKpi() {
   const m = pct(data.profit, data.income);
   $('dashMargin').textContent = pctText(m);
   $('dashMargin').className = m === null ? '' : m >= 0 ? 'profit-positive' : 'profit-negative';
+  $('dashInvest').textContent = money(data.investment);
+  $('dashInvestBox').classList.toggle('hidden', !data.investment);
 }
 
 // ---------- กราฟรายเดือน (SVG) ----------
