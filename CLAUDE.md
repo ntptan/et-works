@@ -1,0 +1,87 @@
+# ET Works — ระบบบัญชีโปรเจกต์และตารางงานทีม
+
+## ภาพรวม
+เว็บแอปสำหรับทีม ET Engineering Solution ใช้บันทึกรายรับ-รายจ่ายแยกตามโปรเจกต์ ดูกำไร และจัดตารางงานทีม
+ผู้ใช้เกือบทั้งหมดใช้งานบน **มือถือ** (Android + iPhone) และติดตั้งเป็น PWA
+
+## Tech stack (ห้ามเปลี่ยนโดยไม่ถาม)
+- Frontend: HTML + CSS + JavaScript ล้วน (ES modules) ไม่มี build step — deploy บน GitHub Pages
+- Backend: Supabase (Postgres, Auth, Storage, Edge Functions, pg_cron)
+- ใช้ `@supabase/supabase-js` v2 ผ่าน CDN (esm.sh หรือ jsdelivr)
+- แจ้งเตือน: Web Push (VAPID) ส่งจาก Supabase Edge Function
+- ภาษา UI: ภาษาไทย, วันที่แสดงแบบไทย (พ.ศ.), เงินบาทแบบ 1,234.50 ฿
+
+## โครงสร้างโฟลเดอร์ (เป้าหมาย — ตอนนี้โค้ดเดิมรวมอยู่ใน index.html, schedule.html)
+```
+/index.html
+/manifest.json
+/sw.js                  service worker (cache + push)
+/css/style.css
+/js/config.js           SUPABASE_URL, SUPABASE_ANON_KEY, VAPID_PUBLIC_KEY (แทนการให้ผู้ใช้กรอกเองใน Settings)
+/js/supabase.js         สร้าง client
+/js/auth.js
+/js/router.js           hash router (#/dashboard, #/transactions, ...)
+/js/pages/*.js          แต่ละหน้า
+/js/push.js             subscribe / unsubscribe Web Push
+/icons/                 192.png, 512.png, maskable
+/supabase/migrations/   ไฟล์ SQL เรียงตามลำดับ
+/supabase/functions/    Edge Functions
+```
+
+## กฎที่ต้องทำตามเสมอ
+1. **ความปลอดภัย**
+   - ทุกตารางต้อง `enable row level security` และมี policy ครบ select/insert/update/delete
+   - ผู้ใช้เห็นเฉพาะข้อมูลของทีมที่ตัวเองเป็นสมาชิก (ผ่าน `team_members`)
+   - service_role key และ VAPID private key ห้ามอยู่ใน frontend เด็ดขาด — ใช้ Supabase Secrets
+   - Storage bucket ต้องมี RLS ด้วย
+2. **Mobile-first**
+   - ออกแบบที่ความกว้าง 375px ก่อน
+   - ปุ่ม/จุดกดสูงอย่างน้อย 44px, font input อย่างน้อย 16px
+   - เมนูหลักเป็น bottom navigation
+   - ช่องจำนวนเงินใช้ `inputmode="decimal"`
+   - รองรับ safe-area ของ iPhone (`env(safe-area-inset-bottom)`)
+3. **โค้ด**
+   - แยกไฟล์ตามหน้า ฟังก์ชันสั้น อ่านง่าย คอมเมนต์ภาษาไทยได้
+   - SQL ทุกการเปลี่ยนแปลงเขียนเป็นไฟล์ migration ใหม่ใน `/supabase/migrations/` ห้ามแก้ไฟล์เก่า
+   - จัดการ error ทุกครั้งที่เรียก Supabase และแสดงข้อความภาษาไทยที่เข้าใจง่าย
+4. **ก่อนจบงานทุกครั้ง** สรุปว่าแก้ไฟล์อะไร และบอกขั้นตอนที่ผมต้องทำเองใน Supabase Dashboard (ถ้ามี)
+
+## ฐานข้อมูลเดิม (มีข้อมูลจริงอยู่แล้ว — ห้ามทำหาย)
+โปรเจกต์นี้ต่อยอดจากโค้ดเว็บเดิม team-money แต่ใช้ Supabase project ของตัวเอง
+schema ทั้งหมดอยู่ใน `supabase/000_full_schema.sql` (อ่านไฟล์นี้แทน old_schema.sql)
+ห้ามรันไฟล์เก่าใน `supabase/migrations/` ซ้ำ — รวมไว้ใน 000 แล้ว
+ตารางที่มีอยู่แล้ว:
+- `projects` (สร้างผ่าน rpc `create_project_for_admin(p_name, p_budget)`)
+- `project_members` (project_id, user_id, role 'admin' | 'member') — สิทธิ์ผูกกับ "โปรเจกต์" ไม่ใช่ "ทีม"
+- `transactions` (project_id, type, description, amount, category, note, user_id, recorded_by)
+- `work_schedules` (project_id, work_date, job_title, work_site, start_time, end_time, attendees, note, created_by)
+- functions: `is_project_member`, `is_project_admin`, `is_any_project_admin`, `add_project_member`,
+  `get_project_members`, `delete_project`
+- RLS ปัจจุบัน: transactions ดู/แก้ได้เฉพาะ admin ของโปรเจกต์, work_schedules สมาชิกโปรเจกต์เห็นได้
+
+กฎฐานข้อมูล:
+- ห้าม drop / rename ตารางหรือคอลัมน์เดิม ห้าม truncate
+- เปลี่ยนแปลงได้เฉพาะแบบเพิ่ม (add column nullable / ตารางใหม่ / policy ใหม่) ผ่าน migration ไฟล์ใหม่
+- ก่อนเขียน migration ให้อ่าน `supabase/000_full_schema.sql` ทุกครั้ง
+- ทุก migration ต้องรันซ้ำได้ (if not exists / drop policy if exists)
+
+ตารางใหม่ที่จะเพิ่ม:
+- `profiles` (id = auth.users.id, display_name, avatar_url)
+- `push_subscriptions` (id, user_id, endpoint unique, p256dh, auth, user_agent, created_at)
+- `notification_prefs` (user_id, new_transaction, assigned_work, daily_reminder, budget_alert)
+- `audit_log` (Phase 6)
+- คอลัมน์เพิ่มใน transactions: `date`, `receipt_path`, `vat`, `wht` (nullable)
+- คอลัมน์เพิ่มใน work_schedules: `assignees uuid[]` (เก็บ attendees แบบข้อความเดิมไว้ด้วย)
+
+## สิทธิ์ (ตามระบบเดิม)
+- admin ของโปรเจกต์: จัดการเงิน สมาชิก และงานของโปรเจกต์นั้น
+- member: เห็นและจัดการตารางงานของโปรเจกต์ที่ตัวเองอยู่ ไม่เห็นข้อมูลเงิน
+
+## Phase
+- [ ] Phase 0 backup + dump schema เดิม + แยกไฟล์ index.html ให้เป็นโครงสร้างใหม่ (ข้อมูลเดิมต้องใช้ได้)
+- [ ] Phase 1 ฟีเจอร์หลักบนมือถือ
+- [ ] Phase 2 PWA
+- [ ] Phase 3 Web Push
+- [ ] Phase 4 ใบเสร็จ + ตารางงาน
+- [ ] Phase 5 การเงินและรายงาน
+- [ ] Phase 6 backup + keep-alive + audit log
