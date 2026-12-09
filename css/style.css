@@ -599,6 +599,10 @@ input[type=search]::-webkit-search-decoration { -webkit-appearance: none; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { min-height: var(--tap); padding: 6px 16px; border-radius: 99px; background: var(--fill); color: var(--ink); border: 0; font-weight: 500; font-size: var(--fs-sm); }
 .chip[aria-pressed="true"], .chip[aria-checked="true"] { background: var(--band); color: #fff; font-weight: 600; }
+.step-chips .chip { white-space: normal; text-align: left; overflow-wrap: anywhere; max-width: 100%; }
+.step-chips .chip.is-done:not([aria-pressed="true"]) { color: var(--income); }
+.step-chips .chip.is-other:not([aria-pressed="true"]) { background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); }
+.job-form [data-types]:not(.hidden) { margin-top: 4px; }
 .tx-form .ghost-danger { margin-top: 4px; }
 /* ภาษีในฟอร์มรายการเงิน (พับเก็บได้) */
 .tax-box { background: var(--fill); border-radius: var(--r-md); padding: 0 14px; }
@@ -1053,6 +1057,7 @@ body.sheet-lock { overflow: hidden; }
 .task-jobs { display: grid; gap: 8px; }
 .task-jobs .section-head { margin: 4px 0 0; }
 .task-jobs .ic { width: 18px; height: 18px; }
+.job-note { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .field-hint { font-size: var(--fs-xs); color: var(--muted); font-weight: 400; }
 .step-pill { display: inline-block; padding: 0 8px; border-radius: 99px; font-size: var(--fs-xs); background: var(--action-soft); color: var(--ink); }
 .step-pill.is-done { background: color-mix(in srgb, var(--income) 14%, transparent); color: var(--income); }

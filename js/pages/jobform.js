@@ -27,9 +27,10 @@ function formHtml(job, defaults) {
   return `
   <form class="tx-form job-form" novalidate${job ? ' data-edit' : ''}>
     <label class="sheet-field"><span>Project</span><select name="project">${projectOptions}</select></label>
-    <label class="sheet-field"><span>ขั้นตอนงาน</span><select name="task"><option value="">— ไม่ผูกกับขั้นตอน —</option></select>
-      <small class="field-hint">งานนี้ทำเพื่อขั้นตอนไหนของ Project</small></label>
-    <div class="sheet-field"><span>ประเภทงาน</span><div class="chips" data-types></div>
+    <div class="sheet-field"><span>ขั้นตอน</span>
+      <div class="chips step-chips" data-steps><span class="muted">กำลังโหลด...</span></div>
+      <small class="field-hint" data-step-hint></small>
+      <div class="chips hidden" data-types></div>
       <input name="customType" class="hidden" placeholder="พิมพ์ประเภทงาน" aria-label="ประเภทงานอื่น"></div>
     <label class="sheet-field"><span>ชื่องาน *</span><input name="title" autocomplete="off" placeholder="เช่น ติดตั้งแผงโซลาร์ หลังคาโรงงาน" value="${esc(defaults.title)}"></label>
     <label class="sheet-field"><span>วันที่ *</span><input name="date" type="date" value="${esc(defaults.date)}"></label>
@@ -65,6 +66,8 @@ export async function openJobForm(job = null, { date, projectId, copyFrom, taskI
   const state = {
     type: src ? (src.work_type || '') : (recall('job_type') || ''),
     people: new Set(src?.attendee_ids || []),
+    task: defaults.task,   // ขั้นตอนที่ผูก ('' = งานอื่นที่ไม่อยู่ในขั้นตอน)
+    steps: [],             // ขั้นตอนของ Project ที่เลือก
     warned: false,
   };
   if (state.type && !WORK_TYPES.includes(state.type) && state.type !== OTHER) state.custom = state.type;
@@ -87,9 +90,37 @@ export async function openJobForm(job = null, { date, projectId, copyFrom, taskI
     const types = [...WORK_TYPES];
     if (state.custom) types.push(state.custom);
     const current = state.custom && state.type === state.custom ? state.custom : state.type;
-    form.querySelector('[data-types]').innerHTML = [...types, OTHER].map(t =>
+    const box = form.querySelector('[data-types]');
+    box.innerHTML = [...types, OTHER].map(t =>
       `<button type="button" class="chip" data-type="${esc(t)}" aria-pressed="${t === current}">${esc(t)}</button>`).join('');
-    f.customType.classList.toggle('hidden', state.type !== OTHER);
+    // ผูกขั้นตอนแล้ว → ไม่ต้องเลือกประเภท (ใช้ชื่อขั้นตอนเป็นประเภทงาน)
+    box.classList.toggle('hidden', !!state.task);
+    f.customType.classList.toggle('hidden', !!state.task || state.type !== OTHER);
+  }
+
+  // ชิปขั้นตอนของ Project: ยังไม่เสร็จขึ้นก่อน, เสร็จแล้วมี ✓ · "งานอื่น" = ไม่ผูกขั้นตอน (เลือกประเภทแทน)
+  function renderSteps() {
+    const box = form.querySelector('[data-steps]');
+    const hint = form.querySelector('[data-step-hint]');
+    const steps = [...state.steps.filter(t => !t.done), ...state.steps.filter(t => t.done)];
+    if (!steps.length) {
+      box.innerHTML = '';
+      hint.textContent = 'Project นี้ยังไม่มีขั้นตอน — เลือกประเภทงานแทน (ตั้งขั้นตอนได้ที่หน้า Project)';
+    } else {
+      box.innerHTML = steps.map(t => `<button type="button" class="chip${t.done ? ' is-done' : ''}" data-step="${esc(t.id)}" aria-pressed="${state.task === t.id}">${t.done ? '✓ ' : ''}${esc(t.title)}</button>`).join('')
+        + `<button type="button" class="chip is-other" data-step="" aria-pressed="${!state.task}">งานอื่น (ไม่อยู่ในขั้นตอน)</button>`;
+      hint.textContent = 'งานนี้จะแสดงในขั้นตอนที่เลือก ดูย้อนหลังได้ว่าแต่ละขั้นตอนทำงานอะไรไปแล้ว';
+    }
+    renderTypes();
+  }
+
+  async function loadSteps() {
+    const projectId = f.project.value;
+    const { data, error } = await sb.from('project_tasks').select('id,title,done,sort').eq('project_id', projectId).order('sort').order('created_at');
+    if (f.project.value !== projectId) return;
+    state.steps = error ? [] : (data || []);
+    if (!state.steps.some(t => t.id === state.task)) state.task = '';
+    renderSteps();
   }
 
   async function renderPeople() {
@@ -112,6 +143,15 @@ export async function openJobForm(job = null, { date, projectId, copyFrom, taskI
     renderTypes();
     if (state.type === OTHER) f.customType.focus();
   };
+  form.querySelector('[data-steps]').onclick = e => {
+    const chip = e.target.closest('[data-step]');
+    if (!chip) return;
+    state.task = chip.dataset.step;
+    const step = state.steps.find(t => t.id === state.task);
+    // ยังไม่ได้พิมพ์ชื่องาน → ใช้ชื่อขั้นตอนเป็นชื่องานให้ก่อน
+    if (step && !f.title.value.trim()) f.title.value = step.title;
+    renderSteps();
+  };
   form.querySelector('[data-people]').onclick = e => {
     const chip = e.target.closest('[data-person]');
     if (!chip) return;
@@ -120,22 +160,7 @@ export async function openJobForm(job = null, { date, projectId, copyFrom, taskI
     chip.setAttribute('aria-pressed', String(state.people.has(id)));
     resetWarn();
   };
-  // รายการขั้นตอนของ Project ที่เลือก (ขั้นที่ยังไม่เสร็จขึ้นก่อน)
-  async function renderTasks() {
-    const projectId = f.project.value;
-    const keep = f.task.value || defaults.task;
-    const { data, error } = await sb.from('project_tasks').select('id,title,done,sort').eq('project_id', projectId).order('sort').order('created_at');
-    if (f.project.value !== projectId) return;
-    const rows = error ? [] : (data || []);
-    const opt = t => `<option value="${esc(t.id)}">${esc(t.title)}${t.done ? ' (เสร็จแล้ว)' : ''}</option>`;
-    f.task.innerHTML = `<option value="">${rows.length ? '— ไม่ผูกกับขั้นตอน —' : 'Project นี้ยังไม่มีขั้นตอน'}</option>`
-      + rows.filter(t => !t.done).map(opt).join('') + rows.filter(t => t.done).map(opt).join('');
-    f.task.value = rows.some(t => t.id === keep) ? keep : '';
-    f.task.disabled = !rows.length;
-    defaults.task = '';
-  }
-
-  f.project.onchange = () => { resetWarn(); renderPeople(); renderTasks(); };
+  f.project.onchange = () => { resetWarn(); renderPeople(); loadSteps(); };
   // คนที่ไปงาน (ไม่ใช่คนสร้าง/Admin) แก้ได้ แต่ย้ายไป Project อื่นไม่ได้
   if (job && !canDeleteJob(job)) f.project.disabled = true;
   [f.date, f.start, f.end].forEach(el => el.addEventListener('change', resetWarn));
@@ -159,7 +184,7 @@ export async function openJobForm(job = null, { date, projectId, copyFrom, taskI
         : await sb.from('work_schedules').insert({ ...payload, created_by: store.user.id });
       if (error) { errBox.textContent = saveErr(error); return; }
       remember('job_project', payload.project_id);
-      if (payload.work_type) remember('job_type', payload.work_type);
+      if (payload.work_type && !payload.task_id) remember('job_type', payload.work_type);
       toast(job ? 'บันทึกการแก้ไขแล้ว' : copyFrom ? 'คัดลอกงานแล้ว' : 'เพิ่มงานแล้ว', 'success');
       closeSheet();
       afterChange();
@@ -169,14 +194,15 @@ export async function openJobForm(job = null, { date, projectId, copyFrom, taskI
   };
 
   renderTypes();
-  await Promise.all([renderPeople(), renderTasks()]);
+  await Promise.all([renderPeople(), loadSteps()]);
   if (!job && !copyFrom) f.title.focus();
 }
 
 function nextDay(iso) { const d = parseDate(iso); d.setDate(d.getDate() + 1); return toISODate(d); }
 
 function readForm(f, state) {
-  const type = state.type === OTHER ? f.customType.value.trim() : state.type;
+  const step = state.steps.find(t => t.id === state.task);
+  const type = step ? step.title : state.type === OTHER ? f.customType.value.trim() : state.type;
   return {
     project_id: f.project.value,
     work_type: type || null,
@@ -187,7 +213,7 @@ function readForm(f, state) {
     work_site: f.site.value.trim() || null,
     attendee_ids: [...state.people],
     note: f.note.value.trim() || null,
-    task_id: f.task.value || null,
+    task_id: step ? step.id : null,
     // ไม่แตะคอลัมน์ attendees (ข้อความเดิม) เพื่อเก็บข้อมูลเก่าไว้
   };
 }

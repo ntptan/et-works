@@ -318,6 +318,9 @@ function openTaskSheet(t) {
   if (!t) return;
   const admin = isAdmin();
   const jobs = taskJobs.get(t.id) || [];
+  const today = todayISO();
+  const past = jobs.filter(j => j.work_date < today).reverse();   // ล่าสุดก่อน
+  const coming = jobs.filter(j => j.work_date >= today);
   const doneText = t.done
     ? `เสร็จเมื่อ ${t.done_at ? thaiDate(toISODate(new Date(t.done_at))) : '–'}${names.get(t.done_by) ? ' โดย ' + names.get(t.done_by) : ''}`
     : 'ยังไม่เสร็จ';
@@ -328,8 +331,9 @@ function openTaskSheet(t) {
       <p class="muted">${esc(doneText)}</p>
       ${t.done && t.done_note ? `<div class="task-detail-box"><small>รายละเอียดงานที่ทำ</small><p>${esc(t.done_note).replace(/\n/g, '<br>')}</p></div>` : ''}
       <div class="task-jobs">
-        <div class="section-head"><h2>งานในตารางงาน</h2></div>
-        ${jobs.length ? `<section class="tx-group">${jobs.map(jobRow).join('')}</section>` : '<p class="muted">ยังไม่มีงานนัดสำหรับขั้นตอนนี้</p>'}
+        ${past.length ? `<div class="section-head"><h2>ทำไปแล้ว ${past.length} งาน</h2></div><section class="tx-group">${past.map(jobRow).join('')}</section>` : ''}
+        ${coming.length ? `<div class="section-head"><h2>นัดไว้ ${coming.length} งาน</h2></div><section class="tx-group">${coming.map(jobRow).join('')}</section>` : ''}
+        ${jobs.length ? '' : '<div class="section-head"><h2>งานของขั้นตอนนี้</h2></div><p class="muted">ยังไม่มีงานในตารางงานที่ผูกกับขั้นตอนนี้</p>'}
         <button type="button" class="secondary block" data-plan>${icon('cal')} นัดงานสำหรับขั้นตอนนี้</button>
       </div>
       <label class="sheet-field" for="taskNote"><span>หมายเหตุ (ถ้ามี)</span>
@@ -629,7 +633,7 @@ function jobRow(j) {
   const step = j.task_id && tasks.find(t => t.id === j.task_id);
   return `<button type="button" class="job-row" data-job="${esc(j.id)}">
     <span class="job-time">${esc(thaiDateShort(j.work_date))}<small>${esc(time)}</small></span>
-    <span class="job-main"><span class="job-name">${esc(j.job_title || 'งาน')}</span>${j.work_site ? `<span class="job-sub">${esc(j.work_site)}</span>` : ''}${step ? `<span class="job-step${step.done ? ' is-done' : ''}">${icon(step.done ? 'check' : 'steps')}${esc(step.title)}</span>` : ''}</span>
+    <span class="job-main"><span class="job-name">${esc(j.job_title || 'งาน')}</span>${j.work_site ? `<span class="job-sub">${esc(j.work_site)}</span>` : ''}${j.note ? `<span class="job-sub job-note">${esc(j.note)}</span>` : ''}${step ? `<span class="job-step${step.done ? ' is-done' : ''}">${icon(step.done ? 'check' : 'steps')}${esc(step.title)}</span>` : ''}</span>
   </button>`;
 }
 
@@ -647,6 +651,6 @@ export function refreshProjectPage() {
   if (tab === 'overview') renderOverview();
   if (tab === 'money') renderMoney();
   if (tab === 'jobs') renderJobs();
-  renderHero();
+  loadTasks();   // โหลดขั้นตอน + งานที่ผูกใหม่ (เช่นเพิ่งเพิ่มงานให้ขั้นตอน) แล้ววาด hero/ขั้นตอนใหม่
   renderCustomerLine();
 }
