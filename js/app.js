@@ -182,7 +182,7 @@ async function resendConfirmation() {
   const btn = $('resendConfirmBtn');
   btn.disabled = true;
   try {
-    const { error } = await sb.auth.resend({ type: 'signup', email });
+    const { error } = await sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: location.origin + location.pathname } });
     if (error) {
       const text = error.message || '';
       return authMsg(/rate limit/i.test(text)
@@ -209,16 +209,21 @@ async function auth() {
   try {
     const r = mode === 'login'
       ? await sb.auth.signInWithPassword({ email, password })
-      : await sb.auth.signUp({ email, password });
+      : await sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } });
     if (r.error) {
       authMsg(errText(r.error));
       if (mode === 'login' && /email not confirmed/i.test(r.error.message || '')) $('resendConfirmBtn').classList.remove('hidden');
       return;
     }
     if (mode === 'signup') {
+      // Supabase ไม่แจ้ง error เมื่อ Email นี้สมัครไว้แล้ว แต่จะคืน identities ว่าง
+      if (!r.data?.session && r.data?.user && !r.data.user.identities?.length) {
+        authMsg('Email นี้สมัครไว้แล้ว กรุณาเข้าสู่ระบบ หรือกด "ลืมรหัสผ่าน?"');
+        return;
+      }
       authMsg(r.data?.session
-        ? 'สมัครสมาชิกสำเร็จ! บัญชีนี้จะปรากฏในรายชื่อ Work Schedules ของทุก Project อัตโนมัติ'
-        : 'สมัครสมาชิกสำเร็จ กรุณายืนยัน Email บัญชีจะถูกเพิ่มเป็นสมาชิกทั่วไปในทุก Project อัตโนมัติ', true);
+        ? 'สมัครสมาชิกสำเร็จ! กำลังเข้าสู่ระบบ…'
+        : 'สมัครสำเร็จ — ส่งลิงก์ยืนยันไปที่ ' + email + ' แล้ว กดลิงก์ในอีเมล (ดูในโฟลเดอร์ Spam ด้วย) แล้วกลับมาเข้าสู่ระบบ', true);
     }
   } catch (e) {
     authMsg('ไม่สามารถสมัคร/เข้าสู่ระบบได้: ' + errText(e));

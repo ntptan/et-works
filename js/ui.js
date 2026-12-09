@@ -44,6 +44,11 @@ export function errText(error) {
   if (/invalid login credentials/i.test(m)) return 'Email หรือรหัสผ่านไม่ถูกต้อง';
   if (/email not confirmed/i.test(m)) return 'ยังไม่ได้ยืนยัน Email กรุณาตรวจสอบกล่องจดหมาย';
   if (/user already registered/i.test(m)) return 'Email นี้สมัครไว้แล้ว กรุณาเข้าสู่ระบบ';
+  // ระบบอีเมลในตัวของ Supabase ส่งได้เฉพาะอีเมลทีมผู้ดูแล และไม่เกินชั่วโมงละไม่กี่ฉบับ
+  if (/not authorized|sending (confirmation|recovery|magic link)? ?e?mail|error sending/i.test(m)) return 'ระบบส่งอีเมลยืนยันไปที่ Email นี้ไม่ได้ — แจ้งผู้ดูแลระบบให้ตั้งค่าการส่งอีเมล (SMTP) หรือเพิ่มบัญชีให้';
+  if (/rate limit|too many requests|security purposes/i.test(m)) return 'ส่งอีเมลบ่อยเกินกำหนด กรุณารอสักครู่แล้วลองใหม่';
+  if (/signups? not allowed|signup.*disabled/i.test(m)) return 'ระบบปิดรับสมัครสมาชิกใหม่ — ติดต่อผู้ดูแลระบบ';
+  if (/password should be|weak password/i.test(m)) return 'Password ง่ายเกินไป ลองใช้อย่างน้อย 6 ตัวและผสมตัวอักษรกับตัวเลข';
   return m || 'เกิดข้อผิดพลาด';
 }
 
