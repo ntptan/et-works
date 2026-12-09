@@ -272,30 +272,14 @@ function renderEditor() {
         ${q.id ? '' : `<button type="button" class="link-btn q-copy-btn" data-copy-quote>${icon('copy')} คัดลอกรายการจากใบเสนอราคาเก่า</button>`}
       </div>
 
-      <div class="card q-card">
+      <div class="q-side">
+      <div class="card q-card q-total-card">
         <div class="field-pair">
           <label class="sheet-field grow" for="qDiscount"><span>ส่วนลด (บาท)</span><input id="qDiscount" type="text" inputmode="decimal" placeholder="0" value="${q.discount ? esc(String(q.discount)) : ''}"></label>
           <label class="switch-row q-vat"><span><b>VAT 7%</b></span><input id="qVat" type="checkbox" role="switch"${toNumber(q.vat_rate) > 0 ? ' checked' : ''}></label>
         </div>
         <dl id="qTotals" class="q-totals"></dl>
         <div id="qProfit" class="q-profit" hidden></div>
-      </div>
-
-      <div class="card q-card">
-        <div class="section-head"><h2>งวดชำระ</h2><span class="muted" id="qInstSum"></span></div>
-        <p class="muted small-note left">ตอนลูกค้าตกลง ระบบสร้างเงินค้างรับตามงวดให้ (ไม่ใส่ = งวดเดียวเต็มจำนวน) · พิมพ์เป็น % หรือเป็นบาทก็ได้</p>
-        <div id="qInst" class="q-inst"></div>
-        <div class="chip-row">
-          <button type="button" class="chip" data-preset="50,50">50 / 50</button>
-          <button type="button" class="chip" data-preset="30,40,30">30 / 40 / 30</button>
-          <button type="button" class="chip" data-preset="40,50,10">40 / 50 / 10</button>
-          <button type="button" class="chip" data-add-inst>+ งวด</button>
-        </div>
-      </div>
-
-      <div class="card q-card">
-        <label class="sheet-field" for="qNote"><span>หมายเหตุ / เงื่อนไข</span>
-          <textarea id="qNote" rows="3" maxlength="2000" placeholder="เช่น ราคารวมค่าแรงติดตั้ง รับประกันงาน 1 ปี">${esc(q.note || '')}</textarea></label>
       </div>
 
       <div id="qError" class="error" role="alert"></div>
@@ -313,6 +297,24 @@ function renderEditor() {
         ${q.id && q.status === 'rejected' ? '<button type="button" class="secondary block" data-status="draft">กลับเป็นร่าง</button>' : ''}
         ${q.id ? '<button type="button" class="ghost-danger block" data-delete>ลบใบเสนอราคา</button>' : ''}
       </div>
+      </div>
+      <div class="card q-card">
+        <div class="section-head"><h2>งวดชำระ</h2><span class="muted" id="qInstSum"></span></div>
+        <p class="muted small-note left">ตอนลูกค้าตกลง ระบบสร้างเงินค้างรับตามงวดให้ (ไม่ใส่ = งวดเดียวเต็มจำนวน) · พิมพ์เป็น % หรือเป็นบาทก็ได้</p>
+        <div id="qInst" class="q-inst"></div>
+        <div class="chip-row">
+          <button type="button" class="chip" data-preset="50,50">50 / 50</button>
+          <button type="button" class="chip" data-preset="30,40,30">30 / 40 / 30</button>
+          <button type="button" class="chip" data-preset="40,50,10">40 / 50 / 10</button>
+          <button type="button" class="chip" data-add-inst>+ งวด</button>
+        </div>
+      </div>
+
+      <div class="card q-card">
+        <label class="sheet-field" for="qNote"><span>หมายเหตุ / เงื่อนไข</span>
+          <textarea id="qNote" rows="3" maxlength="2000" placeholder="เช่น ราคารวมค่าแรงติดตั้ง รับประกันงาน 1 ปี">${esc(q.note || '')}</textarea></label>
+      </div>
+
     </form>`;
   renderItems();
   renderInstallments();
