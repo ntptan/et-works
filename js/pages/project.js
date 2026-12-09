@@ -9,14 +9,16 @@ import { isDone, percentOf, TEMPLATES, loadOpenReceivables, todayISO, dueInfo } 
 import { openReceivableForm, receive, recvRow } from './receivables.js';
 import { openMoneyFor, txRow } from './money.js';
 import { openTxForm } from './txform.js';
-import { openJobForm } from './jobform.js';
-import { goToDate } from './schedule.js';
+import { openJobForm, openJobDetail } from './jobform.js';
+import { membersOf } from './schedule.js';
+import { setTaskDone } from './taskdone.js';
 import { editProject, deleteProject } from './projects.js';
 import { pickCustomer, customerName, loadCustomers, openCustomerSheet } from './customers.js';
 import { STATUS_LABEL } from './quotes.js';
 
 let pid = null;
 let tasks = [];
+let taskJobs = new Map(); // task_id → งานในตารางงานที่ผูกกับขั้นตอนนั้น (เรียงตามวัน)
 let names = new Map();   // user_id → ชื่อสั้น (จาก email)
 let tab = 'overview';
 let txs = [];        // รายการเงินล่าสุดของ Project (แท็บเงิน)
@@ -42,7 +44,7 @@ export async function renderProjectPage() {
     navigate('projects', { replace: true });
     return;
   }
-  if (pid !== id) { tab = 'overview'; reorder = false; tasks = []; txs = []; }
+  if (pid !== id) { tab = 'overview'; reorder = false; tasks = []; txs = []; taskJobs = new Map(); }
   pid = id;
   remember('project_view', id);
   setPageTitle(p.name, 'Project');
@@ -84,9 +86,10 @@ function showTab(name) {
 async function loadTasks() {
   const my = ++token;
   if (!tasks.length) $('pdTasksPane').innerHTML = '<p class="muted pd-loading">กำลังโหลด…</p>';
-  const [{ data, error }, members] = await Promise.all([
+  const [{ data, error }, members, linked] = await Promise.all([
     sb.from('project_tasks').select('*').eq('project_id', pid).order('sort').order('created_at'),
     sb.rpc('get_project_members', { p_project_id: pid }),
+    sb.from('work_schedules').select('*').eq('project_id', pid).not('task_id', 'is', null).order('work_date').order('start_time'),
   ]);
   if (my !== token) return;
   if (error) {
@@ -97,6 +100,12 @@ async function loadTasks() {
   }
   names = new Map((members.data || []).map(x => [x.user_id, short(x.email)]));
   tasks = data || [];
+  // งานที่ผูกขั้นตอน (ถ้ายังไม่รัน migration 20261219100000 จะ error → ข้ามไป ไม่ขวางหน้า)
+  taskJobs = new Map();
+  (linked.error ? [] : linked.data || []).forEach(j => {
+    if (!taskJobs.has(j.task_id)) taskJobs.set(j.task_id, []);
+    taskJobs.get(j.task_id).push(j);
+  });
   renderHero();
   renderTasks();
   if (tab === 'overview') renderOverview();
@@ -122,6 +131,7 @@ function taskRow(t, { moveUp = false, moveDown = false } = {}) {
     ? [t.done_at ? shortDate(t.done_at) : '', names.get(t.done_by) || ''].filter(Boolean).join(' · ')
     : '';
   const note = t.note ? `<span class="task-note">${esc(t.note)}</span>` : '';
+  const detail = t.done && t.done_note ? `<span class="task-detail">${esc(t.done_note)}</span>` : '';
   const move = reorder
     ? `<span class="task-move">
         <button type="button" class="icon-btn" data-up="${esc(t.id)}" aria-label="เลื่อนขึ้น: ${esc(t.title)}"${moveUp ? '' : ' disabled'}>${icon('up')}</button>
@@ -132,9 +142,20 @@ function taskRow(t, { moveUp = false, moveDown = false } = {}) {
     <button type="button" class="task-check" data-toggle="${esc(t.id)}" role="checkbox" aria-checked="${t.done}"
       aria-label="${t.done ? 'ยกเลิกเสร็จ' : 'ทำเครื่องหมายว่าเสร็จ'}: ${esc(t.title)}">${icon('check')}</button>
     <button type="button" class="task-body" data-open="${esc(t.id)}">
-      <span class="task-title">${esc(t.title)}</span>${meta ? `<span class="task-meta">${esc(meta)}</span>` : ''}${note}
+      <span class="task-title">${esc(t.title)}</span>${meta ? `<span class="task-meta">${esc(meta)}</span>` : ''}${detail}${note}${jobChip(t)}
     </button>${move}
   </li>`;
+}
+
+// ป้ายงานที่นัดไว้สำหรับขั้นตอนนี้ (งานถัดไป หรือจำนวนงานที่ผ่านมา)
+function jobChip(t) {
+  const jobs = taskJobs.get(t.id) || [];
+  if (!jobs.length) return '';
+  const next = jobs.find(j => j.work_date >= todayISO());
+  const text = next && !t.done
+    ? `นัด ${thaiDateShort(next.work_date)}${next.start_time ? ' ' + next.start_time.slice(0, 5) : ''}${jobs.length > 1 ? ` · ${jobs.length} งาน` : ''}`
+    : `${jobs.length} งานในตารางงาน`;
+  return `<span class="task-job">${icon('cal')}${esc(text)}</span>`;
 }
 
 function renderTasks() {
@@ -183,17 +204,14 @@ async function onTasksClick(e) {
 async function toggleTask(id) {
   const t = tasks.find(x => x.id === id);
   if (!t) return;
-  const next = !t.done;
-  Object.assign(t, { done: next, done_at: next ? new Date().toISOString() : null, done_by: next ? store.user.id : null });
-  renderHero(); renderTasks();
-  const { data, error } = await sb.from('project_tasks').update({ done: next }).eq('id', id).select().single();
-  if (error) {
-    toast('บันทึกไม่สำเร็จ: ' + errText(error), 'error');
-    return loadTasks();
-  }
+  // เสร็จ → ถามรายละเอียดก่อน, ยกเลิกเสร็จ → ยืนยันก่อน (taskdone.js)
+  const data = await setTaskDone(t, !t.done, { tasks });
+  if (!data) return;
   Object.assign(t, data);
   renderHero(); renderTasks();
-  if (next) maybeAskClose();
+  if (tab === 'overview') renderOverview();
+  // รอ sheet ยืนยันปิด (history.back) ก่อนเปิดคำถามปิด Project
+  if (data.done) setTimeout(maybeAskClose, 250);
 }
 
 // ครบ 100% → ชวนปิด Project (เฉพาะ Admin และ Project ที่ยังเปิดอยู่)
@@ -299,6 +317,7 @@ function openAddTasks() {
 function openTaskSheet(t) {
   if (!t) return;
   const admin = isAdmin();
+  const jobs = taskJobs.get(t.id) || [];
   const doneText = t.done
     ? `เสร็จเมื่อ ${t.done_at ? thaiDate(toISODate(new Date(t.done_at))) : '–'}${names.get(t.done_by) ? ' โดย ' + names.get(t.done_by) : ''}`
     : 'ยังไม่เสร็จ';
@@ -307,6 +326,12 @@ function openTaskSheet(t) {
         ? `<label class="sheet-field" for="taskTitle"><span>ชื่อขั้นตอน</span><input id="taskTitle" value="${esc(t.title)}" maxlength="200"></label>`
         : ''}
       <p class="muted">${esc(doneText)}</p>
+      ${t.done && t.done_note ? `<div class="task-detail-box"><small>รายละเอียดงานที่ทำ</small><p>${esc(t.done_note).replace(/\n/g, '<br>')}</p></div>` : ''}
+      <div class="task-jobs">
+        <div class="section-head"><h2>งานในตารางงาน</h2></div>
+        ${jobs.length ? `<section class="tx-group">${jobs.map(jobRow).join('')}</section>` : '<p class="muted">ยังไม่มีงานนัดสำหรับขั้นตอนนี้</p>'}
+        <button type="button" class="secondary block" data-plan>${icon('cal')} นัดงานสำหรับขั้นตอนนี้</button>
+      </div>
       <label class="sheet-field" for="taskNote"><span>หมายเหตุ (ถ้ามี)</span>
         <textarea id="taskNote" rows="3" maxlength="500" placeholder="เช่น รอของ 2 วัน">${esc(t.note || '')}</textarea></label>
       <div class="sheet-error error" role="alert"></div>
@@ -318,7 +343,13 @@ function openTaskSheet(t) {
     </form>`, { title: admin ? 'ขั้นตอนงาน' : t.title });
   const form = sheet.querySelector('form');
   const err = sheet.querySelector('.sheet-error');
-  sheet.querySelector('[data-done]').onclick = () => { closeSheet(); toggleTask(t.id); };
+  // เปิด sheet ถัดไปทับ sheet นี้เลย (ไม่ต้องปิดก่อน) ประวัติปุ่มย้อนกลับจะเหลือชั้นเดียว
+  sheet.querySelector('[data-done]').onclick = () => toggleTask(t.id);
+  sheet.querySelector('[data-plan]').onclick = () => openJobForm(null, { projectId: pid, taskId: t.id, title: t.title, date: todayISO() });
+  sheet.querySelector('.task-jobs').addEventListener('click', e => {
+    const b = e.target.closest('[data-job]');
+    if (b) showJob(jobs.find(j => j.id === b.dataset.job));
+  });
   sheet.querySelector('[data-delete]')?.addEventListener('click', () => deleteTask(t));
   form.onsubmit = async e => {
     e.preventDefault();
@@ -379,7 +410,6 @@ async function renderOverview() {
   const budget = Number(p.budget) || 0;
   const budgetPct = budget > 0 ? Math.round(d.sum.expense / budget * 100) : null;
   const job = d.nextJob;
-  const jobTime = job ? (job.start_time ? job.start_time.slice(0, 5) : 'ทั้งวัน') : '';
 
   pane.innerHTML = `
     ${admin ? `<button type="button" class="card ov-money" data-go-tab="money">
@@ -397,10 +427,7 @@ async function renderOverview() {
 
     <div class="card ov-block">
       <div class="section-head"><h2>งานถัดไป</h2><button type="button" class="link-btn" data-go-tab="jobs">ทั้งหมด</button></div>
-      ${job ? `<button type="button" class="job-row" data-date="${esc(job.work_date)}">
-          <span class="job-time">${esc(thaiDateShort(job.work_date))}<small>${esc(jobTime)}</small></span>
-          <span class="job-main"><span class="job-name">${esc(job.job_title || 'งาน')}</span>${job.work_site ? `<span class="job-sub">${esc(job.work_site)}</span>` : ''}</span>
-        </button>` : '<p class="muted">ยังไม่มีงานนัดไว้</p>'}
+      ${job ? jobRow(job) : '<p class="muted">ยังไม่มีงานนัดไว้</p>'}
     </div>
 
     ${customerCard(p)}
@@ -446,7 +473,7 @@ function onOverviewClick(e) {
   if (!el) return;
   if (el.dataset.toggle) return toggleTask(el.dataset.toggle);
   if (el.dataset.open) return openTaskSheet(tasks.find(x => x.id === el.dataset.open));
-  if (el.dataset.date) { goToDate(el.dataset.date); return navigate('schedule'); }
+  if (el.dataset.job) return showJob(overviewData?.nextJob);
   if ('pickCustomer' in el.dataset) return chooseCustomer();
   if (el.dataset.customer) return openCustomerSheet(customerCache.get(el.dataset.customer), { onSaved: () => { customerCache.clear(); renderCustomerLine(); } });
 }
@@ -579,13 +606,8 @@ async function renderJobs() {
   if (my !== token || tab !== 'jobs') return;
   const error = next.error || past.error;
   if (error) { pane.innerHTML = `<div class="empty"><p>${esc('โหลดงานไม่สำเร็จ: ' + errText(error))}</p></div>`; return; }
-  const row = j => {
-    const time = j.start_time ? j.start_time.slice(0, 5) + (j.end_time ? '–' + j.end_time.slice(0, 5) : '') : 'ทั้งวัน';
-    return `<button type="button" class="job-row" data-date="${esc(j.work_date)}">
-      <span class="job-time">${esc(thaiDateShort(j.work_date))}<small>${esc(time)}</small></span>
-      <span class="job-main"><span class="job-name">${esc(j.job_title || 'งาน')}</span>${j.work_site ? `<span class="job-sub">${esc(j.work_site)}</span>` : ''}</span>
-    </button>`;
-  };
+  jobList = [...next.data, ...past.data];
+  const row = jobRow;
   pane.innerHTML = `
     <div class="section-head"><h2>งานที่จะถึง</h2><span class="muted">${next.data.length} งาน</span></div>
     ${next.data.length ? `<section class="tx-group">${next.data.map(row).join('')}</section>` : '<p class="muted pd-note">ยังไม่มีงานที่จะถึง</p>'}
@@ -596,8 +618,26 @@ async function renderJobs() {
 function onJobsClick(e) {
   const add = e.target.closest('[data-job-add]');
   if (add) return openJobForm(null, { projectId: pid, date: todayISO() });
-  const j = e.target.closest('[data-date]');
-  if (j) { goToDate(j.dataset.date); navigate('schedule'); }
+  const j = e.target.closest('[data-job]');
+  if (j) showJob(jobList.find(x => x.id === j.dataset.job));
+}
+
+// แถวงาน: วัน/เวลา ชื่องาน สถานที่ และขั้นตอนที่ผูกไว้
+let jobList = [];
+function jobRow(j) {
+  const time = j.start_time ? j.start_time.slice(0, 5) + (j.end_time ? '–' + j.end_time.slice(0, 5) : '') : 'ทั้งวัน';
+  const step = j.task_id && tasks.find(t => t.id === j.task_id);
+  return `<button type="button" class="job-row" data-job="${esc(j.id)}">
+    <span class="job-time">${esc(thaiDateShort(j.work_date))}<small>${esc(time)}</small></span>
+    <span class="job-main"><span class="job-name">${esc(j.job_title || 'งาน')}</span>${j.work_site ? `<span class="job-sub">${esc(j.work_site)}</span>` : ''}${step ? `<span class="job-step${step.done ? ' is-done' : ''}">${icon(step.done ? 'check' : 'steps')}${esc(step.title)}</span>` : ''}</span>
+  </button>`;
+}
+
+// รายละเอียดงาน (โหลดรายชื่อสมาชิกก่อน เพื่อแสดงชื่อคนไป)
+async function showJob(j) {
+  if (!j) return;
+  await membersOf(j.project_id);
+  openJobDetail(j);
 }
 
 // ใช้หลังมีการเปลี่ยนแปลงจากที่อื่น (เช่นบันทึกเงิน / แก้ Project)

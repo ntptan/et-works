@@ -4,6 +4,7 @@ import { icon } from '../icons.js';
 import { store, remember, recall } from '../store.js';
 import { esc, toISODate, parseDate, thaiDate, toast, openSheet, closeSheet, confirmDialog, errText } from '../ui.js';
 import { projectOptions as projectOpts, openProject } from '../progress.js';
+import { setTaskDone, saveErr } from './taskdone.js';
 import { reloadSchedule, membersOf, attendeeNames, projectName, canEditJob, shortName, timeText } from './schedule.js';
 
 const WORK_TYPES = ['ประชุม (Meeting)', 'งานก่อสร้าง', 'นัดคุยกับลูกค้า', 'สำรวจหน้างาน', 'ติดตั้งระบบ',
@@ -26,6 +27,8 @@ function formHtml(job, defaults) {
   return `
   <form class="tx-form job-form" novalidate${job ? ' data-edit' : ''}>
     <label class="sheet-field"><span>Project</span><select name="project">${projectOptions}</select></label>
+    <label class="sheet-field"><span>ขั้นตอนงาน</span><select name="task"><option value="">— ไม่ผูกกับขั้นตอน —</option></select>
+      <small class="field-hint">งานนี้ทำเพื่อขั้นตอนไหนของ Project</small></label>
     <div class="sheet-field"><span>ประเภทงาน</span><div class="chips" data-types></div>
       <input name="customType" class="hidden" placeholder="พิมพ์ประเภทงาน" aria-label="ประเภทงานอื่น"></div>
     <label class="sheet-field"><span>ชื่องาน *</span><input name="title" autocomplete="off" placeholder="เช่น ติดตั้งแผงโซลาร์ หลังคาโรงงาน" value="${esc(defaults.title)}"></label>
@@ -47,13 +50,14 @@ function formHtml(job, defaults) {
 }
 
 // เปิดฟอร์ม: job = แก้งานเดิม, copyFrom = คัดลอกงานไปวันอื่น, ไม่มีทั้งคู่ = เพิ่มใหม่
-export async function openJobForm(job = null, { date, projectId, copyFrom } = {}) {
+export async function openJobForm(job = null, { date, projectId, copyFrom, taskId, title: presetTitle } = {}) {
   if (!store.projects.length) return toast('ยังไม่มี Project ให้เพิ่มงาน', 'error');
   const src = job || copyFrom;
   const pick = id => store.projects.find(p => p.id === id)?.id;
   const defaults = {
     project: src?.project_id || pick(projectId) || pick(recall('job_project')) || store.projects[0].id,
-    title: src?.job_title || '',
+    title: src?.job_title || presetTitle || '',
+    task: src ? (src.task_id || '') : (taskId || ''),
     date: job?.work_date || date || (copyFrom ? nextDay(copyFrom.work_date) : toISODate(new Date())),
     start: src?.start_time, end: src?.end_time,
     site: src?.work_site || '', note: src?.note || '',
@@ -116,7 +120,22 @@ export async function openJobForm(job = null, { date, projectId, copyFrom } = {}
     chip.setAttribute('aria-pressed', String(state.people.has(id)));
     resetWarn();
   };
-  f.project.onchange = () => { resetWarn(); renderPeople(); };
+  // รายการขั้นตอนของ Project ที่เลือก (ขั้นที่ยังไม่เสร็จขึ้นก่อน)
+  async function renderTasks() {
+    const projectId = f.project.value;
+    const keep = f.task.value || defaults.task;
+    const { data, error } = await sb.from('project_tasks').select('id,title,done,sort').eq('project_id', projectId).order('sort').order('created_at');
+    if (f.project.value !== projectId) return;
+    const rows = error ? [] : (data || []);
+    const opt = t => `<option value="${esc(t.id)}">${esc(t.title)}${t.done ? ' (เสร็จแล้ว)' : ''}</option>`;
+    f.task.innerHTML = `<option value="">${rows.length ? '— ไม่ผูกกับขั้นตอน —' : 'Project นี้ยังไม่มีขั้นตอน'}</option>`
+      + rows.filter(t => !t.done).map(opt).join('') + rows.filter(t => t.done).map(opt).join('');
+    f.task.value = rows.some(t => t.id === keep) ? keep : '';
+    f.task.disabled = !rows.length;
+    defaults.task = '';
+  }
+
+  f.project.onchange = () => { resetWarn(); renderPeople(); renderTasks(); };
   [f.date, f.start, f.end].forEach(el => el.addEventListener('change', resetWarn));
   form.querySelector('[data-cancel]').onclick = () => closeSheet();
 
@@ -136,7 +155,7 @@ export async function openJobForm(job = null, { date, projectId, copyFrom } = {}
       const { error } = job
         ? await sb.from('work_schedules').update(payload).eq('id', job.id)
         : await sb.from('work_schedules').insert({ ...payload, created_by: store.user.id });
-      if (error) { errBox.textContent = 'บันทึกไม่สำเร็จ: ' + errText(error); return; }
+      if (error) { errBox.textContent = saveErr(error); return; }
       remember('job_project', payload.project_id);
       if (payload.work_type) remember('job_type', payload.work_type);
       toast(job ? 'บันทึกการแก้ไขแล้ว' : copyFrom ? 'คัดลอกงานแล้ว' : 'เพิ่มงานแล้ว', 'success');
@@ -148,7 +167,7 @@ export async function openJobForm(job = null, { date, projectId, copyFrom } = {}
   };
 
   renderTypes();
-  await renderPeople();
+  await Promise.all([renderPeople(), renderTasks()]);
   if (!job && !copyFrom) f.title.focus();
 }
 
@@ -166,6 +185,7 @@ function readForm(f, state) {
     work_site: f.site.value.trim() || null,
     attendee_ids: [...state.people],
     note: f.note.value.trim() || null,
+    task_id: f.task.value || null,
     // ไม่แตะคอลัมน์ attendees (ข้อความเดิม) เพื่อเก็บข้อมูลเก่าไว้
   };
 }
@@ -212,10 +232,12 @@ export function openJobDetail(j) {
       ${row('เวลา', esc(timeText(j)))}
       ${row('Project', esc(projectName(j.project_id)))}
       ${row('ประเภท', esc(j.work_type || ''))}
+      ${j.task_id ? '<div class="detail-row" data-step-row><dt>ขั้นตอน</dt><dd class="muted">กำลังโหลด…</dd></div>' : ''}
       ${row('สถานที่', map ? `${esc(j.work_site)}<br><a href="${map}" target="_blank" rel="noopener">เปิดแผนที่ ↗</a>` : '')}
       ${row('คนไป', esc(who))}
       ${row('หมายเหตุ', esc(j.note || '').replace(/\n/g, '<br>'))}
     </dl>
+    <div data-step-action></div>
     <button type="button" class="secondary block" data-project>ดูความคืบหน้า Project</button>
     <div class="sheet-actions">
       <button type="button" class="secondary" data-copy>คัดลอกไปวันอื่น</button>
@@ -228,6 +250,25 @@ export function openJobDetail(j) {
   sheet.querySelector('[data-project]').onclick = () => { closeSheet(); setTimeout(() => openProject(j.project_id), 150); };
   sheet.querySelector('[data-edit]')?.addEventListener('click', () => openJobForm(j));
   sheet.querySelector('[data-delete]')?.addEventListener('click', () => deleteJob(j));
+  if (j.task_id) showStep(sheet, j);
+}
+
+// ขั้นตอนที่งานนี้ผูกไว้ + ปุ่ม "ขั้นตอนนี้เสร็จแล้ว" (ทำงานเสร็จหน้างาน → อัปเดตความคืบหน้าได้ทันที)
+async function showStep(sheet, j) {
+  const { data: t, error } = await sb.from('project_tasks').select('*').eq('id', j.task_id).maybeSingle();
+  const rowEl = sheet.querySelector('[data-step-row] dd');
+  if (!rowEl?.isConnected) return; // sheet ถูกปิด/เปลี่ยนไปแล้ว
+  if (error || !t) { rowEl.textContent = error ? 'โหลดขั้นตอนไม่สำเร็จ' : 'ขั้นตอนถูกลบไปแล้ว'; return; }
+  rowEl.classList.remove('muted');
+  rowEl.innerHTML = `${esc(t.title)} <span class="step-pill${t.done ? ' is-done' : ''}">${t.done ? 'เสร็จแล้ว' : 'ยังไม่เสร็จ'}</span>`
+    + (t.done && t.done_note ? `<br><span class="muted">${esc(t.done_note).replace(/\n/g, '<br>')}</span>` : '');
+  if (t.done) return;
+  const box = sheet.querySelector('[data-step-action]');
+  box.innerHTML = `<button type="button" class="block" data-step-done>${icon('check')} ขั้นตอนนี้เสร็จแล้ว</button>`;
+  box.querySelector('[data-step-done]').onclick = async () => {
+    const saved = await setTaskDone(t, true);
+    if (saved) afterChange();
+  };
 }
 
 async function deleteJob(j) {

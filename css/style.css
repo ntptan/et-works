@@ -1039,6 +1039,32 @@ body.sheet-lock { overflow: hidden; }
 .template-list small { color: var(--muted); font-weight: 400; }
 .pd-empty { justify-items: stretch; }
 
+/* ขั้นตอน ↔ งาน: รายละเอียดตอนเสร็จ + ป้ายงานที่นัด */
+.task-detail { font-size: var(--fs-xs); color: var(--ink); opacity: .8; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.task-detail::before { content: "✓ "; color: var(--income); font-weight: 700; }
+.task-job, .job-step { display: inline-flex; align-items: center; gap: 4px; justify-self: start; max-width: 100%;
+  margin-top: 2px; padding: 2px 8px; border-radius: 99px; font-size: var(--fs-xs); font-weight: 500;
+  background: var(--brand-soft); color: var(--brand); overflow-wrap: anywhere; }
+.task-job .ic, .job-step .ic { width: 14px; height: 14px; flex: none; }
+.job-step.is-done { background: color-mix(in srgb, var(--income) 14%, transparent); color: var(--income); }
+.task-detail-box { padding: 10px 12px; border-radius: var(--r-md); background: color-mix(in srgb, var(--income) 10%, transparent); }
+.task-detail-box small { font-size: var(--fs-xs); color: var(--income); font-weight: 600; }
+.task-detail-box p { margin: 2px 0 0; overflow-wrap: anywhere; }
+.task-jobs { display: grid; gap: 8px; }
+.task-jobs .section-head { margin: 4px 0 0; }
+.task-jobs .ic { width: 18px; height: 18px; }
+.field-hint { font-size: var(--fs-xs); color: var(--muted); font-weight: 400; }
+.step-pill { display: inline-block; padding: 0 8px; border-radius: 99px; font-size: var(--fs-xs); background: var(--action-soft); color: var(--ink); }
+.step-pill.is-done { background: color-mix(in srgb, var(--income) 14%, transparent); color: var(--income); }
+.task-done-head { display: grid; gap: 8px; padding: 12px 14px; border-radius: var(--r-md); background: var(--fill); }
+.task-done-head > b { overflow-wrap: anywhere; }
+.task-done-progress { display: grid; grid-template-columns: auto auto auto; justify-content: start; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; }
+.task-done-progress > span:first-child { color: var(--muted); }
+.task-done-progress > b { font-size: 20px; color: var(--income); }
+.task-done-progress .progress-track { grid-column: 1 / -1; width: 100%; min-width: 200px; }
+.task-done-progress .progress-track > i { background: var(--income); }
+
 /* แถวความคืบหน้าในหน้าหลัก */
 .progress-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
 .progress-label { font-size: var(--fs-xs); font-weight: 600; color: var(--brand); white-space: nowrap; }
