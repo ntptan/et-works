@@ -5,6 +5,7 @@ import { store, remember, recall } from '../store.js';
 import { esc, toISODate, parseDate, thaiDate, toast, openSheet, closeSheet, confirmDialog, errText } from '../ui.js';
 import { projectOptions as projectOpts, openProject } from '../progress.js';
 import { setTaskDone, saveErr } from './taskdone.js';
+import { mountMapPicker, mapsUrl, coordText } from '../mappicker.js';
 import { reloadSchedule, membersOf, attendeeNames, projectName, canEditJob, canDeleteJob, shortName, timeText } from './schedule.js';
 
 
@@ -34,7 +35,11 @@ function formHtml(job, defaults) {
       <label class="sheet-field"><span>เริ่ม</span><input name="start" type="time" value="${esc(hhmm(defaults.start))}"></label>
       <label class="sheet-field"><span>ถึง</span><input name="end" type="time" value="${esc(hhmm(defaults.end))}"></label>
     </div>
-    <label class="sheet-field"><span>สถานที่</span><input name="site" autocomplete="off" placeholder="ชื่อสถานที่ หรือที่อยู่" value="${esc(defaults.site)}"></label>
+    <div class="sheet-field"><label for="jobSite">สถานที่</label>
+      <input id="jobSite" name="site" autocomplete="off" placeholder="ชื่อสถานที่ เช่น โรงงาน ABC บางนา" value="${esc(defaults.site)}">
+      <div class="site-loc" data-loc></div>
+      <div data-loc-picker></div>
+    </div>
     <div class="sheet-field"><span>คนไป</span><div class="chips" data-people><span class="muted">กำลังโหลด...</span></div></div>
     <label class="sheet-field"><span>หมายเหตุ</span><textarea name="note" rows="2" placeholder="ไม่บังคับ">${esc(defaults.note)}</textarea></label>
     <div class="sheet-warn hidden" role="status"></div>
@@ -58,16 +63,19 @@ export async function openJobForm(job = null, { date, projectId, copyFrom, taskI
     date: job?.work_date || date || (copyFrom ? nextDay(copyFrom.work_date) : toISODate(new Date())),
     start: src?.start_time, end: src?.end_time,
     site: src?.work_site || '', note: src?.note || '',
+    loc: src?.site_lat != null && src?.site_lng != null ? { lat: src.site_lat, lng: src.site_lng } : null,
   };
   const state = {
     people: new Set(src?.attendee_ids || []),
     task: defaults.task,   // ขั้นตอนที่ผูก ('' = งานอื่นที่ไม่อยู่ในขั้นตอน)
     steps: [],             // ขั้นตอนของ Project ที่เลือก
     warned: false,
+    loc: defaults.loc,     // พิกัดที่ปักหมุด { lat, lng } หรือ null
+    picker: null,          // แผนที่ที่เปิดอยู่
   };
 
   const title = job ? 'แก้ไขงาน' : copyFrom ? 'คัดลอกงาน' : 'เพิ่มงาน';
-  const sheet = openSheet(formHtml(job, defaults), { title });
+  const sheet = openSheet(formHtml(job, defaults), { title, onClose: () => state.picker?.destroy() });
   const form = sheet.querySelector('form');
   const f = form.elements;
   const errBox = form.querySelector('.sheet-error');
@@ -116,6 +124,33 @@ export async function openJobForm(job = null, { date, projectId, copyFrom, taskI
       : '<span class="muted">ยังไม่มีสมาชิกใน Project นี้</span>';
     if (job?.attendees && !job.attendee_ids?.length) box.insertAdjacentHTML('beforeend', `<span class="muted">เดิม: ${esc(job.attendees)}</span>`);
   }
+
+  // ปักหมุดสถานที่: ปุ่มเปิดแผนที่ / แสดงว่าปักแล้ว / ลบหมุด
+  function renderLoc() {
+    const box = form.querySelector('[data-loc]');
+    const open = !!state.picker;
+    box.innerHTML = state.loc
+      ? `<span class="loc-set">${icon('pin')} ปักหมุดแล้ว <small>${esc(coordText(state.loc))}</small></span>
+         ${open ? '' : '<button type="button" class="link-btn" data-loc-open>ย้ายหมุด</button>'}
+         <button type="button" class="link-btn danger-link" data-loc-clear>ลบหมุด</button>`
+      : open ? '' : `<button type="button" class="secondary loc-btn" data-loc-open>${icon('pin')} ปักหมุดบนแผนที่</button>`;
+    if (open) box.insertAdjacentHTML('beforeend', '<button type="button" class="link-btn" data-loc-done>ปิดแผนที่</button>');
+  }
+  function closePicker() { state.picker?.destroy(); state.picker = null; renderLoc(); }
+  form.querySelector('[data-loc]').onclick = e => {
+    if (e.target.closest('[data-loc-clear]')) { state.loc = null; closePicker(); return; }
+    if (e.target.closest('[data-loc-done]')) { closePicker(); return; }
+    if (!e.target.closest('[data-loc-open]')) return;
+    state.picker = mountMapPicker(form.querySelector('[data-loc-picker]'), {
+      initial: state.loc,
+      query: state.loc ? '' : f.site.value.trim(),
+      onChange: loc => { state.loc = loc; renderLoc(); },
+      onName: name => { if (!f.site.value.trim()) f.site.value = name; },
+    });
+    renderLoc();
+    form.querySelector('[data-loc-picker]').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  };
+  renderLoc();
 
   form.querySelector('[data-steps]').onclick = e => {
     const chip = e.target.closest('[data-step]');
@@ -182,6 +217,8 @@ function readForm(f, state) {
     start_time: f.start.value || null,
     end_time: f.end.value || null,
     work_site: f.site.value.trim() || null,
+    site_lat: state.loc ? state.loc.lat : null,
+    site_lng: state.loc ? state.loc.lng : null,
     attendee_ids: [...state.people],
     note: f.note.value.trim() || null,
     task_id: step ? step.id : null,
@@ -222,7 +259,8 @@ function afterChange() {
 // ---------- รายละเอียดงาน ----------
 export function openJobDetail(j) {
   const who = attendeeNames(j);
-  const map = j.work_site ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(j.work_site)}` : '';
+  const map = mapsUrl(j);
+  const pinned = j.site_lat != null;
   const row = (label, value) => value ? `<div class="detail-row"><dt>${label}</dt><dd>${value}</dd></div>` : '';
   const editable = canEditJob(j);
   const deletable = canDeleteJob(j);
@@ -232,7 +270,7 @@ export function openJobDetail(j) {
       ${row('เวลา', esc(timeText(j)))}
       ${row('Project', esc(projectName(j.project_id)))}
       ${j.task_id ? '<div class="detail-row" data-step-row><dt>ขั้นตอน</dt><dd class="muted">กำลังโหลด…</dd></div>' : ''}
-      ${row('สถานที่', map ? `${esc(j.work_site)}<a class="map-link" href="${map}" target="_blank" rel="noopener">เปิดแผนที่ ↗</a>` : '')}
+      ${row('สถานที่', map ? `${esc(j.work_site || 'ตามหมุด')}<a class="map-link" href="${map}" target="_blank" rel="noopener">${pinned ? 'นำทาง' : 'ค้นในแผนที่'} ↗</a>${pinned ? '' : '<small class="muted">ยังไม่ได้ปักหมุด อาจเปิดผิดที่</small>'}` : '')}
       ${row('คนไป', esc(who))}
       ${row('หมายเหตุ', esc(j.note || '').replace(/\n/g, '<br>'))}
     </dl>

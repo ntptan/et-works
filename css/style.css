@@ -1445,3 +1445,31 @@ button.accept-btn { background: var(--ok); color: #fff; }
 .set-row[open] .set-chev { transform: rotate(90deg); }
 .set-body { display: grid; gap: 12px; padding: 4px 16px 18px; }
 .set-body > h2 { display: none; }
+
+/* ---------- ปักหมุดสถานที่ (js/mappicker.js) ---------- */
+.site-loc { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.site-loc:empty { display: none; }
+.site-loc .loc-btn { min-height: var(--tap); display: inline-flex; align-items: center; gap: 6px; }
+.loc-set { display: inline-flex; align-items: center; gap: 6px; color: var(--ok, #0E8A5F); font-weight: 600; font-size: var(--fs-sm); }
+.loc-set small { color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.loc-set .ic { width: 18px; height: 18px; }
+button.link-btn.danger-link { color: var(--danger, #C62828); }
+.map-picker { display: grid; gap: 8px; margin-top: 4px; }
+.map-search { display: flex; gap: 8px; }
+.map-search input { flex: 1; min-width: 0; font-size: 16px; }
+.map-search button { flex: none; min-height: var(--tap); padding: 0 14px; }
+.map-msg { margin: 0; font-size: var(--fs-xs); font-weight: 400; }
+.map-msg:empty { display: none; }
+.map-results { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--surface); }
+.map-results li + li { border-top: 1px solid var(--line); }
+.map-results button { display: grid; gap: 2px; width: 100%; min-height: var(--tap); padding: 10px 12px; text-align: left; background: transparent; color: var(--ink); border-radius: 0; }
+.map-results small { color: var(--muted); font-weight: 400; font-size: var(--fs-xs); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.map-canvas { position: relative; height: 260px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: var(--surface-2, #E8ECF1); isolation: isolate; }
+.map-el { position: absolute; inset: 0; }
+/* หมุดกลางจอ: ปลายหมุดชี้ตรงกลางแผนที่พอดี */
+.map-crosshair { position: absolute; left: 50%; top: 50%; z-index: 500; transform: translate(-50%, -100%); pointer-events: none; color: #D32F2F; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+.map-crosshair .ic { width: 36px; height: 36px; fill: #E53935; stroke: #fff; stroke-width: 1.5; }
+.map-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.map-tools button { min-height: var(--tap); display: inline-flex; align-items: center; gap: 6px; }
+.map-coords { font-size: var(--fs-xs); font-weight: 400; font-variant-numeric: tabular-nums; }
+.job-detail .map-link + small { display: block; margin-top: 2px; font-size: var(--fs-xs); }
