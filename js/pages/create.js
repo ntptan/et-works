@@ -41,11 +41,23 @@ const GROUPS = [
 ];
 // ในหน้า Project ไม่มีเรื่องขายที่ผูกกับ Project ได้ตรง ๆ (ใบแจ้งหนี้/ใบเสร็จเลือกจากงวด) แต่ยังเปิดได้
 
+// กลุ่มที่ตรงกับหน้าที่เปิดอยู่ขึ้นก่อน (อยู่หน้าขาย → กลุ่มขายอยู่บนสุด)
+const PAGE_GROUP = {
+  schedule: 'งาน', projects: 'งาน', project: 'งาน', home: 'งาน',
+  money: 'เงิน', report: 'เงิน',
+  quotes: 'ขาย', quote: 'ขาย', receivables: 'ขาย', customers: 'ขาย', customer: 'ขาย', doc: 'ขาย',
+  prices: 'ราคา',
+};
+function orderForPage(groups) {
+  const first = PAGE_GROUP[store.currentPage];
+  return [...groups].sort((a, b) => Number(b[0] === first) - Number(a[0] === first));
+}
+
 export function openCreateMenu() {
   const pid = store.currentPage === 'project' ? currentProjectId() : null;
   const project = pid && store.projects.find(p => p.id === pid);
   const canAdmin = pid ? isAdminOf(pid) : store.isAdmin;
-  const groups = GROUPS.map(([name, items]) => [name, items.filter(([key, , , admin]) => (!admin || canAdmin) && !(key === 'project' && pid))]).filter(([, items]) => items.length);
+  const groups = orderForPage(GROUPS.map(([name, items]) => [name, items.filter(([key, , , admin]) => (!admin || canAdmin) && !(key === 'project' && pid))]).filter(([, items]) => items.length));
   const sheet = openSheet(`
     ${project ? `<p class="create-for">ใน Project <b>${esc(project.name)}</b></p>` : ''}
     <div class="create-groups">${groups.map(([name, items]) => `

@@ -1652,12 +1652,15 @@ button.q-row:active:not(:disabled) { transform: none; opacity: 1; background: va
 .q-item-profit span { font-weight: 500; }
 
 /* ---------- เมนู + แบบแบ่งกลุ่ม ---------- */
-.create-groups { display: grid; gap: 14px; }
+/* เมนูสร้างใหม่: แถวเล็ก 2 คอลัมน์ (ไอคอน + ชื่อ) — กลุ่มของหน้าที่เปิดอยู่ขึ้นก่อน */
+.create-groups { display: grid; gap: 12px; }
 .create-group h3 { margin: 0 0 6px; padding: 0 4px; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
-.create-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
-.create-tile { display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 88px; padding: 10px 4px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink); font-weight: 400; text-align: center; }
+.create-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.create-tile { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 10px 6px 6px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink); font-weight: 400; text-align: left; }
 .create-tile:active:not(:disabled) { transform: none; opacity: 1; background: var(--press); }
-.create-tile b { font-weight: 600; font-size: var(--fs-sm); line-height: 1.3; }
+.create-tile .action-ic { width: 38px; height: 38px; flex: none; border-radius: 10px; }
+.create-tile .action-ic .ic { width: 20px; height: 20px; }
+.create-tile b { font-weight: 600; font-size: var(--fs-sm); line-height: 1.25; min-width: 0; overflow-wrap: anywhere; }
 .action-ic.is-invoice, .action-ic.is-receipt { background: var(--action-soft); color: var(--warn); }
 .action-ic.is-customer { background: var(--brand-soft); color: var(--brand); }
 a.cust-row { text-decoration: none; }
@@ -1710,22 +1713,12 @@ a.cust-row { text-decoration: none; }
 .pb-stale { display: inline-flex; align-items: center; gap: 3px; color: var(--warn, #B25000) !important; font-weight: 600; }
 .pb-stale svg { width: 12px; height: 12px; flex: none; }
 .q-suggest .pb-line { grid-column: 1 / -1; white-space: normal; font-size: 11px; }
-.q-suggest .pb-line .pb-stale { margin-left: 6px; }
-
+.q-suggest 
 /* หน้า ขาย → ราคา */
 .pb-note { display: flex; align-items: center; gap: 6px; margin: 4px 4px 10px; color: var(--muted); font-size: var(--fs-xs); }
 .pb-note svg { width: 13px; height: 13px; flex: none; }
-.pb-count { margin: 0 4px 6px; color: var(--muted); font-size: var(--fs-xs); }
-.pb-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; min-height: 62px; padding: 10px 16px; background: transparent; color: var(--ink); border-radius: 0; text-align: left; font-weight: 400; }
-.pb-row + .pb-row::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; border-top: 1px solid var(--line); }
-.pb-row:active:not(:disabled) { transform: none; opacity: 1; background: var(--press); }
-.pb-main { display: grid; gap: 2px; min-width: 0; }
-.pb-main b { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
 .pb-line { color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 .pb-line .pb-stale { display: flex; margin-top: 2px; }
-.pb-side { display: grid; justify-items: end; gap: 2px; text-align: right; }
-.pb-side b { font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pb-side small { color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
 
 /* ประวัติราคา (sheet) */
 .pb-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
@@ -1761,7 +1754,31 @@ a.cust-row { text-decoration: none; }
 .pb-hist-top .pb-edit { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; }
 .pb-hist-top .pb-edit svg { width: 14px; height: 14px; }
 .pb-add { margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; }
-.pb-side .pb-cost { color: var(--muted); font-weight: 600; }
 /* ปุ่มเพิ่มตารางงานใต้รายการงานของวันที่เลือก (แบบเดียวกับ สร้าง Project) */
 .sched-add { margin: 12px 0 8px; }
 .sched-add[hidden] { display: none; }
+
+/* หน้า ขาย → ราคา (แบบใหม่): ค้นหา + ปุ่มเพิ่มบรรทัดเดียว · การ์ดรายการโชว์ ขาย / ทุน / % กำไร */
+.pb-tools { display: grid; gap: 10px; }
+.pb-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.pb-search input[type=search] { width: 100%; }
+.pb-addbtn { display: inline-flex; align-items: center; gap: 4px; min-height: var(--tap); padding: 0 14px; white-space: nowrap; }
+.pb-addbtn svg { width: 18px; height: 18px; }
+.pb-sort [data-sort-n] { color: var(--warn); font-weight: 700; }
+.pb-count { margin: 4px 4px 8px; color: var(--muted); font-size: var(--fs-xs); }
+.pb-list { display: grid; gap: 8px; }
+.pb-row { display: grid; gap: 8px; width: 100%; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; color: var(--ink); text-align: left; font-weight: 400; }
+.pb-row:active:not(:disabled) { transform: none; opacity: 1; background: var(--press); }
+.pb-name { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start; }
+.pb-name b { font-size: var(--fs-md, 17px); line-height: 1.35; overflow-wrap: anywhere; }
+.pb-margin { padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--income) 14%, transparent); color: var(--income); font-size: var(--fs-xs); font-weight: 700; white-space: nowrap; }
+.pb-margin.is-loss { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.pb-figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.pb-figs > span { display: grid; gap: 1px; padding: 6px 10px; border-radius: 10px; background: var(--fill); min-width: 0; }
+.pb-figs small { color: var(--muted); font-size: 11px; }
+.pb-figs b { font-variant-numeric: tabular-nums; font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-figs small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pb-figs b small { font-weight: 400; }
+.pb-meta { color: var(--muted); font-size: var(--fs-xs); line-height: 1.4; }
+.pb-row > .pb-stale { font-size: var(--fs-xs); }
+.pricesArea .pb-note, #pricesArea > .pb-note { margin-top: 14px; }
