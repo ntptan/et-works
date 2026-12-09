@@ -87,6 +87,7 @@ function renderList() {
 let q = null;          // ใบเสนอราคาที่กำลังแก้ (state ของฟอร์ม)
 let customers = [];
 let dirty = false;
+let openItem = -1;     // รายการที่กำลังแก้ (เปิดได้ทีละรายการ ที่เหลือย่อเหลือบรรทัดเดียว)
 
 const blankItem = () => ({ desc: '', qty: 1, unit: 'งาน', price: '' });
 
@@ -115,12 +116,15 @@ export async function renderQuoteEditor() {
     q = { ...data, items: data.items?.length ? data.items : [blankItem()], installments: data.installments || [] };
   }
   dirty = false;
+  openItem = -1;
   setPageTitle(q.doc_no || 'ใบเสนอราคาใหม่', STATUS_LABEL[q.status]);
   renderEditor();
 }
 
 function renderEditor() {
   const area = $('quoteArea');
+  if (openItem >= q.items.length) openItem = -1;
+  if (q.items.length === 1 && isBlankItem(q.items[0])) openItem = 0;
   const locked = q.status === 'accepted';
   const projects = adminProjects();
   area.innerHTML = `
@@ -173,8 +177,11 @@ function renderEditor() {
       </div>
 
       <div id="qError" class="error" role="alert"></div>
+      <div class="q-savebar">
+        <span><small>รวมทั้งสิ้น</small><b id="qBarTotal"></b></span>
+        <button type="submit">บันทึก</button>
+      </div>
       <div class="q-actions">
-        <button type="submit" class="block">บันทึก</button>
         <button type="button" class="secondary block" data-print>${icon('print')} ดู / พิมพ์ PDF</button>
         ${q.id && !locked ? `<div class="btn-row two">
           ${q.status === 'draft' ? '<button type="button" class="secondary" data-status="sent">ส่งให้ลูกค้าแล้ว</button>' : '<button type="button" class="secondary" data-status="rejected">ลูกค้าไม่ตกลง</button>'}
@@ -190,20 +197,43 @@ function renderEditor() {
   bindEditor();
 }
 
-function itemHtml(it, i) {
+const isBlankItem = it => !String(it.desc || '').trim() && !toNumber(it.price);
+const fmtNum = n => Number(n).toLocaleString('th-TH', { maximumFractionDigits: 2 });
+
+// รายการที่ย่อ: บรรทัดเดียว แตะเพื่อแก้
+function itemSummary(it, i) {
   const line = toNumber(it.qty) * toNumber(it.price);
-  return `<div class="q-item" data-i="${i}">
+  const desc = String(it.desc || '').trim();
+  return `<div class="q-item is-folded" data-i="${i}">
+    <button type="button" class="q-fold" data-open-item="${i}" aria-label="แก้รายการที่ ${i + 1}">
+      <span class="q-no">${i + 1}</span>
+      <span class="q-fold-main"><b class="${desc ? '' : 'muted'}">${esc(desc || 'ยังไม่ใส่ชื่อรายการ')}</b>
+        <small>${esc(fmtNum(toNumber(it.qty)))} ${esc(it.unit || '')} × ${money(toNumber(it.price))}</small></span>
+      <b class="q-fold-amt">${money(line)}</b>
+    </button>
+  </div>`;
+}
+
+// รายการที่กำลังแก้
+function itemHtml(it, i) {
+  if (i !== openItem) return itemSummary(it, i);
+  const line = toNumber(it.qty) * toNumber(it.price);
+  return `<div class="q-item is-open" data-i="${i}">
     <div class="q-item-top">
+      <span class="q-no">${i + 1}</span>
       <label class="sr-only" for="qi_desc_${i}">รายการที่ ${i + 1}</label>
-      <textarea id="qi_desc_${i}" data-f="desc" rows="1" maxlength="300" placeholder="รายการที่ ${i + 1} เช่น แผงโซลาร์ 550W">${esc(it.desc)}</textarea>
-      <button type="button" class="icon-btn" data-remove-item="${i}" aria-label="ลบรายการที่ ${i + 1}">${icon('close')}</button>
+      <textarea id="qi_desc_${i}" data-f="desc" rows="1" maxlength="300" placeholder="ชื่อรายการ เช่น แผงโซลาร์ 550W">${esc(it.desc)}</textarea>
     </div>
     <div class="q-item-nums">
       <label><span>จำนวน</span><input data-f="qty" type="text" inputmode="decimal" value="${esc(String(it.qty ?? ''))}"></label>
       <label><span>หน่วย</span><input data-f="unit" maxlength="20" value="${esc(it.unit || '')}"></label>
       <label class="q-price"><span>ราคา/หน่วย</span><input data-f="price" type="text" inputmode="decimal" placeholder="0" value="${esc(String(it.price ?? ''))}"></label>
     </div>
-    <p class="q-line" data-line>${money(line)}</p>
+    <div class="q-item-foot">
+      <button type="button" class="small ghost-danger" data-remove-item="${i}">${icon('trash')} ลบ</button>
+      <b class="q-line" data-line>${money(line)}</b>
+      <button type="button" class="small secondary" data-close-item>เสร็จ</button>
+    </div>
   </div>`;
 }
 
@@ -241,6 +271,7 @@ function renderTotals() {
     ${c.discount ? `<div><dt>ส่วนลด</dt><dd>-${money(c.discount)}</dd></div><div><dt>หลังหักส่วนลด</dt><dd>${money(c.afterDiscount)}</dd></div>` : ''}
     ${toNumber(q.vat_rate) ? `<div><dt>VAT ${toNumber(q.vat_rate)}%</dt><dd>${money(c.vat)}</dd></div>` : ''}
     <div class="q-grand"><dt>รวมทั้งสิ้น</dt><dd>${money(c.total)}</dd></div>`;
+  $('qBarTotal').textContent = money(c.total);
   renderInstSum();
 }
 
@@ -276,20 +307,63 @@ function bindEditor() {
   form.querySelectorAll('[data-f="desc"]').forEach(autoGrow);
 }
 
+// เปิดรายการแล้วเลื่อนให้เห็น + โฟกัสช่องชื่อ
+function focusItem() {
+  const box = $('qItems').querySelector('.q-item.is-open');
+  if (!box) return;
+  box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  const ta = box.querySelector('textarea');
+  autoGrow(ta);
+  if (!ta.value) ta.focus({ preventScroll: true });
+}
+
+// ลบรายการ: มีข้อมูลแล้วต้องกดยืนยันก่อน
+async function removeItem(i) {
+  const it = q.items[i];
+  if (!it) return;
+  if (!isBlankItem(it)) {
+    const ok = await confirmDialog({
+      title: 'ลบรายการ',
+      message: `ลบรายการที่ ${i + 1} "${String(it.desc || '').trim() || 'ไม่มีชื่อ'}" (${money(toNumber(it.qty) * toNumber(it.price))}) ใช่หรือไม่?`,
+      okText: 'ลบรายการ', danger: true,
+    });
+    if (!ok) return;
+  }
+  q.items.splice(i, 1);
+  if (!q.items.length) q.items.push(blankItem());
+  openItem = q.items.length === 1 && isBlankItem(q.items[0]) ? 0 : -1;
+  dirty = true; renderItems(); renderTotals();
+  toast('ลบรายการแล้ว — กดบันทึกเพื่อยืนยัน', 'success');
+}
+
+// ลบงวด: มีข้อมูลแล้วต้องกดยืนยันก่อน
+async function removeInst(i) {
+  const x = q.installments[i];
+  if (!x) return;
+  if (String(x.label || '').trim() || toNumber(x.percent) || x.due) {
+    const ok = await confirmDialog({
+      title: 'ลบงวดชำระ',
+      message: `ลบ "${String(x.label || '').trim() || 'งวดที่ ' + (i + 1)}" ${toNumber(x.percent) ? toNumber(x.percent) + '% ' : ''}ใช่หรือไม่?`,
+      okText: 'ลบงวด', danger: true,
+    });
+    if (!ok) return;
+  }
+  q.installments.splice(i, 1);
+  dirty = true; renderInstallments();
+}
+
 const autoGrow = el => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; };
 
 async function onEditorClick(e) {
   const b = e.target.closest('button');
   if (!b || b.type === 'submit') return;
   const d = b.dataset;
-  if ('addItem' in d) { q.items.push(blankItem()); dirty = true; renderItems(); renderTotals(); $('qItems').lastElementChild.querySelector('textarea').focus(); return; }
-  if (d.removeItem !== undefined) {
-    q.items.splice(Number(d.removeItem), 1);
-    if (!q.items.length) q.items.push(blankItem());
-    dirty = true; renderItems(); renderTotals(); return;
-  }
+  if ('addItem' in d) { q.items.push(blankItem()); openItem = q.items.length - 1; dirty = true; renderItems(); renderTotals(); focusItem(); return; }
+  if (d.openItem !== undefined) { openItem = Number(d.openItem); renderItems(); focusItem(); return; }
+  if ('closeItem' in d) { openItem = -1; renderItems(); return; }
+  if (d.removeItem !== undefined) return removeItem(Number(d.removeItem));
   if ('addInst' in d) { q.installments.push({ label: '', percent: '', due: '' }); dirty = true; renderInstallments(); return; }
-  if (d.removeInst !== undefined) { q.installments.splice(Number(d.removeInst), 1); dirty = true; renderInstallments(); return; }
+  if (d.removeInst !== undefined) return removeInst(Number(d.removeInst));
   if (d.preset) {
     const labels = { 2: ['มัดจำ', 'ส่งมอบงาน'], 3: ['มัดจำ', 'ติดตั้งแล้วเสร็จ', 'ส่งมอบงาน'] };
     const parts = d.preset.split(',').map(Number);
@@ -337,7 +411,13 @@ async function save({ quiet = false } = {}) {
     : items.some(it => it.qty <= 0 || it.price < 0) ? 'จำนวนต้องมากกว่า 0 และราคาต้องไม่ติดลบ'
     : inst.length && Math.abs(instSum - 100) > 0.001 ? `งวดชำระรวมกันต้องได้ 100% (ตอนนี้ ${round2(instSum)}%)`
     : '';
-  if (err.textContent) { err.scrollIntoView({ block: 'center', behavior: 'smooth' }); return false; }
+  if (err.textContent) {
+    // รายการที่ผิดอาจถูกย่ออยู่ → เปิดให้เห็นเลย
+    const bad = q.items.findIndex(it => (String(it.desc || '').trim() || toNumber(it.price)) && (!String(it.desc || '').trim() || toNumber(it.qty) <= 0 || toNumber(it.price) < 0));
+    if (bad >= 0 && /รายการ|จำนวน/.test(err.textContent)) { openItem = bad; renderItems(); focusItem(); }
+    else err.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    return false;
+  }
   const c = calcQuote({ ...q, items });
   const payload = {
     title: q.title || null, customer_id: q.customer_id, project_id: q.project_id || null,

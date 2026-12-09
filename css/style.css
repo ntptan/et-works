@@ -1327,17 +1327,42 @@ button.recv-ok { min-height: var(--tap); padding: 4px 14px; color: var(--income)
 .field-pair .grow { flex: none; }
 .field-pair:has(> .icon-only) { grid-template-columns: minmax(0, 1fr) auto; }
 button.icon-only { width: var(--tap); padding: 0; display: grid; place-items: center; }
-.q-items { display: grid; gap: 10px; }
-.q-item { display: grid; gap: 8px; padding: 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
-.q-item-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; align-items: start; }
+.q-items { display: grid; gap: 8px; }
+.q-item { display: grid; gap: 8px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+.q-item.is-open { padding: 10px 12px 8px; border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }
+.q-no { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--fill); color: var(--muted); font-size: 12px; font-weight: 700; flex: none; font-variant-numeric: tabular-nums; }
+/* รายการที่ย่อ: บรรทัดเดียว แตะเพื่อแก้ */
+.q-fold { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; min-height: 56px; padding: 8px 12px; background: none; border: 0; border-radius: 12px; color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
+.q-fold:active { background: var(--press); }
+.q-fold-main { display: grid; min-width: 0; }
+.q-fold-main b { font-weight: 500; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
+.q-fold-main b.muted { color: var(--muted); font-weight: 400; }
+.q-fold-main small { color: var(--muted); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.q-fold-amt { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.q-item-top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: center; }
 .q-item-top textarea { resize: none; overflow: hidden; min-height: var(--tap); background: var(--surface); }
-.q-item-top .icon-btn { color: var(--muted); }
 .q-item-nums { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, .9fr) minmax(0, 1.3fr); gap: 8px; }
 .q-item-nums label { display: grid; gap: 2px; min-width: 0; }
 .q-item-nums span { font-size: 12px; color: var(--muted); padding-left: 4px; }
 .q-item-nums input { padding: 8px 10px; background: var(--surface); text-align: right; font-variant-numeric: tabular-nums; }
 .q-item-nums label:nth-child(2) input { text-align: left; }
-.q-line { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.q-item-foot { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.q-item-foot .ghost-danger { display: inline-flex; align-items: center; gap: 4px; }
+.q-item-foot .ghost-danger svg { width: 16px; height: 16px; }
+.q-line { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; margin: 0; }
+/* แถบรวมเงิน + บันทึก ติดล่างจอ (เหนือเมนูล่าง) */
+.q-savebar {
+  position: sticky; z-index: 5; bottom: calc(var(--nav-h) + var(--safe-b) + 8px);
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center;
+  padding: 8px 8px 8px 16px; border-radius: 16px;
+  background: var(--material); -webkit-backdrop-filter: saturate(180%) blur(20px); backdrop-filter: saturate(180%) blur(20px);
+  border: 1px solid var(--line); box-shadow: var(--shadow-lift);
+}
+.q-savebar > span { display: grid; min-width: 0; }
+.q-savebar small { color: var(--muted); font-size: var(--fs-xs); }
+.q-savebar b { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.q-savebar button { min-width: 112px; }
+@media (min-width: 900px) { .q-savebar { bottom: 12px; } }
 .q-vat { min-height: var(--tap); border: 0; padding: 0 0 0 4px; }
 .q-totals { display: grid; margin: 0; }
 .q-totals > div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-variant-numeric: tabular-nums; }
