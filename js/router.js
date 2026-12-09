@@ -27,17 +27,18 @@ window.addEventListener('beforeunload', e => {
 
 export const ROUTES = {
   home: { area: 'homeArea', title: 'วันนี้', admin: false },
-  projects: { area: 'projectsArea', title: 'Project', admin: false },
-  project: { area: 'projectDetailArea', title: 'Project', admin: false, back: 'projects' },   // #/project?id=...
-  schedule: { area: 'scheduleArea', title: 'ตารางงาน', admin: false },
+  // group = ปุ่มเมนูล่างที่สว่าง: work (งาน) · sales (ขาย) · money (เงิน)
+  projects: { area: 'projectsArea', title: 'งาน', admin: false, group: 'work' },
+  project: { area: 'projectDetailArea', title: 'Project', admin: false, group: 'work', back: 'projects' },   // #/project?id=...
+  schedule: { area: 'scheduleArea', title: 'งาน', admin: false, group: 'work' },
   money: { area: 'projectArea', title: 'เงิน', admin: true, group: 'money' },
-  receivables: { area: 'receivablesArea', title: 'เงิน', admin: true, group: 'money' },
-  quotes: { area: 'quotesArea', title: 'เงิน', admin: true, group: 'money' },
   report: { area: 'dashboardArea', title: 'เงิน', admin: true, group: 'money' },
-  quote: { area: 'quoteArea', title: 'ใบเสนอราคา', admin: true, group: 'money', back: 'quotes' },   // #/quote?id=... | ?new
-  customers: { area: 'customersArea', title: 'ลูกค้า', admin: true, group: 'money', back: 'quotes' },
-  customer: { area: 'customerArea', title: 'ลูกค้า', admin: true, group: 'money', back: 'quotes' },   // #/customer?id=...
-  doc: { area: 'docArea', title: 'เอกสาร', admin: true, group: 'money', back: 'quotes' },   // #/doc?quote=... | ?invoice=...
+  quotes: { area: 'quotesArea', title: 'ขาย', admin: true, group: 'sales' },
+  receivables: { area: 'receivablesArea', title: 'ขาย', admin: true, group: 'sales' },   // ?mode=open|received|invoice|receipt
+  customers: { area: 'customersArea', title: 'ขาย', admin: true, group: 'sales' },
+  quote: { area: 'quoteArea', title: 'ใบเสนอราคา', admin: true, group: 'sales', back: 'quotes' },   // #/quote?id=... | ?new
+  customer: { area: 'customerArea', title: 'ลูกค้า', admin: true, group: 'sales', back: 'customers' },   // #/customer?id=...
+  doc: { area: 'docArea', title: 'เอกสาร', admin: true, group: 'sales', back: 'quotes' },   // #/doc?quote=... | ?invoice=...
   settings: { area: 'settingsArea', title: 'ตั้งค่า', admin: false },
 };
 

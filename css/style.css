@@ -326,8 +326,8 @@ button.link-btn { justify-self: center; background: transparent; color: var(--br
 @keyframes page-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .page-lead { color: var(--muted); font-size: var(--fs-sm); padding: 0 4px; }
 /* ชิ้นแรกของหน้า (ที่ซ้อนบนแถบหัว) ลอยขึ้นมาเล็กน้อย */
-.content > #moneyTabs:not(.hidden),
-.content > #moneyTabs.hidden + .page:not(.hidden) > :not(.hidden):first-child,
+.content > #groupTabs:not(.hidden),
+.content > #groupTabs.hidden + .page:not(.hidden) > :not(.hidden):first-child,
 .content > .page:not(.hidden) > :first-child { box-shadow: var(--shadow-lift); }
 
 /* แถบเมนูล่าง + ปุ่ม + สีส้มกลมตรงกลาง */
@@ -1462,7 +1462,7 @@ button.accept-btn { background: var(--ok); color: #fff; }
 @media print {
   @page { size: A4; margin: 0; }
   body { background: #fff; }
-  .nav, .topbar, .compact-bar, .sidebar, #moneyTabs, .doc-tools, .toast-host, .sheet, .sheet-backdrop, #auth { display: none !important; }
+  .nav, .topbar, .compact-bar, .sidebar, #groupTabs, .doc-tools, .toast-host, .sheet, .sheet-backdrop, #auth { display: none !important; }
   .shell, .content { display: block; margin: 0; padding: 0; max-width: none; }
   .page:not(#docArea) { display: none !important; }
   #docArea { display: block; animation: none; }
@@ -1662,3 +1662,12 @@ button.q-row:active:not(:disabled) { transform: none; opacity: 1; background: va
 .action-ic.is-customer { background: var(--brand-soft); color: var(--brand); }
 a.cust-row { text-decoration: none; }
 .doc-kinds { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+/* ---------- ขาย → เก็บเงิน ---------- */
+.rp-modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.rp-modes button { padding: 4px 2px; }
+.rp-tools { display: grid; gap: 6px; }
+.rp-tools:empty { display: none; }
+/* member: เมนูล่างมี วันนี้ | + | งาน (ให้ปุ่ม + อยู่กลาง) */
+.is-member .nav .nav-add { order: 1; }
+.is-member .nav .nav-item[data-route="work"] { order: 2; }

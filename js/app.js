@@ -2,7 +2,7 @@
 import { sb } from './supabase.js';
 import { store, remember, recall } from './store.js';
 import { $, toast, errText } from './ui.js';
-import { ROUTES, startRouter, navigate, initialRoute } from './router.js';
+import { ROUTES, startRouter, navigate, initialRoute, allowed as allowedRoute } from './router.js';
 import { renderHome } from './pages/home.js';
 import { renderDashboard } from './pages/report.js';
 import { initMoney, reloadMoney } from './pages/money.js';
@@ -49,7 +49,23 @@ export function setPageTitle(title, sub = '') {
   document.title = title + ' · ET Works';
 }
 
-const MONEY_TABS = ['money', 'receivables', 'quotes', 'report'];
+// แถบแท็บบนของแต่ละหมวด (หน้าในหมวดเดียวกัน สลับได้ในแตะเดียว)
+export const TAB_GROUPS = {
+  work: [['schedule', 'ตารางงาน'], ['projects', 'Project']],
+  sales: [['quotes', 'เสนอราคา'], ['receivables', 'เก็บเงิน'], ['customers', 'ลูกค้า']],
+  money: [['money', 'รายการ'], ['report', 'รายงาน']],
+};
+const tabGroupOf = name => Object.keys(TAB_GROUPS).find(g => TAB_GROUPS[g].some(([k]) => k === name));
+
+// ปุ่มเมนูล่างของหมวด → เปิดแท็บที่ใช้ล่าสุดในหมวดนั้น
+function updateNavTargets() {
+  document.querySelectorAll('.nav-item[data-route]').forEach(a => {
+    const tabs = TAB_GROUPS[a.dataset.route];
+    if (!tabs) return;
+    const last = recall('tab_' + a.dataset.route);
+    a.href = '#/' + (tabs.some(([k]) => k === last) ? last : tabs[0][0]);
+  });
+}
 let inAppNavs = 0;   // จำนวนครั้งที่เปลี่ยนหน้าในแอป → ปุ่มกลับใช้ history.back() ได้
 
 // router เรียกฟังก์ชันนี้ทุกครั้งที่ hash เปลี่ยน
@@ -57,16 +73,21 @@ function renderRoute(name) {
   const r = ROUTES[name];
   inAppNavs++;
   for (const [key, x] of Object.entries(ROUTES)) $(x.area).classList.toggle('hidden', key !== name);
-  const navKey = r.group || (name === 'project' ? 'projects' : name);
+  const navKey = r.group || name;
   document.querySelectorAll('.nav-item').forEach(a => {
     if (a.dataset.route === navKey) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
-  $('moneyTabs').classList.toggle('hidden', !MONEY_TABS.includes(name));
-  $('moneyTabs').querySelectorAll('[data-tab-route]').forEach(a => {
-    if (a.dataset.tabRoute === name) a.setAttribute('aria-current', 'page');
-    else a.removeAttribute('aria-current');
-  });
+  const tg = tabGroupOf(name);
+  const tabs = $('groupTabs');
+  tabs.classList.toggle('hidden', !tg);
+  if (tg) {
+    remember('tab_' + tg, name);
+    tabs.setAttribute('aria-label', 'หมวด' + ROUTES[name].title);
+    tabs.innerHTML = TAB_GROUPS[tg].filter(([k]) => allowedRoute(k)).map(([k, l]) =>
+      `<a href="#/${k}" data-tab-route="${k}"${k === name ? ' aria-current="page"' : ''}>${l}</a>`).join('');
+  }
+  updateNavTargets();
   setPageTitle(r.title, name === 'home' ? thaiDate(toISODate(new Date())) : '');
   $('backBtn').classList.toggle('hidden', !r.back);
   if (r.back) $('backBtn').href = '#/' + r.back;

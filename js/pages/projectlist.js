@@ -91,7 +91,7 @@ export async function renderProjectList() {
 function render() {
   const active = data.filter(x => !isDone(x.project)).length;
   const done = data.length - active;
-  setPageTitle('Project', `กำลังทำ ${active} · เสร็จแล้ว ${done}`);
+  setPageTitle('งาน', `กำลังทำ ${active} · เสร็จแล้ว ${done}`);
   const shown = data
     .filter(x => (status === 'done') === isDone(x.project))
     .filter(x => !query || (x.project.name + ' ' + x.customer).toLowerCase().includes(query));

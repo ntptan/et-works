@@ -1,4 +1,4 @@
-// ลูกค้า — รายชื่อ (อยู่ใน เงิน → ขาย → ลูกค้า) ฟอร์มเพิ่ม/แก้/ลบ · sheet รายละเอียดสำหรับ member
+// ลูกค้า — รายชื่อ (ขาย → ลูกค้า, #/customers) ฟอร์มเพิ่ม/แก้/ลบ · sheet รายละเอียดสำหรับ member
 // ใช้ร่วมจากหน้า Project (เลือกลูกค้า) และฟอร์มใบเสนอราคา
 import { sb } from '../supabase.js';
 import { icon } from '../icons.js';
@@ -49,9 +49,24 @@ export async function addCustomerAndOpen() {
   if (c) setTimeout(() => { location.hash = '#/customer?id=' + encodeURIComponent(c.id); }, 150);
 }
 
-// ---------- หน้า (ลิงก์เก่า #/customers → ย้ายไปอยู่ใน เงิน → ขาย → ลูกค้า) ----------
+// ---------- หน้า ขาย → ลูกค้า (#/customers) ----------
+let custQuery = '';
+let bound = false;
 export async function renderCustomers() {
-  location.replace('#/quotes?kind=customer');
+  const area = $('customersArea');
+  if (!bound) {
+    bound = true;
+    area.innerHTML = `
+      <div class="card list-tools">
+        <button type="button" id="custAdd" class="block">${icon('plus')} เพิ่มลูกค้า</button>
+        <label class="sr-only" for="custSearch">ค้นหาลูกค้า</label>
+        <input id="custSearch" type="search" placeholder="ค้นหาชื่อ ผู้ติดต่อ เบอร์โทร" autocomplete="off" enterkeyhint="search">
+      </div>
+      <div id="custList"></div>`;
+    $('custAdd').onclick = addCustomerAndOpen;
+    $('custSearch').oninput = e => { custQuery = e.target.value.trim(); drawCustomerList($('custList'), custQuery); };
+  }
+  return renderCustomerListInto($('custList'), custQuery);
 }
 
 // ---------- ฟอร์มเพิ่ม/แก้ ----------

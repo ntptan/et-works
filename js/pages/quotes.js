@@ -7,9 +7,9 @@ import { $, esc, money, thaiDateShort, toast, confirmDialog, errText, emptyState
 import { navigate, setLeaveGuard } from '../router.js';
 import { setPageTitle, refreshProjects } from '../app.js';
 import { projectOptions, todayISO, openProject } from '../progress.js';
-import { loadCustomers, openCustomerForm, renderCustomerListInto, drawCustomerList, addCustomerAndOpen } from './customers.js';
+import { loadCustomers, openCustomerForm } from './customers.js';
 import { loadChain, chainHtml, handleChainClick } from './docchain.js';
-import { invoiceTools, receiptTools, renderInvoiceList, renderReceiptList, drawInvoiceList, drawReceiptList, pickInvoice, pickReceipt, matchDoc } from './doclists.js';
+import { matchDoc } from './doclists.js';
 
 export const STATUS_LABEL = { draft: 'ร่าง', sent: 'ส่งแล้ว', accepted: 'ลูกค้าตกลง', rejected: 'ไม่ผ่าน' };
 const FILTERS = [['all', 'ทั้งหมด'], ['draft', 'ร่าง'], ['sent', 'ส่งแล้ว'], ['accepted', 'ตกลง'], ['rejected', 'ไม่ผ่าน']];
@@ -47,76 +47,41 @@ let filter = 'all';
 let quotes = [];
 let listBound = false;
 
-// ชนิดเอกสารที่เลือกอยู่ (จำไว้ตอนกลับมาหน้านี้)
-let docKind = 'quote';
-let docQuery = '';   // คำค้นในหน้าเอกสาร (ใช้ร่วมทั้ง 3 ชนิด)
-// แท็บ "ขาย": เอกสารขาย 3 ชนิด + ลูกค้า (เปิดตรงได้ด้วย #/quotes?kind=invoice|receipt|customer)
-const DOC_KINDS = [['quote', 'เสนอราคา'], ['invoice', 'แจ้งหนี้'], ['receipt', 'ใบเสร็จ'], ['customer', 'ลูกค้า']];
-const SEARCH_HINT = { customer: 'ค้นหาชื่อ ผู้ติดต่อ เบอร์โทร' };
+let docQuery = '';   // คำค้นใบเสนอราคา
+
+// ลิงก์เก่า #/quotes?kind=… (ก่อนแยกแท็บ ขาย → เก็บเงิน / ลูกค้า)
+const OLD_KIND = { invoice: '#/receivables?mode=invoice', receipt: '#/receivables?mode=receipt', customer: '#/customers' };
 
 export async function renderQuotes() {
   const area = $('quotesArea');
-  const want = (location.hash.match(/[?&]kind=(\w+)/) || [])[1];
-  if (want && DOC_KINDS.some(([k]) => k === want)) docKind = want;
+  const old = OLD_KIND[(location.hash.match(/[?&]kind=(\w+)/) || [])[1]];
+  if (old) { location.replace(old); return; }
   if (!listBound) {
     listBound = true;
     area.innerHTML = `
-      <div id="docKind" class="segmented doc-kinds" role="radiogroup" aria-label="เอกสารขายและลูกค้า">${DOC_KINDS.map(([k, l]) =>
-        `<button type="button" role="radio" data-dk="${k}" aria-checked="${k === docKind}">${l}</button>`).join('')}</div>
-      <div class="doc-search">
-        <label class="sr-only" for="docSearch">ค้นหาเอกสาร</label>
+      <div class="card list-tools">
+        <a class="button block" href="#/quote?id=new">${icon('plus')} สร้างใบเสนอราคา</a>
+        <label class="sr-only" for="docSearch">ค้นหาใบเสนอราคา</label>
         <input id="docSearch" type="search" placeholder="ค้นหาเลขที่ ลูกค้า งาน ยอดเงิน" autocomplete="off" enterkeyhint="search">
+        <div id="docTools" class="chip-row" role="radiogroup" aria-label="สถานะ">${FILTERS.map(([k, l]) =>
+          `<button type="button" class="chip" role="radio" data-qf="${k}" aria-checked="${k === filter}">${l}</button>`).join('')}</div>
       </div>
-      <div id="docTools" class="card list-tools"></div>
       <div id="qList"></div>`;
-    $('docKind').onclick = e => {
-      const b = e.target.closest('[data-dk]');
-      if (!b || b.dataset.dk === docKind) return;
-      docKind = b.dataset.dk;
-      history.replaceState(history.state, '', '#/quotes' + (docKind === 'quote' ? '' : '?kind=' + docKind));
-      renderQuotes();
-    };
-    $('docSearch').oninput = e => {
-      docQuery = e.target.value.trim();
-      const host = $('qList');
-      if (docKind === 'customer') drawCustomerList(host, docQuery);
-      else if (docKind === 'invoice') drawInvoiceList(host, docQuery);
-      else if (docKind === 'receipt') drawReceiptList(host, docQuery);
-      else renderList();
-    };
+    $('docSearch').oninput = e => { docQuery = e.target.value.trim(); renderList(); };
     $('docTools').onclick = e => {
-      const b = e.target.closest('button');
+      const b = e.target.closest('[data-qf]');
       if (!b) return;
-      if (b.dataset.qf) {
-        filter = b.dataset.qf;
-        $('docTools').querySelectorAll('[data-qf]').forEach(x => x.setAttribute('aria-checked', String(x === b)));
-        renderList();
-      }
-      if ('newInvoice' in b.dataset) pickInvoice();
-      if ('newReceipt' in b.dataset) pickReceipt();
-      if ('newCustomer' in b.dataset) addCustomerAndOpen();
+      filter = b.dataset.qf;
+      $('docTools').querySelectorAll('[data-qf]').forEach(x => x.setAttribute('aria-checked', String(x === b)));
+      renderList();
     };
   }
-  const tools = $('docTools');
   const host = $('qList');
-  $('docKind').querySelectorAll('[data-dk]').forEach(x => x.setAttribute('aria-checked', String(x.dataset.dk === docKind)));
-  $('docSearch').placeholder = SEARCH_HINT[docKind] || 'ค้นหาเลขที่ ลูกค้า งาน ยอดเงิน';
-  if (docKind === 'customer') {
-    tools.innerHTML = `<button type="button" class="block" data-new-customer>${icon('plus')} เพิ่มลูกค้า</button>`;
-    return renderCustomerListInto(host, docQuery);
-  }
-  if (docKind === 'invoice') { tools.innerHTML = invoiceTools(); return renderInvoiceList(host, docQuery); }
-  if (docKind === 'receipt') { tools.innerHTML = receiptTools(); return renderReceiptList(host, docQuery); }
-  tools.innerHTML = `
-    <a class="button block" href="#/quote?id=new">${icon('plus')} สร้างใบเสนอราคา</a>
-    <div class="chip-row" role="radiogroup" aria-label="สถานะ">${FILTERS.map(([k, l]) =>
-      `<button type="button" class="chip" role="radio" data-qf="${k}" aria-checked="${k === filter}">${l}</button>`).join('')}</div>`;
   if (!quotes.length) host.innerHTML = skeletonRows(3);
   const [{ data, error }, cust] = await Promise.all([
     sb.from('quotations').select('id,doc_no,title,customer_id,project_id,issue_date,valid_until,total,status').order('created_at', { ascending: false }),
     loadCustomers(),
   ]);
-  if (docKind !== 'quote') return; // ผู้ใช้สลับแท็บไปแล้วระหว่างโหลด
   if (error) { host.innerHTML = `<div class="empty"><p>${esc(failText(error, 'โหลดใบเสนอราคาไม่สำเร็จ: '))}</p></div>`; return; }
   const names = new Map(cust.rows.map(c => [c.id, c.name]));
   quotes = (data || []).map(q => ({ ...q, customer: names.get(q.customer_id) || '' }));

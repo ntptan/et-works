@@ -53,7 +53,8 @@ export async function renderDoc() {
       : invoiceId ? await invoiceDoc(decodeURIComponent(invoiceId))
       : receiptId ? await receiptDoc(decodeURIComponent(receiptId)) : null;
     if (!doc) throw new Error('ไม่พบเอกสาร');
-    if (fromDocs) Object.assign(doc, { back: '#/quotes', backText: 'กลับไปหน้าเอกสาร' });
+    if (fromDocs) Object.assign(doc, quoteId ? { back: '#/quotes', backText: 'กลับไปหน้าใบเสนอราคา' }
+      : { back: '#/receivables?mode=' + (invoiceId ? 'invoice' : 'receipt'), backText: invoiceId ? 'กลับไปหน้าใบแจ้งหนี้' : 'กลับไปหน้าใบเสร็จ' });
     const fromCust = (hash.match(/[?&]from=cust-([^&]+)/) || [])[1];
     if (fromCust) Object.assign(doc, { back: '#/customer?id=' + fromCust, backText: 'กลับไปหน้าลูกค้า' });
     setPageTitle(doc.no, doc.kindTh);
@@ -181,7 +182,7 @@ async function invoiceDoc(id) {
     items: [{ desc: r.description, qty: 1, unit: 'งวด', price: base }],
     calc: { subtotal: base, discount: 0, afterDiscount: base, vat: Math.round((total - base) * 100) / 100, total },
     vatRate, installments: [], note: r.note, showBank: true, sign: ['ผู้ออกใบแจ้งหนี้', 'ผู้รับใบแจ้งหนี้'],
-    back: '#/receivables', backText: 'กลับไปเงินค้างรับ',
+    back: '#/receivables', backText: 'กลับไปเก็บเงิน',
   };
 }
 
@@ -203,7 +204,7 @@ async function receiptDoc(id) {
     voided: rc.status === 'void' ? (rc.void_reason || 'ยกเลิก') : '',
     copy: 'ต้นฉบับ',
     sign: ['ผู้รับเงิน', 'ผู้มีอำนาจลงนาม'],
-    back: '#/receivables', backText: 'กลับไปเงินค้างรับ',
+    back: '#/receivables?mode=receipt', backText: 'กลับไปหน้าใบเสร็จ',
   };
 }
 
