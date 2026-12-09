@@ -147,7 +147,7 @@ export async function renderQuoteEditor() {
     q = { ...data, items: data.items?.length ? data.items : [blankItem()], installments: data.installments || [] };
   }
   dirty = !!copied; // ใบที่คัดลอกมายังไม่ได้บันทึก → ออกจากหน้าแล้วถามก่อน
-  openItem = -1; openInst = -1;
+  openItem = -1; openInst = -1; itemTab = 'cust';
   setLeaveGuard(() => dirty); // แก้แล้วยังไม่บันทึก → ถามก่อนออกจากหน้า
   setPageTitle(q.doc_no || 'ใบเสนอราคาใหม่', STATUS_LABEL[q.status]);
   renderEditor();
@@ -337,8 +337,8 @@ const itemMarginText = it => {
   const sale = toNumber(it.qty) * toNumber(it.price);
   return sale > 0 ? `${Math.round(itemProfit(it) / sale * 1000) / 10}%` : money(itemProfit(it));
 };
-const itemProfitHtml = it => hasCost(it)
-  ? `<span>${itemProfit(it) < 0 ? 'ขาดทุน' : 'กำไร'} (${esc(itemMarginText(it))})</span><b>${money(itemProfit(it))}</b>` : '<span>ใส่ต้นทุนเพื่อดูกำไร</span>';
+const itemProfitHtml = it => hasCost(it) && !(toNumber(it.price) > 0) ? '<span>ใส่ราคาขายเพื่อดูกำไร</span>'
+  : hasCost(it) ? `<span>${itemProfit(it) < 0 ? 'ขาดทุน' : 'กำไร'} (${esc(itemMarginText(it))})</span><b>${money(itemProfit(it))}</b>` : '<span>ใส่ต้นทุนเพื่อดูกำไร</span>';
 
 // บรรทัดเล็กในรายการที่ย่อ: มีแหล่งอ้างอิง
 function refBrief(it) {
@@ -361,29 +361,6 @@ function pastHintHtml(it) {
   </button>`;
 }
 
-// แหล่งซื้อ / อ้างอิง (ไม่บังคับ ลูกค้าไม่เห็น)
-function refHtml(it) {
-  const url = safeUrl(it.ref_url);
-  const open = hasRef(it) || it._refOpen;
-  const file = it.ref_file
-    ? `<div class="q-ref-file">
-        <button type="button" class="q-ref-chip" data-ref-open>${isPdfRef(it.ref_file) ? '<span class="receipt-pdf" aria-hidden="true">PDF</span>' : icon('clip')}<span>${esc(it.ref_file_name || 'ไฟล์อ้างอิง')}</span></button>
-        <button type="button" class="icon-only ghost-danger" data-ref-remove aria-label="เอาไฟล์อ้างอิงออก">${icon('trash')}</button>
-      </div>`
-    : `<button type="button" class="secondary block q-ref-attach" data-ref-attach>${icon('clip')} แนบใบเสนอราคาจากซัพ (รูป / PDF)</button>`;
-  return `<details class="q-ref"${open ? ' open' : ''}>
-    <summary>${icon('lock')}<span>แหล่งซื้อ / อ้างอิง</span><small>ลูกค้าไม่เห็น</small></summary>
-    <div class="q-ref-body">
-      <label><span>ร้าน / ซัพพลายเออร์</span><input data-f="ref_shop" maxlength="100" placeholder="เช่น ร้าน ABC ไฟฟ้า" value="${esc(it.ref_shop || '')}"></label>
-      <label><span>ลิงก์สินค้า / ใบราคา</span>
-        <span class="q-ref-url"><input data-f="ref_url" type="url" inputmode="url" maxlength="500" placeholder="วางลิงก์" value="${esc(it.ref_url || '')}">
-        <a class="button secondary icon-only" data-ref-link href="${esc(url || '#')}" target="_blank" rel="noopener" aria-label="เปิดลิงก์"${url ? '' : ' hidden'}>${icon('link')}</a></span></label>
-      <div data-ref-filebox>${file}</div>
-      <input type="file" class="hidden" accept="${REF_ACCEPT}" data-ref-input tabindex="-1" aria-hidden="true">
-    </div>
-  </details>`;
-}
-
 function itemSummary(it, i) {
   const line = toNumber(it.qty) * toNumber(it.price);
   const desc = String(it.desc || '').trim();
@@ -398,27 +375,75 @@ function itemSummary(it, i) {
 }
 
 // รายการที่กำลังแก้
-function itemHtml(it, i) {
-  if (i !== openItem) return itemSummary(it, i);
-  const line = toNumber(it.qty) * toNumber(it.price);
-  return `<div class="q-item is-open" data-i="${i}">
-    <div class="q-item-top">
+// แท็บในรายการที่เปิดอยู่: ส่วนที่ลูกค้าเห็น (ชื่อ จำนวน ราคา) / ส่วนที่ดูเอง (ต้นทุน กำไร ร้าน ลิงก์ ไฟล์)
+let itemTab = 'cust';
+
+// ป้ายเล็กบนแท็บ "ต้นทุน" บอกกำไรโดยไม่ต้องเปิดแท็บ
+function ownTabSub(it) {
+  if (!hasCost(it)) return hasRef(it) ? 'มีร้าน/ลิงก์' : '';
+  if (!(toNumber(it.price) > 0)) return 'ทุน ' + money(toNumber(it.cost));
+  return (itemProfit(it) < 0 ? 'ขาดทุน ' : 'กำไร ') + itemMarginText(it);
+}
+
+// แถบสั้นในแท็บลูกค้า: เคยขายเท่าไหร่ (ช่วยตั้งราคา) แตะดูประวัติ
+function pastMiniHtml(it) {
+  const x = pastOf(it);
+  if (!x || !x.sells) return '';
+  return `<button type="button" class="q-past-mini" data-past-history>${icon('tag')}<span>เคยขาย ${esc(rangeText(x))}${x.sells > 1 ? ` (${x.sells} ครั้ง)` : ''}</span><b>ประวัติ ${icon('chev')}</b></button>`;
+}
+
+function custPaneHtml(it, i) {
+  return `<div class="q-item-top">
       <span class="q-no">${i + 1}</span>
       <label class="sr-only" for="qi_desc_${i}">รายการที่ ${i + 1}</label>
       <textarea id="qi_desc_${i}" data-f="desc" rows="1" maxlength="300" placeholder="ชื่อรายการ เช่น แผงโซลาร์ 550W" autocomplete="off">${esc(it.desc)}</textarea>
     </div>
     <div class="q-suggest" role="listbox" aria-label="รายการที่เคยใช้" hidden></div>
-    <div data-past>${pastHintHtml(it)}</div>
     <div class="q-item-nums">
       <label><span>จำนวน</span><input data-f="qty" type="text" inputmode="decimal" value="${esc(String(it.qty ?? ''))}"></label>
       <label><span>หน่วย</span><input data-f="unit" maxlength="20" value="${esc(it.unit || '')}"></label>
       <label class="q-price"><span>ราคา/หน่วย</span><input data-f="price" type="text" inputmode="decimal" placeholder="0" value="${esc(String(it.price ?? ''))}"></label>
     </div>
+    <div data-past-mini>${pastMiniHtml(it)}</div>`;
+}
+
+function ownPaneHtml(it) {
+  const url = safeUrl(it.ref_url);
+  const file = it.ref_file
+    ? `<div class="q-ref-file">
+        <button type="button" class="q-ref-chip" data-ref-open>${isPdfRef(it.ref_file) ? '<span class="receipt-pdf" aria-hidden="true">PDF</span>' : icon('clip')}<span>${esc(it.ref_file_name || 'ไฟล์อ้างอิง')}</span></button>
+        <button type="button" class="icon-only ghost-danger" data-ref-remove aria-label="เอาไฟล์อ้างอิงออก">${icon('trash')}</button>
+      </div>`
+    : `<button type="button" class="secondary block q-ref-attach" data-ref-attach>${icon('clip')} แนบใบราคาจากซัพ (รูป / PDF)</button>`;
+  return `<p class="q-own-note">${icon('lock')} ต้นทุน ร้าน ลิงก์ ไฟล์ — ไม่ออกใน PDF ลูกค้าไม่เห็น</p>
+    <b class="q-own-name">${esc(String(it.desc || '').trim() || 'ยังไม่ใส่ชื่อรายการ')}</b>
+    <div data-past>${pastHintHtml(it)}</div>
     <div class="q-item-cost">
-      <label><span>${icon('lock')} ต้นทุน/หน่วย</span><input data-f="cost" type="text" inputmode="decimal" placeholder="ไม่ใส่ก็ได้" value="${esc(String(it.cost ?? ''))}"></label>
+      <label><span>ต้นทุน/หน่วย</span><input data-f="cost" type="text" inputmode="decimal" placeholder="ไม่ใส่ก็ได้" value="${esc(String(it.cost ?? ''))}"></label>
       <small class="q-item-profit${hasCost(it) && itemProfit(it) < 0 ? ' is-loss' : ''}" data-profit>${itemProfitHtml(it)}</small>
     </div>
-    ${refHtml(it)}
+    <div class="q-ref-body">
+      <label><span>ร้าน / ซัพพลายเออร์</span><input data-f="ref_shop" maxlength="100" placeholder="เช่น ร้าน ABC ไฟฟ้า" value="${esc(it.ref_shop || '')}"></label>
+      <label><span>ลิงก์สินค้า / ใบราคา</span>
+        <span class="q-ref-url"><input data-f="ref_url" type="url" inputmode="url" maxlength="500" placeholder="วางลิงก์" value="${esc(it.ref_url || '')}">
+        <a class="button secondary icon-only" data-ref-link href="${esc(url || '#')}" target="_blank" rel="noopener" aria-label="เปิดลิงก์"${url ? '' : ' hidden'}>${icon('link')}</a></span></label>
+      <div data-ref-filebox>${file}</div>
+      <input type="file" class="hidden" accept="${REF_ACCEPT}" data-ref-input tabindex="-1" aria-hidden="true">
+    </div>`;
+}
+
+// รายการที่กำลังแก้
+function itemHtml(it, i) {
+  if (i !== openItem) return itemSummary(it, i);
+  const line = toNumber(it.qty) * toNumber(it.price);
+  const own = itemTab === 'own';
+  const sub = ownTabSub(it);
+  return `<div class="q-item is-open${own ? ' is-own' : ''}" data-i="${i}">
+    <div class="q-item-tabs" role="tablist">
+      <button type="button" role="tab" data-item-tab="cust" aria-selected="${!own}">ลูกค้าเห็น</button>
+      <button type="button" role="tab" data-item-tab="own" aria-selected="${own}">${icon('lock')}<span>ดูเอง</span><small data-own-sub${sub ? '' : ' hidden'}>${esc(sub)}</small></button>
+    </div>
+    <div class="q-item-pane">${own ? ownPaneHtml(it) : custPaneHtml(it, i)}</div>
     <div class="q-item-foot">
       <button type="button" class="small ghost-danger" data-remove-item="${i}">${icon('trash')} ลบ</button>
       <b class="q-line" data-line>${money(line)}</b>
@@ -564,7 +589,7 @@ function bindEditor() {
     if (item && el.dataset.f) {
       const it = q.items[Number(item.dataset.i)];
       it[el.dataset.f] = el.value;
-      if (el.dataset.f === 'desc') { autoGrow(el); renderSuggest(item, el.value); item.querySelector('[data-past]').innerHTML = pastHintHtml(it); }
+      if (el.dataset.f === 'desc') { autoGrow(el); renderSuggest(item, el.value); const pm = item.querySelector('[data-past-mini]'); if (pm) pm.innerHTML = pastMiniHtml(it); }
       if (el.dataset.f === 'ref_url') {
         const a = item.querySelector('[data-ref-link]');
         const url = safeUrl(el.value);
@@ -573,8 +598,9 @@ function bindEditor() {
       if (el.dataset.f === 'qty' || el.dataset.f === 'price' || el.dataset.f === 'cost') {
         item.querySelector('[data-line]').textContent = money(toNumber(it.qty) * toNumber(it.price));
         const pf = item.querySelector('[data-profit]');
-        pf.innerHTML = itemProfitHtml(it);
-        pf.classList.toggle('is-loss', hasCost(it) && itemProfit(it) < 0);
+        if (pf) { pf.innerHTML = itemProfitHtml(it); pf.classList.toggle('is-loss', hasCost(it) && itemProfit(it) < 0); }
+        const os = item.querySelector('[data-own-sub]');
+        if (os) { const t = ownTabSub(it); os.textContent = t; os.hidden = !t; }
         renderTotals();
       }
       return;
@@ -609,6 +635,7 @@ function focusItem() {
   if (!box) return;
   box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   const ta = box.querySelector('textarea');
+  if (!ta) return;
   autoGrow(ta);
   if (!ta.value) ta.focus({ preventScroll: true });
 }
@@ -655,7 +682,7 @@ async function attachRef(input) {
   input.value = '';
   const it = q.items[openItem];
   if (!file || !it) return;
-  const box = input.closest('.q-ref')?.querySelector('[data-ref-filebox]');
+  const box = input.closest('.q-item')?.querySelector('[data-ref-filebox]');
   if (box) box.innerHTML = '<p class="muted q-ref-busy">กำลังอัปโหลด…</p>';
   try {
     const path = await uploadRef(file);
@@ -702,12 +729,18 @@ async function onEditorClick(e) {
     return;
   }
   if ('pastHistory' in d) { const x = pastOf(q.items[openItem]); if (x) openPriceHistory(x); return; }
-  if ('refAttach' in d) { b.closest('.q-ref').querySelector('[data-ref-input]').click(); return; }
+  if ('refAttach' in d) { b.closest('.q-item').querySelector('[data-ref-input]').click(); return; }
   if ('refOpen' in d) { const it = q.items[openItem]; if (it?.ref_file) openRef(it.ref_file).catch(err => toast('เปิดไฟล์ไม่ได้: ' + err.message, 'error')); return; }
   if ('refRemove' in d) return removeRefFile();
   if ('copyQuote' in d) return pickQuoteToCopy();
-  if ('addItem' in d) { q.items.push(blankItem()); openItem = q.items.length - 1; dirty = true; renderItems(); renderTotals(); focusItem(); return; }
-  if (d.openItem !== undefined) { openItem = Number(d.openItem); renderItems(); focusItem(); return; }
+  if (d.itemTab) {
+    itemTab = d.itemTab;
+    renderItems();
+    if (itemTab === 'cust') focusItem(); else $('qItems').querySelector('.q-item.is-open')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    return;
+  }
+  if ('addItem' in d) { q.items.push(blankItem()); openItem = q.items.length - 1; itemTab = 'cust'; dirty = true; renderItems(); renderTotals(); focusItem(); return; }
+  if (d.openItem !== undefined) { openItem = Number(d.openItem); itemTab = 'cust'; renderItems(); focusItem(); return; }
   if ('closeItem' in d) { openItem = -1; renderItems(); return; }
   if (d.removeItem !== undefined) return removeItem(Number(d.removeItem));
   if ('addInst' in d) {
@@ -775,7 +808,7 @@ async function save({ quiet = false } = {}) {
   if (err.textContent) {
     // รายการที่ผิดอาจถูกย่ออยู่ → เปิดให้เห็นเลย
     const bad = q.items.findIndex(it => (String(it.desc || '').trim() || toNumber(it.price)) && (!String(it.desc || '').trim() || toNumber(it.qty) <= 0 || toNumber(it.price) < 0));
-    if (bad >= 0 && /รายการ|จำนวน/.test(err.textContent)) { openItem = bad; renderItems(); focusItem(); }
+    if (bad >= 0 && /รายการ|จำนวน/.test(err.textContent)) { openItem = bad; itemTab = 'cust'; renderItems(); focusItem(); }
     else err.scrollIntoView({ block: 'center', behavior: 'smooth' });
     return false;
   }

@@ -1782,3 +1782,25 @@ a.cust-row { text-decoration: none; }
 .pb-meta { color: var(--muted); font-size: var(--fs-xs); line-height: 1.4; }
 .pb-row > .pb-stale { font-size: var(--fs-xs); }
 .pricesArea .pb-note, #pricesArea > .pb-note { margin-top: 14px; }
+/* รายการที่เปิดในใบเสนอราคา: แท็บ ลูกค้าเห็น / ดูเอง */
+.q-item-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; padding: 2px; margin-bottom: 10px; background: var(--fill); border-radius: 11px; }
+.q-item-tabs button { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 4px; min-height: var(--tap); padding: 4px 6px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: var(--fs-sm); font-weight: 600; line-height: 1.2; box-shadow: none; }
+.q-item-tabs button:active:not(:disabled) { transform: none; }
+.q-item-tabs button svg { width: 14px; height: 14px; flex: none; }
+.q-item-tabs button small { flex-basis: 100%; text-align: center; font-size: 11px; font-weight: 600; color: var(--income); }
+.q-item-tabs button small[hidden] { display: none; }
+.q-item-tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.q-item.is-own { border-color: color-mix(in srgb, #8B5CF6 60%, var(--line)); box-shadow: 0 0 0 1px color-mix(in srgb, #8B5CF6 60%, transparent); }
+.q-item.is-own .q-item-tabs button[aria-selected="true"] { color: #7C3AED; }
+@media (prefers-color-scheme: dark) { .q-item.is-own .q-item-tabs button[aria-selected="true"] { color: #C4B5FD; background: var(--surface-2); } }
+.q-item-pane { display: grid; gap: 10px; }
+.q-own-note { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); font-size: var(--fs-xs); }
+.q-own-note svg { width: 13px; height: 13px; flex: none; }
+.q-own-name { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.q-item.is-own .q-item-cost { border-top: 0; padding-top: 0; }
+.q-past-mini { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 40px; padding: 6px 10px; background: var(--surface-2); border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); font-size: var(--fs-xs); font-weight: 400; text-align: left; }
+.q-past-mini:active:not(:disabled) { transform: none; background: var(--press); }
+.q-past-mini svg { width: 13px; height: 13px; flex: none; }
+.q-past-mini span { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; }
+.q-past-mini b { display: flex; align-items: center; color: var(--brand); white-space: nowrap; }
+[data-past-mini]:empty, [data-past]:empty { display: none; }
