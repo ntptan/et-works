@@ -30,6 +30,18 @@ export function calcQuote(q) {
   return { subtotal, discount, afterDiscount, vat, total: round2(afterDiscount + vat) };
 }
 
+// ต้นทุน (ช่อง cost ต่อหน่วยในรายการ) — ใช้ภายในเท่านั้น ไม่แสดงใน PDF
+// กำไรโดยประมาณ = ยอดหลังหักส่วนลด (ก่อน VAT) − ต้นทุนรวม
+export function calcCost(q) {
+  const items = q.items || [];
+  const withCost = items.filter(it => String(it.cost ?? '').trim() !== '');
+  const cost = round2(withCost.reduce((s, it) => s + toNumber(it.qty) * toNumber(it.cost), 0));
+  const { afterDiscount } = calcQuote(q);
+  const profit = round2(afterDiscount - cost);
+  return { has: withCost.length > 0, missing: items.filter(it => String(it.desc || '').trim() && String(it.cost ?? '').trim() === '').length,
+    cost, profit, margin: afterDiscount > 0 ? Math.round(profit / afterDiscount * 1000) / 10 : 0 };
+}
+
 // ---------- รายการใบเสนอราคา ----------
 let filter = 'all';
 let quotes = [];
@@ -172,7 +184,7 @@ function copyFrom(src, cur) {
   return {
     title: src.title || cur.title,
     customer_id: cur.customer_id || src.customer_id || null,
-    items: (src.items || []).length ? src.items.map(it => ({ desc: it.desc || '', qty: it.qty ?? 1, unit: it.unit || '', price: it.price ?? '' })) : [blankItem()],
+    items: (src.items || []).length ? src.items.map(it => ({ desc: it.desc || '', qty: it.qty ?? 1, unit: it.unit || '', price: it.price ?? '', cost: it.cost ?? '' })) : [blankItem()],
     discount: src.discount || 0,
     vat_rate: src.vat_rate ?? 7,
     installments: (src.installments || []).map(x => ({ label: x.label || '', percent: x.percent ?? '', due: '' })),
@@ -217,7 +229,7 @@ async function loadPastItems() {
       const desc = String(it.desc || '').trim();
       const key = desc.toLowerCase();
       if (!desc || seen.has(key)) continue; // เอาใบล่าสุด (เรียงใหม่ → เก่าแล้ว)
-      seen.set(key, { desc, key, unit: it.unit || '', price: it.price ?? '', date: row.issue_date });
+      seen.set(key, { desc, key, unit: it.unit || '', price: it.price ?? '', cost: it.cost ?? '', date: row.issue_date });
     }
   }
   pastItems = [...seen.values()];
@@ -286,6 +298,7 @@ function renderEditor() {
           <label class="switch-row q-vat"><span><b>VAT 7%</b></span><input id="qVat" type="checkbox" role="switch"${toNumber(q.vat_rate) > 0 ? ' checked' : ''}></label>
         </div>
         <dl id="qTotals" class="q-totals"></dl>
+        <div id="qProfit" class="q-profit" hidden></div>
       </div>
 
       <div class="card q-card">
@@ -343,6 +356,16 @@ const isBlankItem = it => !String(it.desc || '').trim() && !toNumber(it.price);
 const fmtNum = n => Number(n).toLocaleString('th-TH', { maximumFractionDigits: 2 });
 
 // รายการที่ย่อ: บรรทัดเดียว แตะเพื่อแก้
+// ต้นทุน/กำไรของรายการเดียว
+const hasCost = it => String(it.cost ?? '').trim() !== '';
+const itemProfit = it => toNumber(it.qty) * (toNumber(it.price) - toNumber(it.cost));
+const itemMarginText = it => {
+  const sale = toNumber(it.qty) * toNumber(it.price);
+  return sale > 0 ? `${Math.round(itemProfit(it) / sale * 1000) / 10}%` : money(itemProfit(it));
+};
+const itemProfitHtml = it => hasCost(it)
+  ? `<span>${itemProfit(it) < 0 ? 'ขาดทุน' : 'กำไร'} (${esc(itemMarginText(it))})</span><b>${money(itemProfit(it))}</b>` : '<span>ใส่ต้นทุนเพื่อดูกำไร</span>';
+
 function itemSummary(it, i) {
   const line = toNumber(it.qty) * toNumber(it.price);
   const desc = String(it.desc || '').trim();
@@ -351,7 +374,7 @@ function itemSummary(it, i) {
       <span class="q-no">${i + 1}</span>
       <span class="q-fold-main"><b class="${desc ? '' : 'muted'}">${esc(desc || 'ยังไม่ใส่ชื่อรายการ')}</b>
         <small>${esc(fmtNum(toNumber(it.qty)))} ${esc(it.unit || '')} × ${money(toNumber(it.price))}</small></span>
-      <b class="q-fold-amt">${money(line)}</b>
+      <span class="q-fold-side"><b class="q-fold-amt">${money(line)}</b>${hasCost(it) ? `<small class="q-margin${itemProfit(it) < 0 ? ' is-loss' : ''}">กำไร ${esc(itemMarginText(it))}</small>` : ''}</span>
     </button>
   </div>`;
 }
@@ -371,6 +394,10 @@ function itemHtml(it, i) {
       <label><span>จำนวน</span><input data-f="qty" type="text" inputmode="decimal" value="${esc(String(it.qty ?? ''))}"></label>
       <label><span>หน่วย</span><input data-f="unit" maxlength="20" value="${esc(it.unit || '')}"></label>
       <label class="q-price"><span>ราคา/หน่วย</span><input data-f="price" type="text" inputmode="decimal" placeholder="0" value="${esc(String(it.price ?? ''))}"></label>
+    </div>
+    <div class="q-item-cost">
+      <label><span>${icon('lock')} ต้นทุน/หน่วย</span><input data-f="cost" type="text" inputmode="decimal" placeholder="ไม่ใส่ก็ได้" value="${esc(String(it.cost ?? ''))}"></label>
+      <small class="q-item-profit${hasCost(it) && itemProfit(it) < 0 ? ' is-loss' : ''}" data-profit>${itemProfitHtml(it)}</small>
     </div>
     <div class="q-item-foot">
       <button type="button" class="small ghost-danger" data-remove-item="${i}">${icon('trash')} ลบ</button>
@@ -479,6 +506,22 @@ function refreshInstBaht() {
   });
 }
 
+// กำไรโดยประมาณ (เห็นเฉพาะในแอป)
+function renderProfit() {
+  const k = calcCost(q);
+  const box = $('qProfit');
+  box.hidden = !k.has;
+  if (!k.has) return;
+  box.innerHTML = `
+    <div class="q-profit-head"><b>กำไรโดยประมาณ</b><small>${icon('lock')} ลูกค้าไม่เห็น ไม่แสดงใน PDF</small></div>
+    <dl class="q-totals">
+      <div><dt>ยอดก่อน VAT</dt><dd>${money(calcQuote(q).afterDiscount)}</dd></div>
+      <div><dt>ต้นทุนรวม</dt><dd>-${money(k.cost)}</dd></div>
+      <div class="q-grand${k.profit < 0 ? ' is-loss' : ''}"><dt>กำไร</dt><dd>${money(k.profit)} <small>(${k.margin}%)</small></dd></div>
+    </dl>
+    ${k.missing ? `<p class="q-profit-note">ยังไม่ใส่ต้นทุน ${k.missing} รายการ — กำไรจริงจะน้อยกว่านี้</p>` : ''}`;
+}
+
 function renderTotals() {
   const c = calcQuote(q);
   $('qTotals').innerHTML = `
@@ -486,6 +529,7 @@ function renderTotals() {
     ${c.discount ? `<div><dt>ส่วนลด</dt><dd>-${money(c.discount)}</dd></div><div><dt>หลังหักส่วนลด</dt><dd>${money(c.afterDiscount)}</dd></div>` : ''}
     ${toNumber(q.vat_rate) ? `<div><dt>VAT ${toNumber(q.vat_rate)}%</dt><dd>${money(c.vat)}</dd></div>` : ''}
     <div class="q-grand"><dt>รวมทั้งสิ้น</dt><dd>${money(c.total)}</dd></div>`;
+  renderProfit();
   $('qBarTotal').textContent = money(c.total);
   refreshInstBaht();
   renderInstSum();
@@ -501,8 +545,11 @@ function bindEditor() {
       const it = q.items[Number(item.dataset.i)];
       it[el.dataset.f] = el.value;
       if (el.dataset.f === 'desc') { autoGrow(el); renderSuggest(item, el.value); }
-      if (el.dataset.f === 'qty' || el.dataset.f === 'price') {
+      if (el.dataset.f === 'qty' || el.dataset.f === 'price' || el.dataset.f === 'cost') {
         item.querySelector('[data-line]').textContent = money(toNumber(it.qty) * toNumber(it.price));
+        const pf = item.querySelector('[data-profit]');
+        pf.innerHTML = itemProfitHtml(it);
+        pf.classList.toggle('is-loss', hasCost(it) && itemProfit(it) < 0);
         renderTotals();
       }
       return;
@@ -581,7 +628,7 @@ async function onEditorClick(e) {
     const x = box?._list?.[Number(d.suggest)];
     const it = q.items[openItem];
     if (!x || !it) return;
-    Object.assign(it, { desc: x.desc, unit: x.unit, price: x.price });
+    Object.assign(it, { desc: x.desc, unit: x.unit, price: x.price, cost: x.cost ?? '' });
     dirty = true; renderItems(); renderTotals();
     $('qItems').querySelector('.q-item.is-open [data-f="qty"]')?.focus();
     return;
@@ -639,7 +686,8 @@ async function save({ quiet = false } = {}) {
   q.valid_until = $('qValid').value || null;
   q.note = $('qNote').value.trim();
   const items = q.items
-    .map(it => ({ desc: String(it.desc || '').trim(), qty: toNumber(it.qty), unit: String(it.unit || '').trim(), price: toNumber(it.price) }))
+    .map(it => ({ desc: String(it.desc || '').trim(), qty: toNumber(it.qty), unit: String(it.unit || '').trim(), price: toNumber(it.price),
+      ...(String(it.cost ?? '').trim() !== '' ? { cost: toNumber(it.cost) } : {}) }))
     .filter(it => it.desc || it.price);
   const inst = q.installments
     .map(x => ({ label: String(x.label || '').trim(), percent: toNumber(x.percent), due: x.due || null }))
@@ -649,6 +697,7 @@ async function save({ quiet = false } = {}) {
     : !items.length ? 'กรุณาใส่รายการอย่างน้อย 1 รายการ'
     : items.some(it => !it.desc) ? 'มีรายการที่ยังไม่ได้ใส่รายละเอียด'
     : items.some(it => it.qty <= 0 || it.price < 0) ? 'จำนวนต้องมากกว่า 0 และราคาต้องไม่ติดลบ'
+    : items.some(it => it.cost < 0) ? 'ต้นทุนต้องไม่ติดลบ'
     : inst.length && Math.abs(instSum - 100) >= 0.01 ? `งวดชำระรวมกันต้องได้ 100% (ตอนนี้ ${round2(instSum)}%)`
     : '';
   if (err.textContent) {

@@ -1626,3 +1626,27 @@ button.chain-step:active { background: var(--press); }
 .cust-empty { padding: 0 4px; font-size: var(--fs-sm); }
 button.q-row { width: 100%; background: none; border: 0; border-radius: 0; text-align: left; font: inherit; font-weight: 400; cursor: pointer; }
 button.q-row:active:not(:disabled) { transform: none; opacity: 1; background: var(--press); }
+
+/* ---------- ต้นทุน / กำไรโดยประมาณ (เฉพาะในแอป) ---------- */
+.q-item-cost { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: end; padding-top: 8px; border-top: 1px dashed var(--line); }
+.q-item-cost label { display: grid; gap: 2px; min-width: 0; }
+.q-item-cost span { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); padding-left: 4px; white-space: nowrap; overflow: hidden; }
+.q-item-cost span svg { width: 13px; height: 13px; flex: none; }
+.q-item-cost span small { font-size: 11px; }
+.q-item-cost input { padding: 8px 10px; background: var(--surface); text-align: right; font-variant-numeric: tabular-nums; }
+.q-item-profit { display: grid; justify-items: end; align-self: center; text-align: right; font-size: var(--fs-xs); color: var(--income); font-weight: 600; font-variant-numeric: tabular-nums; }
+.q-item-profit.is-loss, .q-margin.is-loss { color: var(--danger); }
+.q-margin { color: var(--income); }
+.q-profit { margin-top: 12px; padding: 12px; border-radius: 12px; border: 1px dashed var(--line); background: var(--surface-2); }
+.q-profit[hidden] { display: none; }
+.q-profit-head { display: grid; gap: 2px; margin-bottom: 4px; }
+.q-profit-head small { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: var(--fs-xs); }
+.q-profit-head small svg { width: 13px; height: 13px; }
+.q-profit .q-grand dd { color: var(--income); }
+.q-profit .q-grand.is-loss dd { color: var(--danger); }
+.q-profit .q-grand dd small { font-size: var(--fs-sm); font-weight: 600; }
+.q-profit-note { margin: 6px 0 0; font-size: var(--fs-xs); color: var(--warn, var(--muted)); }
+.q-fold-side { display: grid; justify-items: end; gap: 2px; }
+.q-fold-side .q-margin { font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
+.q-item-profit b { white-space: nowrap; font-size: var(--fs-sm); }
+.q-item-profit span { font-weight: 500; }
