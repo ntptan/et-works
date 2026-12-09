@@ -32,6 +32,7 @@ async function collect(projects) {
     ['customers', () => sb.from('customers').select('*').order('created_at')],
     ['quotations', () => sb.from('quotations').select('*').order('created_at')],
     ['company_info', () => sb.from('company_info').select('*').order('id')],
+    ['receipts', () => sb.from('receipts').select('*').order('created_at')],
   ]) {
     const r = await fetchAll(q);
     extra[name] = r.error ? null : r.data;

@@ -5,6 +5,7 @@ import { icon } from '../icons.js';
 import { $, esc, toast, errText } from '../ui.js';
 import { setPageTitle } from '../app.js';
 import { calcQuote } from './quotes.js';
+import { RECEIPT_KIND, PAY_METHODS, openVoidReceipt } from './salesreceipt.js';
 
 const num = n => new Intl.NumberFormat('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n) || 0);
 const qtyText = n => new Intl.NumberFormat('th-TH', { maximumFractionDigits: 2 }).format(Number(n) || 0);
@@ -42,21 +43,30 @@ export async function renderDoc() {
   const hash = location.hash;
   const quoteId = (hash.match(/[?&]quote=([^&]+)/) || [])[1];
   const invoiceId = (hash.match(/[?&]invoice=([^&]+)/) || [])[1];
+  const receiptId = (hash.match(/[?&]receipt=([^&]+)/) || [])[1];
   area.innerHTML = '<div class="card"><p class="muted">กำลังเตรียมเอกสาร…</p></div>';
   const company = await sb.from('company_info').select('*').maybeSingle();
   try {
-    const doc = quoteId ? await quoteDoc(decodeURIComponent(quoteId)) : invoiceId ? await invoiceDoc(decodeURIComponent(invoiceId)) : null;
+    const doc = quoteId ? await quoteDoc(decodeURIComponent(quoteId))
+      : invoiceId ? await invoiceDoc(decodeURIComponent(invoiceId))
+      : receiptId ? await receiptDoc(decodeURIComponent(receiptId)) : null;
     if (!doc) throw new Error('ไม่พบเอกสาร');
     setPageTitle(doc.no, doc.kindTh);
     area.innerHTML = `
       <div class="card doc-tools">
+        ${doc.voided ? `<p class="alert is-warn">ใบนี้ยกเลิกแล้ว: ${esc(doc.voided)}</p>` : ''}
+        ${doc.receipt ? `<div class="chips doc-copy" role="radiogroup" aria-label="ฉบับ">
+          <button type="button" class="chip" role="radio" data-copy="ต้นฉบับ" aria-checked="true">ต้นฉบับ (ให้ลูกค้า)</button>
+          <button type="button" class="chip" role="radio" data-copy="สำเนา" aria-checked="false">สำเนา (เก็บไว้)</button></div>` : ''}
         <button type="button" id="docPrint" class="block">${icon('print')} พิมพ์ / บันทึก PDF</button>
         <p class="muted small-note left">ในหน้าพิมพ์ เลือกเครื่องพิมพ์เป็น "บันทึกเป็น PDF" (Android) หรือกดแชร์ → พิมพ์ → ถ่างนิ้วที่ภาพตัวอย่าง (iPhone)</p>
-        ${company.data?.name && company.data?.address ? '' : '<p class="alert is-warn">ยังไม่ได้ใส่ที่อยู่บริษัท — ตั้งค่า → ข้อมูลบริษัท</p>'}
+        ${doc.receipt || (company.data?.name && company.data?.address) ? '' : '<p class="alert is-warn">ยังไม่ได้ใส่ที่อยู่บริษัท — ตั้งค่า → ข้อมูลบริษัท</p>'}
         <a class="link" href="${esc(doc.back)}">${esc(doc.backText)}</a>
+        ${doc.receipt && !doc.voided ? '<button type="button" class="ghost-danger block" data-void>ยกเลิกใบนี้ (ออกผิด)</button>' : ''}
       </div>
-      <div class="doc-stage"><div class="doc-scale">${paper(doc, company.data || {})}</div></div>`;
+      <div class="doc-stage"><div class="doc-scale">${paper(doc, doc.seller || company.data || {})}</div></div>`;
     $('docPrint').onclick = () => window.print();
+    if (doc.receipt) bindReceiptTools(area, doc);
     fitPaper();
   } catch (e) {
     area.innerHTML = `<div class="card"><p>${esc('เปิดเอกสารไม่สำเร็จ: ' + errText(e))}</p><a class="button secondary" href="#/quotes">กลับ</a></div>`;
@@ -120,16 +130,50 @@ async function invoiceDoc(id) {
   };
 }
 
+// ใบเสร็จ: ใช้ข้อมูลที่บันทึกไว้ตอนออก (ผู้ขาย/ผู้ซื้อ ณ วันนั้น)
+async function receiptDoc(id) {
+  const { data: rc, error } = await sb.from('receipts').select('*').eq('id', id).single();
+  if (error) throw error;
+  const k = RECEIPT_KIND[rc.kind] || RECEIPT_KIND.RC;
+  const pay = PAY_METHODS[rc.pay_method] || '';
+  return {
+    receipt: rc, kindTh: k.th, kindEn: k.en, no: rc.doc_no, date: rc.issue_date,
+    extra: rc.ref_no ? [['อ้างอิง', rc.ref_no]] : [], title: null,
+    seller: rc.seller || {}, customer: rc.buyer || {}, showBranch: rc.kind === 'TAX',
+    items: rc.items || [],
+    calc: { subtotal: Number(rc.subtotal), discount: 0, afterDiscount: Number(rc.subtotal), vat: Number(rc.vat), total: Number(rc.total) },
+    vatRate: Number(rc.vat_rate) || 0, installments: [], note: rc.note,
+    wht: Number(rc.wht) ? { rate: Number(rc.wht_rate), amount: Number(rc.wht) } : null,
+    payText: [pay, rc.pay_note].filter(Boolean).join(' · '),
+    voided: rc.status === 'void' ? (rc.void_reason || 'ยกเลิก') : '',
+    copy: 'ต้นฉบับ',
+    sign: ['ผู้รับเงิน', 'ผู้มีอำนาจลงนาม'],
+    back: '#/receivables', backText: 'กลับไปเงินค้างรับ',
+  };
+}
+
+// ต้นฉบับ / สำเนา + ยกเลิกใบ
+function bindReceiptTools(area, doc) {
+  area.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => {
+    area.querySelectorAll('[data-copy]').forEach(x => x.setAttribute('aria-checked', String(x === b)));
+    const tag = area.querySelector('.doc-copytag');
+    if (tag) tag.textContent = b.dataset.copy;
+  });
+  area.querySelector('[data-void]')?.addEventListener('click', () =>
+    openVoidReceipt(doc.receipt, { onDone: () => renderDoc() }));
+}
+
 function paper(d, co) {
   const cust = d.customer || {};
-  return `<article class="doc-paper" aria-label="${esc(d.kindTh)} ${esc(d.no)}">
+  return `<article class="doc-paper${d.voided ? ' is-void' : ''}" aria-label="${esc(d.kindTh)} ${esc(d.no)}">
+    ${d.voided ? '<div class="doc-void" aria-hidden="true">ยกเลิก</div>' : ''}
     <header class="doc-head">
       <div class="doc-co">
         <b class="doc-co-name">${esc(co.name || 'ชื่อบริษัท')}</b>
         <p>${lines(co.address)}</p>
-        <p>${[co.tax_id ? 'เลขประจำตัวผู้เสียภาษี ' + esc(co.tax_id) : '', co.phone ? 'โทร ' + esc(co.phone) : '', esc(co.email || '')].filter(Boolean).join(' · ')}</p>
+        <p>${[co.tax_id ? 'เลขประจำตัวผู้เสียภาษี ' + esc(co.tax_id) : '', d.showBranch ? esc(co.branch || 'สำนักงานใหญ่') : '', co.phone ? 'โทร ' + esc(co.phone) : '', esc(co.email || '')].filter(Boolean).join(' · ')}</p>
       </div>
-      <div class="doc-kind"><b>${esc(d.kindTh)}</b><span>${d.kindEn}</span></div>
+      <div class="doc-kind"><b>${esc(d.kindTh).replace('/', '/<br>')}</b><span>${d.kindEn}</span>${d.copy ? `<em class="doc-copytag">${esc(d.copy)}</em>` : ''}</div>
     </header>
 
     <section class="doc-meta">
@@ -137,7 +181,7 @@ function paper(d, co) {
         <span class="doc-label">ลูกค้า</span>
         <b>${esc(cust.name || '–')}</b>
         ${cust.address ? `<p>${lines(cust.address)}</p>` : ''}
-        ${cust.tax_id ? `<p>เลขประจำตัวผู้เสียภาษี ${esc(cust.tax_id)}</p>` : ''}
+        ${cust.tax_id ? `<p>เลขประจำตัวผู้เสียภาษี ${esc(cust.tax_id)}${d.showBranch ? ' · ' + esc(cust.branch || 'สำนักงานใหญ่') : ''}</p>` : ''}
         ${cust.contact_name || cust.phone ? `<p>${esc([cust.contact_name, cust.phone].filter(Boolean).join(' · '))}</p>` : ''}
       </div>
       <dl class="doc-facts">
@@ -162,11 +206,13 @@ function paper(d, co) {
         ${d.calc.discount ? `<div><dt>ส่วนลด</dt><dd>-${num(d.calc.discount)}</dd></div><div><dt>หลังหักส่วนลด</dt><dd>${num(d.calc.afterDiscount)}</dd></div>` : ''}
         ${d.vatRate ? `<div><dt>ภาษีมูลค่าเพิ่ม ${d.vatRate}%</dt><dd>${num(d.calc.vat)}</dd></div>` : ''}
         <div class="doc-grand"><dt>รวมทั้งสิ้น (บาท)</dt><dd>${num(d.calc.total)}</dd></div>
+        ${d.wht ? `<div><dt>หัก ณ ที่จ่าย ${d.wht.rate}%</dt><dd>-${num(d.wht.amount)}</dd></div><div><dt>ยอดรับสุทธิ</dt><dd>${num(d.calc.total - d.wht.amount)}</dd></div>` : ''}
       </dl>
     </section>
 
     ${d.installments.length ? `<section class="doc-block"><span class="doc-label">เงื่อนไขการชำระเงิน</span>
       <ol class="doc-inst">${d.installments.map(x => `<li><span>${esc(x.label || 'งวด')} ${Number(x.percent) || 0}%${x.due ? ' · ภายใน ' + longDate(x.due) : ''}</span><b>${num(x.amount)}</b></li>`).join('')}</ol></section>` : ''}
+    ${d.payText ? `<section class="doc-block"><span class="doc-label">ชำระโดย</span><p>${esc(d.payText)}</p></section>` : ''}
     ${d.showBank && co.bank ? `<section class="doc-block"><span class="doc-label">ชำระเงินโดยโอนเข้าบัญชี</span><p>${lines(co.bank)}</p></section>` : ''}
     ${d.note ? `<section class="doc-block"><span class="doc-label">หมายเหตุ</span><p>${lines(d.note)}</p></section>` : ''}
 

@@ -4,7 +4,7 @@
 // - เปลี่ยน VERSION ทุกครั้งที่ deploy เพื่อให้ผู้ใช้เห็นข้อความ "มีเวอร์ชันใหม่"
 // - Web Push (Phase 3): แสดงแจ้งเตือน และแตะแล้วเปิดหน้าที่เกี่ยวข้องในแอป
 
-const VERSION = 'v3.4.0-names-welcome';
+const VERSION = 'v3.5.0-receipts';
 const SHELL_CACHE = 'etworks-shell-' + VERSION;
 const CDN_CACHE = 'etworks-cdn-v1';
 
@@ -15,7 +15,7 @@ const SHELL = [
   './js/pages/home.js', './js/pages/money.js', './js/pages/txform.js', './js/pages/projects.js',
   './js/pages/schedule.js', './js/pages/jobform.js', './js/pages/report.js', './js/pages/settings.js', './js/pages/audit.js', './js/pages/backup.js',
   './js/pages/project.js', './js/pages/projectlist.js', './js/pages/receivables.js', './js/pages/recvpage.js', './js/pages/create.js',
-  './js/pages/customers.js', './js/pages/quotes.js', './js/pages/doc.js', './js/pages/taskdone.js', './js/mappicker.js', './js/people.js', './js/welcome.js',
+  './js/pages/customers.js', './js/pages/quotes.js', './js/pages/doc.js', './js/pages/taskdone.js', './js/mappicker.js', './js/people.js', './js/welcome.js', './js/pages/salesreceipt.js',
   './icons/192.png', './icons/512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png', './icons/badge-96.png',
 ];
 // CDN ที่เก็บไว้ได้ (ไฟล์ library / ฟอนต์ ไม่ใช่ข้อมูลผู้ใช้)

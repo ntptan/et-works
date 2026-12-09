@@ -4,6 +4,7 @@ import { icon } from '../icons.js';
 import { store } from '../store.js';
 import { esc, money, thaiDateShort, toISODate, toast, openSheet, closeSheet, confirmDialog, errText } from '../ui.js';
 import { projectOptions, projectName, loadOpenReceivables, todayISO, dueInfo } from '../progress.js';
+import { openReceiptFor, offerReceipt } from './salesreceipt.js';
 
 const shortDate = iso => thaiDateShort(toISODate(new Date(iso)));
 const toNumber = v => Number(String(v || '').replace(/,/g, ''));
@@ -24,6 +25,7 @@ export function openReceivableForm(r = null, { projectId, onSaved } = {}) {
       <label class="sheet-field" for="rvNote"><span>หมายเหตุ (ถ้ามี)</span><textarea id="rvNote" rows="2" maxlength="500">${esc(r?.note || '')}</textarea></label>
       <div class="sheet-error error" role="alert"></div>
       <div class="sheet-actions"><button type="button" class="secondary" data-cancel>ยกเลิก</button><button type="submit">บันทึก</button></div>
+      ${r?.status === 'received' ? `<button type="button" class="block" data-receipt>${icon('doc')} ใบเสร็จรับเงิน (ออก / พิมพ์)</button>` : ''}
       ${r ? `<button type="button" class="secondary block" data-invoice>${icon('print')} ใบแจ้งหนี้${r.invoice_no ? ' ' + esc(r.invoice_no) : ''} (พิมพ์ / PDF)</button>
       <button type="button" class="ghost-danger block" data-delete>ลบรายการนี้</button>` : ''}
     </form>`, { title: r ? 'แก้ไขเงินค้างรับ' : 'เพิ่มเงินค้างรับ' });
@@ -31,6 +33,7 @@ export function openReceivableForm(r = null, { projectId, onSaved } = {}) {
   const err = sheet.querySelector('.sheet-error');
   sheet.querySelector('[data-cancel]').onclick = closeSheet;
   sheet.querySelector('[data-delete]')?.addEventListener('click', () => removeReceivable(r, onSaved));
+  sheet.querySelector('[data-receipt]')?.addEventListener('click', () => openReceiptFor(r));
   sheet.querySelector('[data-invoice]')?.addEventListener('click', () => { closeSheet(); setTimeout(() => { location.hash = '#/doc?invoice=' + encodeURIComponent(r.id); }, 120); });
   if (!r) form.querySelector('#rvAmount').focus();
   form.onsubmit = async e => {
@@ -93,8 +96,8 @@ export function receive(r, { onSaved } = {}) {
     btn.disabled = false;
     btn.textContent = 'ยืนยันได้รับเงิน';
     if (error) { err.textContent = 'บันทึกไม่สำเร็จ: ' + errText(error); return; }
-    closeSheet();
-    toast(`บันทึกรายรับ ${money(r.amount)} แล้ว`, 'success');
+    // ถามต่อว่าจะออกใบเสร็จเลยไหม (sheet ใหม่แทนที่ sheet นี้)
+    offerReceipt({ ...r, status: 'received', received_at: new Date(date + 'T12:00:00').toISOString() });
     onSaved?.();
   };
 }

@@ -72,6 +72,7 @@ const FIELDS = [
   ['phone', 'เบอร์โทร', 'tel', '08x-xxx-xxxx'],
   ['email', 'อีเมล', 'email', 'name@company.com'],
   ['tax_id', 'เลขประจำตัวผู้เสียภาษี', 'text', '13 หลัก (ถ้ามี)'],
+  ['branch', 'สาขา (สำหรับใบกำกับภาษี)', 'text', 'ว่าง = สำนักงานใหญ่ หรือ เช่น สาขา 00001'],
   ['address', 'ที่อยู่ (ใช้ในใบเสนอราคา/ใบแจ้งหนี้)', 'textarea', ''],
   ['note', 'หมายเหตุ', 'textarea', ''],
 ];
@@ -95,6 +96,7 @@ export function openCustomerForm(c = null, { onSaved } = {}) {
       e.preventDefault();
       const payload = Object.fromEntries(FIELDS.map(([k]) => [k, form.querySelector('#cu_' + k).value.trim() || null]));
       if (!payload.name) { err.textContent = 'กรุณาระบุชื่อลูกค้า'; return; }
+      if (!payload.branch && !(c && 'branch' in c)) delete payload.branch; // เผื่อยังไม่ได้รัน migration ใบเสร็จ
       const btn = form.querySelector('[type=submit]');
       btn.disabled = true;
       const { data, error } = c
@@ -123,7 +125,7 @@ export async function openCustomerSheet(c, { onSaved } = {}) {
     <div class="cust-detail">
       ${c.contact_name ? `<p><span class="muted">ผู้ติดต่อ</span><br>${esc(c.contact_name)}</p>` : ''}
       ${c.address ? `<p><span class="muted">ที่อยู่</span><br>${esc(c.address).replace(/\n/g, '<br>')}</p>` : ''}
-      ${c.tax_id ? `<p><span class="muted">เลขผู้เสียภาษี</span><br>${esc(c.tax_id)}</p>` : ''}
+      ${c.tax_id ? `<p><span class="muted">เลขผู้เสียภาษี</span><br>${esc(c.tax_id)}${c.branch ? ' · ' + esc(c.branch) : ''}</p>` : ''}
       ${c.note ? `<p><span class="muted">หมายเหตุ</span><br>${esc(c.note)}</p>` : ''}
     </div>
     <div class="contact-actions">

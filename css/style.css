@@ -1409,6 +1409,21 @@ button.accept-btn { background: var(--ok); color: #fff; }
 .doc-inst li b { float: right; font-variant-numeric: tabular-nums; }
 .doc-sign { margin-top: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 60px; padding-top: 40px; text-align: center; color: #374151; }
 .doc-line { display: block; border-bottom: 1px solid #9CA3AF; height: 48px; margin-bottom: 6px; }
+.doc-copytag { font-style: normal; font-size: 12px; font-weight: 600; margin-top: 6px; padding: 2px 10px; border: 1.5px solid #0F2742; border-radius: 4px; }
+.doc-paper { position: relative; }
+.doc-void { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
+  font-size: 140px; font-weight: 800; color: rgba(185, 28, 28, .14); transform: rotate(-24deg); }
+.doc-copy { margin: 0; }
+.chips .chip[aria-checked="true"] { background: var(--brand); color: #fff; }
+.receipt-form .receipt-head { display: grid; gap: 2px; margin: 0; }
+.receipt-form .receipt-kind { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.receipt-form .alert ul { margin: 4px 0 0; padding-left: 18px; }
+.receipt-sum { display: grid; margin: 0; padding: 10px 14px; border-radius: var(--r-md); background: var(--fill); font-variant-numeric: tabular-nums; }
+.receipt-sum > div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; }
+.receipt-sum dd { margin: 0; }
+.receipt-sum .is-net { border-top: .5px solid var(--line); margin-top: 4px; padding-top: 6px; }
+.receipt-offer { display: flex; gap: 8px; align-items: center; margin: 0; font-size: var(--fs-md); }
+.receipt-offer svg { color: var(--ok); }
 
 /* พิมพ์: เหลือแต่กระดาษ ขนาดจริง A4 */
 @media print {

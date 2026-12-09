@@ -7,7 +7,7 @@
 export const TABLES = [
   'projects', 'project_members', 'transactions', 'work_schedules',
   'notification_prefs', 'push_subscriptions', 'audit_log', 'project_tasks', 'receivables',
-  'customers', 'quotations', 'company_info', 'doc_counters',
+  'customers', 'quotations', 'company_info', 'doc_counters', 'profiles', 'receipts',
 ];
 export const KEEP_DAYS = 30;
 const FILE_RE = /^(\d{4}-\d{2}-\d{2})\.json$/;

@@ -268,6 +268,7 @@ function roleText(total, admins) {
 // ---------- ข้อมูลบริษัท (หัวใบเสนอราคา / ใบแจ้งหนี้) ----------
 const COMPANY_FIELDS = [
   ['name', 'ชื่อบริษัท', 'input'], ['address', 'ที่อยู่', 'textarea'], ['tax_id', 'เลขประจำตัวผู้เสียภาษี', 'input'],
+  ['branch', 'สาขา (ว่าง = สำนักงานใหญ่)', 'input'],
   ['phone', 'เบอร์โทร', 'input'], ['email', 'อีเมล', 'input'], ['bank', 'บัญชีรับโอน (แสดงในใบแจ้งหนี้)', 'textarea'],
 ];
 async function renderCompany() {
@@ -283,13 +284,17 @@ async function renderCompany() {
     ${COMPANY_FIELDS.map(([k, label, tag]) => `<label class="sheet-field" for="co_${k}"><span>${esc(label)}</span>${tag === 'textarea'
       ? `<textarea id="co_${k}" rows="2" maxlength="500">${esc(c[k] || '')}</textarea>`
       : `<input id="co_${k}" maxlength="200"${k === 'phone' ? ' type="tel" inputmode="tel"' : k === 'email' ? ' type="email" inputmode="email"' : k === 'tax_id' ? ' inputmode="numeric"' : ''} value="${esc(c[k] || '')}">`}</label>`).join('')}
+    ${'vat_registered' in c || !data ? `<label class="switch-row"><span><b>จดทะเบียน VAT แล้ว</b><small>เปิด = ออก "ใบเสร็จรับเงิน/ใบกำกับภาษี" · ปิด = ออก "ใบเสร็จรับเงิน" ไม่มี VAT</small></span><input id="co_vat" type="checkbox" role="switch"${c.vat_registered ? ' checked' : ''}></label>` : ''}
     <div class="error" role="alert"></div>
     <button type="submit" class="block">บันทึกข้อมูลบริษัท</button>
   </form>`;
   const form = $('companyForm');
   form.onsubmit = async e => {
     e.preventDefault();
-    const payload = { id: true, ...Object.fromEntries(COMPANY_FIELDS.map(([k]) => [k, form.querySelector('#co_' + k).value.trim() || null])) };
+    const fields = COMPANY_FIELDS.filter(([k]) => k !== 'branch' || 'branch' in c || !data);
+    const payload = { id: true, ...Object.fromEntries(fields.map(([k]) => [k, form.querySelector('#co_' + k).value.trim() || null])) };
+    const vat = form.querySelector('#co_vat');
+    if (vat) payload.vat_registered = vat.checked;
     const btn = form.querySelector('[type=submit]');
     btn.disabled = true;
     const { error: err } = await sb.from('company_info').upsert(payload);
