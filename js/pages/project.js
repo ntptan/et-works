@@ -7,7 +7,7 @@ import { $, esc, money, signedMoney, thaiDate, thaiDateShort, toISODate, toast, 
 import { navigate } from '../router.js';
 import { refreshProjects, setPageTitle } from '../app.js';
 import { isDone, percentOf, TEMPLATES, loadOpenReceivables, todayISO, dueInfo } from '../progress.js';
-import { openReceivableForm, receive, recvRow } from './receivables.js';
+import { openReceivableForm, receive } from './receivables.js';
 import { openMoneyFor, txRow } from './money.js';
 import { openTxForm } from './txform.js';
 import { openJobForm, openJobDetail } from './jobform.js';
@@ -16,6 +16,9 @@ import { setTaskDone } from './taskdone.js';
 import { editProject, deleteProject } from './projects.js';
 import { pickCustomer, customerName, loadCustomers, openCustomerSheet } from './customers.js';
 import { STATUS_LABEL } from './quotes.js';
+import { loadChain, chainHtml, handleChainClick } from './docchain.js';
+
+let chain = null; // งวดเงิน + เอกสารของ Project ที่เปิดอยู่
 
 let pid = null;
 let tasks = [];
@@ -534,11 +537,11 @@ async function renderMoney() {
   const my = token;
   if (!pane.dataset.pid || pane.dataset.pid !== pid) pane.innerHTML = '<p class="muted pd-loading">กำลังโหลด…</p>';
   pane.dataset.pid = pid;
-  const [tx, list, recv, done] = await Promise.all([
+  const [tx, list, recv, quote] = await Promise.all([
     sb.from('transactions').select('type,amount').eq('project_id', pid),
     sb.from('transactions').select('*').eq('project_id', pid).order('created_at', { ascending: false }).limit(30),
-    loadOpenReceivables(pid),
-    sb.from('receivables').select('*').eq('project_id', pid).eq('status', 'received').order('received_at', { ascending: false }).limit(5),
+    loadChain({ projectId: pid }),
+    sb.from('quotations').select('id,doc_no,status').eq('project_id', pid).eq('status', 'accepted').order('created_at', { ascending: false }).limit(1),
   ]);
   if (my !== token || tab !== 'money') return;
   const error = tx.error || list.error;
@@ -550,7 +553,10 @@ async function renderMoney() {
   const p = project();
   const budget = Number(p.budget) || 0;
   const budgetPct = budget > 0 ? Math.round((sum.expense / budget) * 100) : null;
-  const openSum = recv.rows.reduce((s, r) => s + Number(r.amount), 0);
+  chain = recv;
+  const openRows = recv.rows.filter(x => x.r.status !== 'received');
+  const openSum = openRows.reduce((s, x) => s + Number(x.r.amount), 0);
+  const q = quote.data?.[0] || null;
   pane.innerHTML = `
     <div class="pd-stats">
       <div class="stat"><span>รายรับ</span><b class="money-positive">${money(sum.income)}</b></div>
@@ -564,11 +570,9 @@ async function renderMoney() {
       <button type="button" class="secondary" data-add-tx="income">${icon('in')} รายรับ</button>
     </div>
 
-    <div class="section-head"><h2>เงินค้างรับ</h2><span class="muted">${recv.rows.length ? money(openSum) : ''}</span></div>
-    ${recv.error ? `<p class="alert is-over">${esc(missingText(recv.error, 'โหลดเงินค้างรับไม่สำเร็จ: '))}</p>` : ''}
-    ${recv.rows.length ? `<ul class="recv-list">${recv.rows.map(r => recvRow(r)).join('')}</ul>` : (recv.error ? '' : '<p class="muted pd-note">ไม่มีเงินค้างรับ</p>')}
-    <button type="button" class="secondary block" data-recv-add>+ เพิ่มเงินค้างรับ</button>
-    ${done.data?.length ? `<details class="done-box"><summary>ได้รับแล้วล่าสุด (${done.data.length})</summary><ul class="recv-list">${done.data.map(r => recvRow(r)).join('')}</ul></details>` : ''}
+    <div class="section-head"><h2>งวดเงินและเอกสาร</h2><span class="muted">${openRows.length ? 'ค้างรับ ' + money(openSum) : ''}</span></div>
+    ${recv.error ? `<p class="alert is-over">${esc(missingText(recv.error, 'โหลดเงินค้างรับไม่สำเร็จ: '))}</p>` : chainHtml(recv, { quote: q, quoteLabel: q ? 'ลูกค้าตกลงแล้ว' : '' })}
+    <button type="button" class="secondary block" data-recv-add>+ เพิ่มงวดเงินค้างรับ</button>
 
     <div class="section-head"><h2>รายการเงินล่าสุด</h2>${txs.length >= 30 ? '<button type="button" class="link-btn" data-money>ดูทั้งหมด</button>' : ''}</div>
     ${txs.length ? `<section class="tx-group">${txs.map(txRow).join('')}</section>` : '<p class="muted pd-note">ยังไม่มีรายการเงิน</p>'}`;
@@ -580,6 +584,7 @@ const missingText = (error, prefix) => (/receivables/.test(error.message || '') 
 
 
 async function onMoneyClick(e) {
+  if (handleChainClick(e, chain, { onChanged: renderMoney })) return;
   const row = e.target.closest('.tx-row[data-id]');
   if (row) { const t = txs.find(x => x.id === row.dataset.id); if (t) openTxForm(t); return; }
   const el = e.target.closest('button');

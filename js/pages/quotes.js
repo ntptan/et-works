@@ -8,6 +8,7 @@ import { navigate, setLeaveGuard } from '../router.js';
 import { setPageTitle, refreshProjects } from '../app.js';
 import { projectOptions, todayISO, openProject } from '../progress.js';
 import { loadCustomers, openCustomerForm } from './customers.js';
+import { loadChain, chainHtml, handleChainClick } from './docchain.js';
 import { invoiceTools, receiptTools, renderInvoiceList, renderReceiptList, pickInvoice, pickReceipt } from './doclists.js';
 
 export const STATUS_LABEL = { draft: 'ร่าง', sent: 'ส่งแล้ว', accepted: 'ลูกค้าตกลง', rejected: 'ไม่ผ่าน' };
@@ -152,7 +153,8 @@ function renderEditor() {
   const projects = adminProjects();
   area.innerHTML = `
     <form id="qForm" class="q-form" novalidate>
-      ${locked ? `<p class="alert is-ok">ลูกค้าตกลงแล้ว — สร้าง Project และเงินค้างรับให้แล้ว${q.project_id ? ' <button type="button" class="link-btn" data-open-project>เปิด Project</button>' : ''}</p>` : ''}
+      ${locked ? `<p class="alert is-ok">ลูกค้าตกลงแล้ว — สร้าง Project และเงินค้างรับให้แล้ว${q.project_id ? ' <button type="button" class="link-btn" data-open-project>เปิด Project</button>' : ''}</p>
+        <div class="card q-card"><div class="section-head"><h2>งวดเงินและเอกสาร</h2></div><div id="qChain"><p class="muted">กำลังโหลด…</p></div></div>` : ''}
       <div class="card q-card">
         <div class="field-pair">
           <label class="sheet-field grow" for="qCustomer"><span>ลูกค้า</span>
@@ -218,6 +220,18 @@ function renderEditor() {
   renderInstallments();
   renderTotals();
   bindEditor();
+  if (locked) renderQuoteChain();
+}
+
+// ลูกค้าตกลงแล้ว: แต่ละงวดถึงขั้นไหน (แจ้งหนี้ → รับเงิน → ใบเสร็จ)
+let qChain = null;
+async function renderQuoteChain() {
+  const id = q.id;
+  const res = await loadChain({ quotationId: id });
+  const host = $('qChain');
+  if (!host || q?.id !== id) return;
+  qChain = res;
+  host.innerHTML = res.error ? `<p class="muted">${esc('โหลดงวดเงินไม่สำเร็จ: ' + errText(res.error))}</p>` : chainHtml(res);
 }
 
 const isBlankItem = it => !String(it.desc || '').trim() && !toNumber(it.price);
@@ -378,6 +392,7 @@ async function removeInst(i) {
 const autoGrow = el => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; };
 
 async function onEditorClick(e) {
+  if (handleChainClick(e, qChain, { onChanged: renderQuoteChain })) return;
   const b = e.target.closest('button');
   if (!b || b.type === 'submit') return;
   const d = b.dataset;
