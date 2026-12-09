@@ -1,11 +1,12 @@
 // หน้าตั้งค่า — UPGRADE_SPEC 4.7
 // บัญชี (เปลี่ยนรหัสผ่าน) · Project (admin) · สมาชิก (admin) · วิธีติดตั้งแอป
+import { setLeaveGuard } from '../router.js';
 import { sb } from '../supabase.js';
 import { icon } from '../icons.js';
 import { store, remember, recall } from '../store.js';
 import { personName, hasMyName, myName } from '../people.js';
 import { openNameEditor } from '../welcome.js';
-import { $, esc, money, toast, openSheet, closeSheet, confirmDialog, formSheet, errText } from '../ui.js';
+import { $, esc, money, toast, openSheet, closeSheet, confirmDialog, formSheet, errText, formSnapshot } from '../ui.js';
 import { createProject, editProject, deleteProject } from './projects.js';
 import { resetScheduleCache } from './schedule.js';
 import { loadProjects } from '../app.js';
@@ -289,6 +290,9 @@ async function renderCompany() {
     <button type="submit" class="block">บันทึกข้อมูลบริษัท</button>
   </form>`;
   const form = $('companyForm');
+  // แก้ข้อมูลบริษัทแล้วยังไม่บันทึก → ถามก่อนออกจากหน้าตั้งค่า
+  let base = formSnapshot(form);
+  setLeaveGuard(() => form.isConnected && formSnapshot(form) !== base);
   form.onsubmit = async e => {
     e.preventDefault();
     const fields = COMPANY_FIELDS.filter(([k]) => k !== 'branch' || 'branch' in c || !data);
@@ -300,7 +304,7 @@ async function renderCompany() {
     const { error: err } = await sb.from('company_info').upsert(payload);
     btn.disabled = false;
     form.querySelector('.error').textContent = err ? 'บันทึกไม่สำเร็จ: ' + errText(err) : '';
-    if (!err) toast('บันทึกข้อมูลบริษัทแล้ว', 'success');
+    if (!err) { base = formSnapshot(form); toast('บันทึกข้อมูลบริษัทแล้ว', 'success'); }
   };
 }
 

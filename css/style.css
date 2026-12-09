@@ -1535,3 +1535,18 @@ button.link-btn.danger-link { color: var(--danger, #C62828); }
 .welcome-push b .ic { width: 18px; height: 18px; }
 .welcome-ios { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: var(--surface-2); font-size: var(--fs-sm); color: var(--ink); }
 .welcome-ios ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+
+/* ---------- ถามก่อนทิ้งการแก้ไข (อยู่เหนือ sheet) ---------- */
+.discard-layer {
+  position: fixed; inset: 0; z-index: 120; display: grid; place-items: center;
+  padding: 24px max(16px, env(safe-area-inset-right)) calc(24px + var(--safe-b)) max(16px, env(safe-area-inset-left));
+  background: rgb(0 0 0 / .45); animation: fade-in .2s ease-out;
+}
+.discard-dialog {
+  width: min(100%, 360px); display: grid; gap: 10px; padding: 20px;
+  border-radius: 18px; background: var(--surface); color: var(--ink); box-shadow: var(--shadow-lift);
+}
+.discard-dialog h2 { margin: 0; font-size: var(--fs-lg); }
+.discard-dialog p { margin: 0; color: var(--muted); }
+.discard-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+@media (prefers-reduced-motion: reduce) { .discard-layer { animation: none; } }

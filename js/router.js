@@ -1,6 +1,29 @@
 // hash router: #/home, #/projects, #/project?id=, #/schedule, #/money, #/receivables, #/quotes, #/report, #/settings ...
 // ปุ่ม back ของมือถือย้อนหน้าได้ เพราะทุกการเปลี่ยนหน้าเปลี่ยน hash
 import { store, remember, recall } from './store.js';
+import { askDiscard, sheetDirty } from './ui.js';
+
+// ---------- กันออกจากหน้าที่แก้ไขค้างไว้ ----------
+// หน้าที่มีฟอร์ม (เช่นใบเสนอราคา) ตั้ง guard = () => แก้ไขแล้วหรือยัง · ล้างเองทุกครั้งที่เปลี่ยนหน้า
+let leaveGuard = null;
+let bypass = false;
+export function setLeaveGuard(fn) { leaveGuard = fn; }
+const pageDirty = () => { try { return !!leaveGuard?.(); } catch { return false; } };
+
+// แตะลิงก์/ปุ่มที่พาออกจากหน้า → ถามก่อน ถ้าตกลงค่อยทำต่อ
+document.addEventListener('click', async e => {
+  const el = e.target.closest('a[href^="#/"], [data-go], #backBtn');
+  if (!el || bypass || el.closest('#sheet') || !pageDirty()) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (!(await askDiscard())) return;
+  leaveGuard = null;
+  el.click();
+}, true);
+
+// ปิดแท็บ / รีเฟรช ตอนแก้ไขค้าง → เบราว์เซอร์ถาม
+window.addEventListener('beforeunload', e => {
+  if (pageDirty() || sheetDirty()) { e.preventDefault(); e.returnValue = ''; }
+});
 
 export const ROUTES = {
   home: { area: 'homeArea', title: 'วันนี้', admin: false },
@@ -58,12 +81,23 @@ export function navigate(name, { replace = false } = {}) {
 
 export function startRouter(render) {
   onRender = name => {
+    leaveGuard = null;
     store.currentPage = name;
     remember('page', name);
     render(name);
   };
-  window.addEventListener('hashchange', () => {
+  window.addEventListener('hashchange', async e => {
     if (!store.user) return;
+    // ปุ่ม back ของมือถือ (หรือโค้ดเปลี่ยนหน้า) ตอนแก้ไขค้าง → ใส่หน้าเดิมกลับ แล้วถาม
+    if (!bypass && pageDirty()) {
+      history.pushState(history.state, '', e.oldURL);
+      if (!(await askDiscard())) return;
+      leaveGuard = null;
+      bypass = true;
+      history.back();
+      return;
+    }
+    bypass = false;
     const name = routeFromHash();
     if (!name || !allowed(name)) { navigate(defaultRoute(), { replace: true }); return; }
     onRender(name);

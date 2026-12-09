@@ -4,7 +4,7 @@ import { sb } from '../supabase.js';
 import { icon } from '../icons.js';
 import { store } from '../store.js';
 import { $, esc, money, thaiDateShort, toast, confirmDialog, errText, emptyState, skeletonRows } from '../ui.js';
-import { navigate } from '../router.js';
+import { navigate, setLeaveGuard } from '../router.js';
 import { setPageTitle, refreshProjects } from '../app.js';
 import { projectOptions, todayISO, openProject } from '../progress.js';
 import { loadCustomers, openCustomerForm } from './customers.js';
@@ -139,6 +139,7 @@ export async function renderQuoteEditor() {
   }
   dirty = false;
   openItem = -1;
+  setLeaveGuard(() => dirty); // แก้แล้วยังไม่บันทึก → ถามก่อนออกจากหน้า
   setPageTitle(q.doc_no || 'ใบเสนอราคาใหม่', STATUS_LABEL[q.status]);
   renderEditor();
 }
@@ -507,6 +508,7 @@ async function remove() {
   if (!ok) return;
   const { error } = await sb.from('quotations').delete().eq('id', q.id);
   if (error) return toast(failText(error, 'ลบไม่สำเร็จ: '), 'error');
+  dirty = false;
   toast('ลบใบเสนอราคาแล้ว', 'success');
   quotes = [];
   navigate('quotes', { replace: true });
