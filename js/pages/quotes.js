@@ -276,7 +276,7 @@ function renderEditor() {
 
       <div class="card q-card">
         <div class="section-head"><h2>งวดชำระ</h2><span class="muted" id="qInstSum"></span></div>
-        <p class="muted small-note left">ตอนลูกค้าตกลง ระบบสร้างเงินค้างรับตามงวดให้ (ไม่ใส่ = งวดเดียวเต็มจำนวน)</p>
+        <p class="muted small-note left">ตอนลูกค้าตกลง ระบบสร้างเงินค้างรับตามงวดให้ (ไม่ใส่ = งวดเดียวเต็มจำนวน) · พิมพ์เป็น % หรือเป็นบาทก็ได้</p>
         <div id="qInst" class="q-inst"></div>
         <div class="chip-row">
           <button type="button" class="chip" data-preset="50,50">50 / 50</button>
@@ -371,25 +371,74 @@ function renderItems() {
   $('qItemCount').textContent = q.items.length + ' รายการ';
 }
 
+// งวดชำระ: กรอกเป็น % หรือเป็นบาทก็ได้ (สองช่องคำนวณให้กัน) · วันครบกำหนดไม่บังคับ
+const pctText = v => (v === '' || v == null) ? '' : String(round2(toNumber(v)));
+const bahtOf = x => calcQuote(q).total * toNumber(x.percent) / 100;
+const bahtText = x => (x.percent === '' || x.percent == null) ? '' : bahtOf(x).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
 function renderInstallments() {
   $('qInst').innerHTML = q.installments.map((x, i) => `<div class="q-inst-row" data-k="${i}">
-      <label class="sr-only" for="qk_label_${i}">ชื่องวด</label>
-      <input id="qk_label_${i}" data-g="label" maxlength="100" placeholder="งวดที่ ${i + 1}" value="${esc(x.label || '')}">
-      <label class="q-pct"><input data-g="percent" type="text" inputmode="decimal" aria-label="เปอร์เซ็นต์งวดที่ ${i + 1}" value="${esc(String(x.percent ?? ''))}"><span>%</span></label>
-      <label class="sr-only" for="qk_due_${i}">วันครบกำหนดงวดที่ ${i + 1}</label>
-      <input id="qk_due_${i}" data-g="due" type="date" value="${esc(x.due || '')}">
-      <button type="button" class="icon-btn" data-remove-inst="${i}" aria-label="ลบงวดที่ ${i + 1}">${icon('close')}</button>
+      <div class="q-inst-head">
+        <span class="q-inst-no" aria-hidden="true">${i + 1}</span>
+        <label class="sr-only" for="qk_label_${i}">ชื่องวดที่ ${i + 1}</label>
+        <input id="qk_label_${i}" data-g="label" maxlength="100" placeholder="ชื่องวด เช่น มัดจำ" value="${esc(x.label || '')}">
+        <button type="button" class="icon-btn" data-remove-inst="${i}" aria-label="ลบงวดที่ ${i + 1}">${icon('close')}</button>
+      </div>
+      <div class="q-inst-amt">
+        <label class="q-unit"><input data-g="percent" type="text" inputmode="decimal" placeholder="0" aria-label="เปอร์เซ็นต์งวดที่ ${i + 1}" value="${esc(pctText(x.percent))}"><span>%</span></label>
+        <span class="q-eq" aria-hidden="true">=</span>
+        <label class="q-unit"><input data-g="baht" type="text" inputmode="decimal" placeholder="0.00" aria-label="จำนวนเงินงวดที่ ${i + 1} (บาท)" value="${esc(bahtText(x))}"><span>฿</span></label>
+      </div>
+      <div class="q-inst-due">
+        <label for="qk_due_${i}">ครบกำหนด <small>(ไม่ใส่ก็ได้)</small></label>
+        <input id="qk_due_${i}" data-g="due" type="date" value="${esc(x.due || '')}">
+      </div>
+      <small class="q-inst-date" data-due-text>${x.due ? esc(thaiDateShort(x.due)) : ''}</small>
     </div>`).join('');
   renderInstSum();
 }
 
+// อัปเดตช่องที่ไม่ได้พิมพ์อยู่ (ไม่ render ใหม่ทั้งแถว จะได้ไม่เสียโฟกัส)
+function syncInstRow(row, x, typed) {
+  const pct = row.querySelector('[data-g="percent"]');
+  const baht = row.querySelector('[data-g="baht"]');
+  if (typed !== 'percent') pct.value = pctText(x.percent);
+  if (typed !== 'baht') baht.value = bahtText(x);
+}
+
+function onInstInput(row, el) {
+  const x = q.installments[Number(row.dataset.k)];
+  const g = el.dataset.g;
+  if (g === 'baht') {
+    const total = calcQuote(q).total;
+    x.percent = el.value.trim() === '' ? '' : total > 0 ? toNumber(el.value) / total * 100 : '';
+  } else if (g === 'percent') {
+    x.percent = el.value;
+  } else {
+    x[g] = el.value;
+    if (g === 'due') row.querySelector('[data-due-text]').textContent = el.value ? thaiDateShort(el.value) : '';
+    return;
+  }
+  syncInstRow(row, x, g);
+  renderInstSum();
+}
+
 function renderInstSum() {
-  const sum = q.installments.reduce((s, x) => s + toNumber(x.percent), 0);
-  const t = calcQuote(q).total;
-  $('qInstSum').textContent = q.installments.length ? `รวม ${round2(sum)}%` : '';
-  $('qInstSum').classList.toggle('is-over', q.installments.length > 0 && Math.abs(sum - 100) > 0.001);
-  $('qInst').querySelectorAll('.q-inst-row').forEach((row, i) => {
-    row.title = money(t * toNumber(q.installments[i].percent) / 100);
+  const n = q.installments.length;
+  const sum = round2(q.installments.reduce((s, x) => s + toNumber(x.percent), 0));
+  const left = round2(100 - sum);
+  const el = $('qInstSum');
+  el.textContent = !n ? '' : Math.abs(left) < 0.01 ? 'ครบ 100%' : left > 0 ? `ขาดอีก ${left}%` : `เกิน ${-left}%`;
+  el.classList.toggle('is-over', n > 0 && Math.abs(left) >= 0.01);
+  el.classList.toggle('is-ok', n > 0 && Math.abs(left) < 0.01);
+}
+
+// ยอดรวมเปลี่ยน → ช่องบาทของทุกงวดเปลี่ยนตาม (% คงเดิม)
+function refreshInstBaht() {
+  $('qInst').querySelectorAll('.q-inst-row').forEach(row => {
+    const x = q.installments[Number(row.dataset.k)];
+    const baht = row.querySelector('[data-g="baht"]');
+    if (x && baht && document.activeElement !== baht) baht.value = bahtText(x);
   });
 }
 
@@ -401,6 +450,7 @@ function renderTotals() {
     ${toNumber(q.vat_rate) ? `<div><dt>VAT ${toNumber(q.vat_rate)}%</dt><dd>${money(c.vat)}</dd></div>` : ''}
     <div class="q-grand"><dt>รวมทั้งสิ้น</dt><dd>${money(c.total)}</dd></div>`;
   $('qBarTotal').textContent = money(c.total);
+  refreshInstBaht();
   renderInstSum();
 }
 
@@ -421,7 +471,7 @@ function bindEditor() {
       return;
     }
     const inst = el.closest('[data-k]');
-    if (inst && el.dataset.g) { q.installments[Number(inst.dataset.k)][el.dataset.g] = el.value; renderInstSum(); return; }
+    if (inst && el.dataset.g) { onInstInput(inst, el); return; }
     if (el.id === 'qDiscount') { q.discount = el.value; renderTotals(); }
   });
   form.addEventListener('change', e => {
@@ -472,7 +522,7 @@ async function removeInst(i) {
   if (String(x.label || '').trim() || toNumber(x.percent) || x.due) {
     const ok = await confirmDialog({
       title: 'ลบงวดชำระ',
-      message: `ลบ "${String(x.label || '').trim() || 'งวดที่ ' + (i + 1)}" ${toNumber(x.percent) ? toNumber(x.percent) + '% ' : ''}ใช่หรือไม่?`,
+      message: `ลบ "${String(x.label || '').trim() || 'งวดที่ ' + (i + 1)}" ${toNumber(x.percent) ? round2(toNumber(x.percent)) + '% ' : ''}ใช่หรือไม่?`,
       okText: 'ลบงวด', danger: true,
     });
     if (!ok) return;
@@ -503,7 +553,14 @@ async function onEditorClick(e) {
   if (d.openItem !== undefined) { openItem = Number(d.openItem); renderItems(); focusItem(); return; }
   if ('closeItem' in d) { openItem = -1; renderItems(); return; }
   if (d.removeItem !== undefined) return removeItem(Number(d.removeItem));
-  if ('addInst' in d) { q.installments.push({ label: '', percent: '', due: '' }); dirty = true; renderInstallments(); return; }
+  if ('addInst' in d) {
+    // งวดใหม่ได้ % ที่ยังขาดให้เลย
+    const left = 100 - q.installments.reduce((s, x) => s + toNumber(x.percent), 0);
+    q.installments.push({ label: '', percent: left > 0.004 ? left : '', due: '' });
+    dirty = true; renderInstallments();
+    $('qInst').querySelector('.q-inst-row:last-child [data-g="label"]')?.focus();
+    return;
+  }
   if (d.removeInst !== undefined) return removeInst(Number(d.removeInst));
   if (d.preset) {
     const labels = { 2: ['มัดจำ', 'ส่งมอบงาน'], 3: ['มัดจำ', 'ติดตั้งแล้วเสร็จ', 'ส่งมอบงาน'] };
@@ -550,7 +607,7 @@ async function save({ quiet = false } = {}) {
     : !items.length ? 'กรุณาใส่รายการอย่างน้อย 1 รายการ'
     : items.some(it => !it.desc) ? 'มีรายการที่ยังไม่ได้ใส่รายละเอียด'
     : items.some(it => it.qty <= 0 || it.price < 0) ? 'จำนวนต้องมากกว่า 0 และราคาต้องไม่ติดลบ'
-    : inst.length && Math.abs(instSum - 100) > 0.001 ? `งวดชำระรวมกันต้องได้ 100% (ตอนนี้ ${round2(instSum)}%)`
+    : inst.length && Math.abs(instSum - 100) >= 0.01 ? `งวดชำระรวมกันต้องได้ 100% (ตอนนี้ ${round2(instSum)}%)`
     : '';
   if (err.textContent) {
     // รายการที่ผิดอาจถูกย่ออยู่ → เปิดให้เห็นเลย

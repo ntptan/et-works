@@ -265,7 +265,7 @@ function paper(d, co) {
     </section>
 
     ${d.installments.length ? `<section class="doc-block"><span class="doc-label">เงื่อนไขการชำระเงิน</span>
-      <ol class="doc-inst">${d.installments.map((x, i) => `<li><span>${i + 1}. ${esc(x.label || 'งวด')} ${Number(x.percent) || 0}%${x.due ? ' · ภายใน ' + longDate(x.due) : ''}</span><b>${num(x.amount)}</b></li>`).join('')}</ol></section>` : ''}
+      <ol class="doc-inst">${d.installments.map((x, i) => `<li><span>${i + 1}. ${esc(x.label || 'งวด')} ${Math.round((Number(x.percent) || 0) * 100) / 100}%${x.due ? ' · ภายใน ' + longDate(x.due) : ''}</span><b>${num(x.amount)}</b></li>`).join('')}</ol></section>` : ''}
     ${d.payText ? `<section class="doc-block"><span class="doc-label">ชำระโดย</span><p>${esc(d.payText)}</p></section>` : ''}
     ${d.showBank && co.bank ? `<section class="doc-block"><span class="doc-label">ชำระเงินโดยโอนเข้าบัญชี</span><p>${lines(co.bank)}</p></section>` : ''}
     ${d.note ? `<section class="doc-block"><span class="doc-label">หมายเหตุ</span><p>${lines(d.note)}</p></section>` : ''}
