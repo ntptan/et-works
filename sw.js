@@ -4,7 +4,7 @@
 // - เปลี่ยน VERSION ทุกครั้งที่ deploy เพื่อให้ผู้ใช้เห็นข้อความ "มีเวอร์ชันใหม่"
 // - Web Push (Phase 3): แสดงแจ้งเตือน และแตะแล้วเปิดหน้าที่เกี่ยวข้องในแอป
 
-const VERSION = 'v4.2.3-pricename';
+const VERSION = 'v4.2.4-pricelist';
 const SHELL_CACHE = 'etworks-shell-' + VERSION;
 const CDN_CACHE = 'etworks-cdn-v1';
 

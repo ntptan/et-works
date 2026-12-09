@@ -36,6 +36,7 @@ const GROUPS = [
   ]],
   ['ราคา', [
     ['priceRef', 'tag', 'เพิ่มรายการราคา', true],
+    ['prices', 'coin', 'รายการราคา', true],
   ]],
 ];
 // ในหน้า Project ไม่มีเรื่องขายที่ผูกกับ Project ได้ตรง ๆ (ใบแจ้งหนี้/ใบเสร็จเลือกจากงวด) แต่ยังเปิดได้
@@ -66,11 +67,13 @@ function run(key, pid) {
   if (key === 'expense' || key === 'income') return go(() => openTxForm(null, { projectId: pid || undefined, type: key }));
   if (key === 'job') return go(() => openJobForm(null, { projectId: pid || undefined, date: store.currentPage === 'schedule' ? selectedDate() : todayISO() }));
   if (key === 'recv') return go(() => openReceivableForm(null, { projectId: pid || undefined, onSaved: () => refreshAfter() }));
-  if (key === 'quote') { location.hash = '#/quote?id=new' + (pid ? '&project=' + encodeURIComponent(pid) : ''); return; }
+  // เปลี่ยนหน้าหลังปิดเมนู (ปิดเมนูใช้ history.back ถ้าเปลี่ยนทันทีจะถูกย้อนกลับ)
+  if (key === 'quote') return go(() => { location.hash = '#/quote?id=new' + (pid ? '&project=' + encodeURIComponent(pid) : ''); });
   if (key === 'invoice') return go(pickInvoice);
   if (key === 'receipt') return go(pickReceipt);
   if (key === 'customer') return go(addCustomerAndOpen);
   if (key === 'project') return go(createProject);
+  if (key === 'prices') return go(() => { location.hash = '#/prices'; });
   if (key === 'priceRef') return go(() => openPriceRefForm());
   if (key === 'steps') {
     if (pid) return go(() => openAddTasksFor(pid));
