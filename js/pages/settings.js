@@ -319,7 +319,6 @@ export async function renderSettings() {
   $('settingsMembers').classList.toggle('hidden', !admin);
   $('settingsAudit').classList.toggle('hidden', !admin);
   $('settingsBackup').classList.toggle('hidden', !admin);
-  $('settingsCustomers').classList.toggle('hidden', !admin);
   $('settingsCompany').classList.toggle('hidden', !admin);
   document.querySelectorAll('.set-admin-title, .set-admin-group').forEach(el => el.classList.toggle('hidden', !admin));
   if (!admin) return;

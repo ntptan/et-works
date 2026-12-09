@@ -9,33 +9,45 @@ import { openReceivableForm } from './receivables.js';
 import { currentProjectId, openAddTasksFor } from './project.js';
 import { selectedDate } from './schedule.js';
 import { todayISO, isDone } from '../progress.js';
+import { pickInvoice, pickReceipt } from './doclists.js';
+import { addCustomerAndOpen } from './customers.js';
 
 const isAdminOf = id => store.projectRoles.get(id) === 'admin';
 
-// รายการในเมนู: [key, ไอคอน, ชื่อ, คำอธิบาย, ต้องเป็น Admin]
-const ITEMS = [
-  ['expense', 'out', 'บันทึกรายจ่าย', 'ค่าของ ค่าแรง ค่าเดินทาง', true],
-  ['income', 'in', 'บันทึกรายรับ', 'เงินที่ลูกค้าจ่ายแล้ว', true],
-  ['job', 'cal', 'เพิ่มงานในตาราง', 'นัดเข้าหน้างาน ใครไปบ้าง', false],
-  ['recv', 'coin', 'เพิ่มเงินค้างรับ', 'งวดที่รอลูกค้าจ่าย', true],
-  ['steps', 'steps', 'เพิ่มขั้นตอนงาน', 'รายการที่ต้องทำให้ครบ', true],
-  ['quote', 'doc', 'สร้างใบเสนอราคา', 'ส่งราคาให้ลูกค้า พิมพ์เป็น PDF', true],
+// รายการในเมนู แบ่งเป็นกลุ่ม: [key, ไอคอน, ชื่อ, ต้องเป็น Admin]
+const GROUPS = [
+  ['งาน', [
+    ['job', 'cal', 'นัดงาน', false],
+    ['steps', 'steps', 'เพิ่มขั้นตอน', true],
+  ]],
+  ['เงิน', [
+    ['expense', 'out', 'รายจ่าย', true],
+    ['income', 'in', 'รายรับ', true],
+    ['recv', 'coin', 'เงินค้างรับ', true],
+  ]],
+  ['ขาย', [
+    ['quote', 'doc', 'ใบเสนอราคา', true],
+    ['invoice', 'doc', 'ใบแจ้งหนี้', true],
+    ['receipt', 'doc', 'ใบเสร็จ', true],
+    ['customer', 'user', 'ลูกค้าใหม่', true],
+  ]],
 ];
+// ในหน้า Project ไม่มีเรื่องขายที่ผูกกับ Project ได้ตรง ๆ (ใบแจ้งหนี้/ใบเสร็จเลือกจากงวด) แต่ยังเปิดได้
 
 export function openCreateMenu() {
   const pid = store.currentPage === 'project' ? currentProjectId() : null;
   const project = pid && store.projects.find(p => p.id === pid);
   const canAdmin = pid ? isAdminOf(pid) : store.isAdmin;
-  const items = ITEMS.filter(([, , , , admin]) => !admin || canAdmin);
+  const groups = GROUPS.map(([name, items]) => [name, items.filter(([, , , admin]) => !admin || canAdmin)]).filter(([, items]) => items.length);
   const sheet = openSheet(`
     ${project ? `<p class="create-for">ใน Project <b>${esc(project.name)}</b></p>` : ''}
-    <div class="action-list">${items.map(([key, ic, label, sub]) => `
-      <button type="button" class="action-item" data-create="${key}">
-        <span class="action-ic is-${key}">${icon(ic)}</span>
-        <span class="action-text"><b>${esc(label)}</b><small>${esc(sub)}</small></span>
-      </button>`).join('')}
+    <div class="create-groups">${groups.map(([name, items]) => `
+      <section class="create-group"><h3>${esc(name)}</h3><div class="create-grid">${items.map(([key, ic, label]) => `
+        <button type="button" class="create-tile" data-create="${key}">
+          <span class="action-ic is-${key}">${icon(ic)}</span><b>${esc(label)}</b>
+        </button>`).join('')}</div></section>`).join('')}
     </div>`, { title: 'สร้างใหม่' });
-  sheet.querySelector('.action-list').onclick = e => {
+  sheet.querySelector('.create-groups').onclick = e => {
     const b = e.target.closest('[data-create]');
     if (b) run(b.dataset.create, pid);
   };
@@ -49,6 +61,9 @@ function run(key, pid) {
   if (key === 'job') return go(() => openJobForm(null, { projectId: pid || undefined, date: store.currentPage === 'schedule' ? selectedDate() : todayISO() }));
   if (key === 'recv') return go(() => openReceivableForm(null, { projectId: pid || undefined, onSaved: () => refreshAfter() }));
   if (key === 'quote') { location.hash = '#/quote?id=new' + (pid ? '&project=' + encodeURIComponent(pid) : ''); return; }
+  if (key === 'invoice') return go(pickInvoice);
+  if (key === 'receipt') return go(pickReceipt);
+  if (key === 'customer') return go(addCustomerAndOpen);
   if (key === 'steps') {
     if (pid) return go(() => openAddTasksFor(pid));
     return go(pickProjectForSteps);

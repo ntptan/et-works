@@ -7,7 +7,7 @@ import { $, esc, money, thaiDateShort, toast, confirmDialog, errText, emptyState
 import { navigate, setLeaveGuard } from '../router.js';
 import { setPageTitle, refreshProjects } from '../app.js';
 import { projectOptions, todayISO, openProject } from '../progress.js';
-import { loadCustomers, openCustomerForm } from './customers.js';
+import { loadCustomers, openCustomerForm, renderCustomerListInto, drawCustomerList, addCustomerAndOpen } from './customers.js';
 import { loadChain, chainHtml, handleChainClick } from './docchain.js';
 import { invoiceTools, receiptTools, renderInvoiceList, renderReceiptList, drawInvoiceList, drawReceiptList, pickInvoice, pickReceipt, matchDoc } from './doclists.js';
 
@@ -50,14 +50,18 @@ let listBound = false;
 // ชนิดเอกสารที่เลือกอยู่ (จำไว้ตอนกลับมาหน้านี้)
 let docKind = 'quote';
 let docQuery = '';   // คำค้นในหน้าเอกสาร (ใช้ร่วมทั้ง 3 ชนิด)
-const DOC_KINDS = [['quote', 'ใบเสนอราคา'], ['invoice', 'ใบแจ้งหนี้'], ['receipt', 'ใบเสร็จ']];
+// แท็บ "ขาย": เอกสารขาย 3 ชนิด + ลูกค้า (เปิดตรงได้ด้วย #/quotes?kind=invoice|receipt|customer)
+const DOC_KINDS = [['quote', 'เสนอราคา'], ['invoice', 'แจ้งหนี้'], ['receipt', 'ใบเสร็จ'], ['customer', 'ลูกค้า']];
+const SEARCH_HINT = { customer: 'ค้นหาชื่อ ผู้ติดต่อ เบอร์โทร' };
 
 export async function renderQuotes() {
   const area = $('quotesArea');
+  const want = (location.hash.match(/[?&]kind=(\w+)/) || [])[1];
+  if (want && DOC_KINDS.some(([k]) => k === want)) docKind = want;
   if (!listBound) {
     listBound = true;
     area.innerHTML = `
-      <div id="docKind" class="segmented doc-kinds" role="radiogroup" aria-label="ชนิดเอกสาร">${DOC_KINDS.map(([k, l]) =>
+      <div id="docKind" class="segmented doc-kinds" role="radiogroup" aria-label="เอกสารขายและลูกค้า">${DOC_KINDS.map(([k, l]) =>
         `<button type="button" role="radio" data-dk="${k}" aria-checked="${k === docKind}">${l}</button>`).join('')}</div>
       <div class="doc-search">
         <label class="sr-only" for="docSearch">ค้นหาเอกสาร</label>
@@ -69,13 +73,14 @@ export async function renderQuotes() {
       const b = e.target.closest('[data-dk]');
       if (!b || b.dataset.dk === docKind) return;
       docKind = b.dataset.dk;
-      $('docKind').querySelectorAll('[data-dk]').forEach(x => x.setAttribute('aria-checked', String(x === b)));
+      history.replaceState(history.state, '', '#/quotes' + (docKind === 'quote' ? '' : '?kind=' + docKind));
       renderQuotes();
     };
     $('docSearch').oninput = e => {
       docQuery = e.target.value.trim();
       const host = $('qList');
-      if (docKind === 'invoice') drawInvoiceList(host, docQuery);
+      if (docKind === 'customer') drawCustomerList(host, docQuery);
+      else if (docKind === 'invoice') drawInvoiceList(host, docQuery);
       else if (docKind === 'receipt') drawReceiptList(host, docQuery);
       else renderList();
     };
@@ -89,17 +94,21 @@ export async function renderQuotes() {
       }
       if ('newInvoice' in b.dataset) pickInvoice();
       if ('newReceipt' in b.dataset) pickReceipt();
+      if ('newCustomer' in b.dataset) addCustomerAndOpen();
     };
   }
   const tools = $('docTools');
   const host = $('qList');
+  $('docKind').querySelectorAll('[data-dk]').forEach(x => x.setAttribute('aria-checked', String(x.dataset.dk === docKind)));
+  $('docSearch').placeholder = SEARCH_HINT[docKind] || 'ค้นหาเลขที่ ลูกค้า งาน ยอดเงิน';
+  if (docKind === 'customer') {
+    tools.innerHTML = `<button type="button" class="block" data-new-customer>${icon('plus')} เพิ่มลูกค้า</button>`;
+    return renderCustomerListInto(host, docQuery);
+  }
   if (docKind === 'invoice') { tools.innerHTML = invoiceTools(); return renderInvoiceList(host, docQuery); }
   if (docKind === 'receipt') { tools.innerHTML = receiptTools(); return renderReceiptList(host, docQuery); }
   tools.innerHTML = `
-    <div class="btn-row two">
-      <a class="button" href="#/quote?id=new">${icon('plus')} สร้างใหม่</a>
-      <a class="button secondary" href="#/customers">${icon('user')} ลูกค้า</a>
-    </div>
+    <a class="button block" href="#/quote?id=new">${icon('plus')} สร้างใบเสนอราคา</a>
     <div class="chip-row" role="radiogroup" aria-label="สถานะ">${FILTERS.map(([k, l]) =>
       `<button type="button" class="chip" role="radio" data-qf="${k}" aria-checked="${k === filter}">${l}</button>`).join('')}</div>`;
   if (!quotes.length) host.innerHTML = skeletonRows(3);

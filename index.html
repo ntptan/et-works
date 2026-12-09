@@ -78,11 +78,11 @@
 
   <main class="content">
 
-    <!-- แท็บของหมวดเงิน (แสดงเฉพาะหน้า รายการ / ค้างรับ / เอกสาร / รายงาน) -->
+    <!-- แท็บของหมวดเงิน (แสดงเฉพาะหน้า รายการ / ค้างรับ / ขาย / รายงาน) -->
     <nav id="moneyTabs" class="seg-tabs hidden" aria-label="หมวดเงิน">
       <a href="#/money" data-tab-route="money">รายการ</a>
       <a href="#/receivables" data-tab-route="receivables">ค้างรับ</a>
-      <a href="#/quotes" data-tab-route="quotes">เอกสาร</a>
+      <a href="#/quotes" data-tab-route="quotes">ขาย</a>
       <a href="#/report" data-tab-route="report">รายงาน</a>
     </nav>
 
@@ -317,8 +317,18 @@
         </div>
       </div>
 
-      <h2 class="group-title">ทีมและงาน</h2>
-      <div class="set-group">
+      <h2 class="group-title set-admin-title hidden">บริษัท</h2>
+      <div class="set-group set-admin-group hidden">
+      <details id="settingsCompany" class="set-row hidden">
+        <summary><span class="set-label"><b>ข้อมูลบริษัท</b><small>หัวเอกสาร · จด VAT / ใบกำกับภาษี</small></span><svg class="ic set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></summary>
+        <div class="set-body">
+          <div id="companyBox"></div>
+        </div>
+      </details>
+      </div>
+
+      <h2 class="group-title set-admin-title hidden">ทีม</h2>
+      <div class="set-group set-admin-group hidden">
       <details id="settingsMembers" class="set-row hidden">
         <summary><span class="set-label"><b>สมาชิก</b><small>เพิ่มคนเข้า Project · เปลี่ยนสิทธิ์</small></span><svg class="ic set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></summary>
         <div class="set-body">
@@ -342,13 +352,6 @@
         <div class="set-body">
           <div id="settingsProjectList" class="pm-list"></div>
           <button id="newProjectBtn" type="button" class="secondary block">+ สร้าง Project</button>
-        </div>
-      </details>
-      <a id="settingsCustomers" class="set-row set-link hidden" href="#/customers"><span class="set-label"><b>ลูกค้า</b><small>รายชื่อ เบอร์โทร ที่อยู่ เลขผู้เสียภาษี</small></span><svg class="ic set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
-      <details id="settingsCompany" class="set-row hidden">
-        <summary><span class="set-label"><b>ข้อมูลบริษัท</b><small>หัวเอกสาร · จด VAT / ใบกำกับภาษี</small></span><svg class="ic set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></summary>
-        <div class="set-body">
-          <div id="companyBox"></div>
         </div>
       </details>
       </div>

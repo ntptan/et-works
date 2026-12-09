@@ -1650,3 +1650,15 @@ button.q-row:active:not(:disabled) { transform: none; opacity: 1; background: va
 .q-fold-side .q-margin { font-size: var(--fs-xs); font-weight: 600; white-space: nowrap; }
 .q-item-profit b { white-space: nowrap; font-size: var(--fs-sm); }
 .q-item-profit span { font-weight: 500; }
+
+/* ---------- เมนู + แบบแบ่งกลุ่ม ---------- */
+.create-groups { display: grid; gap: 14px; }
+.create-group h3 { margin: 0 0 6px; padding: 0 4px; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
+.create-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.create-tile { display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 88px; padding: 10px 4px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink); font-weight: 400; text-align: center; }
+.create-tile:active:not(:disabled) { transform: none; opacity: 1; background: var(--press); }
+.create-tile b { font-weight: 600; font-size: var(--fs-sm); line-height: 1.3; }
+.action-ic.is-invoice, .action-ic.is-receipt { background: var(--action-soft); color: var(--warn); }
+.action-ic.is-customer { background: var(--brand-soft); color: var(--brand); }
+a.cust-row { text-decoration: none; }
+.doc-kinds { grid-template-columns: repeat(4, minmax(0, 1fr)); }

@@ -1,15 +1,12 @@
-// ลูกค้า (#/customers) — รายชื่อ ค้นหา เพิ่ม/แก้/ลบ · ดูรายละเอียด + Project + ใบเสนอราคาของลูกค้า
+// ลูกค้า — รายชื่อ (อยู่ใน เงิน → ขาย → ลูกค้า) ฟอร์มเพิ่ม/แก้/ลบ · sheet รายละเอียดสำหรับ member
 // ใช้ร่วมจากหน้า Project (เลือกลูกค้า) และฟอร์มใบเสนอราคา
 import { sb } from '../supabase.js';
 import { icon } from '../icons.js';
 import { store } from '../store.js';
 import { $, esc, money, toast, openSheet, closeSheet, confirmDialog, errText, emptyState, skeletonRows } from '../ui.js';
-import { setPageTitle } from '../app.js';
 import { openProject } from '../progress.js';
 
 let list = [];
-let query = '';
-let bound = false;
 
 export const customerName = c => c?.name || '';
 
@@ -21,48 +18,40 @@ export async function loadCustomers() {
   return { rows: data || [], error };
 }
 
-// ---------- หน้า ----------
-export async function renderCustomers() {
-  const area = $('customersArea');
-  setPageTitle('ลูกค้า', 'เงิน · เอกสาร');
-  if (!bound) {
-    bound = true;
-    area.innerHTML = `
-      <div class="card list-tools">
-        <label class="sr-only" for="custSearch">ค้นหาลูกค้า</label>
-        <input id="custSearch" type="search" placeholder="ค้นหาชื่อ ผู้ติดต่อ เบอร์โทร" autocomplete="off">
-        <button type="button" id="custAdd" class="block">+ เพิ่มลูกค้า</button>
-      </div>
-      <div id="custList" class="cust-list"></div>`;
-    $('custSearch').oninput = e => { query = e.target.value.trim().toLowerCase(); renderList(); };
-    $('custAdd').onclick = () => openCustomerForm(null, { onSaved: renderCustomers });
-    $('custList').onclick = e => {
-      const b = e.target.closest('[data-cust]');
-      const c = b && list.find(x => x.id === b.dataset.cust);
-      if (c) location.hash = '#/customer?id=' + encodeURIComponent(c.id);
-      if (e.target.closest('[data-empty-action="addCustomer"]')) openCustomerForm(null, { onSaved: renderCustomers });
-    };
-  }
-  if (!list.length) $('custList').innerHTML = skeletonRows(3);
+// ---------- รายชื่อลูกค้าในหน้า เงิน → ขาย → ลูกค้า ----------
+export async function renderCustomerListInto(host, q = '') {
+  if (!list.length) host.innerHTML = skeletonRows(3);
   const [{ rows, error }, projects] = await Promise.all([loadCustomers(), sb.from('projects').select('id,customer_id')]);
-  if (error) { $('custList').innerHTML = `<div class="empty"><p>${esc(loadErr(error))}</p></div>`; return; }
+  if (error) { host.innerHTML = `<div class="empty"><p>${esc(loadErr(error))}</p></div>`; return false; }
   const counts = new Map();
   (projects.data || []).forEach(p => p.customer_id && counts.set(p.customer_id, (counts.get(p.customer_id) || 0) + 1));
   list = rows.map(c => ({ ...c, projectCount: counts.get(c.id) || 0 }));
-  renderList();
+  drawCustomerList(host, q);
+  return true;
 }
 
-function renderList() {
-  const host = $('custList');
-  const shown = list.filter(c => !query || [c.name, c.contact_name, c.phone, c.email].some(v => (v || '').toLowerCase().includes(query)));
-  if (!list.length) { host.innerHTML = emptyState('ยังไม่มีลูกค้า เพิ่มลูกค้าแล้วใช้ออกใบเสนอราคาได้ทันที', 'addCustomer', 'เพิ่มลูกค้าคนแรก'); return; }
-  if (!shown.length) { host.innerHTML = '<div class="empty"><p>ไม่พบลูกค้าที่ตรงกับคำค้น</p></div>'; return; }
+export function drawCustomerList(host, q = '') {
+  const words = String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = list.filter(c => { const hay = [c.name, c.contact_name, c.phone, c.email, c.tax_id].filter(Boolean).join(' ').toLowerCase(); return words.every(w => hay.includes(w)); });
+  if (!list.length) { host.innerHTML = emptyState('ยังไม่มีลูกค้า กด "เพิ่มลูกค้า" แล้วใช้ออกใบเสนอราคาได้ทันที'); return; }
+  if (!shown.length) { host.innerHTML = `<div class="empty"><p>ไม่พบลูกค้าที่ตรงกับ "${esc(q)}"</p></div>`; return; }
   host.innerHTML = `<section class="tx-group">${shown.map(c => `
-    <button type="button" class="cust-row" data-cust="${esc(c.id)}">
+    <a class="cust-row" href="#/customer?id=${esc(encodeURIComponent(c.id))}">
       <span class="cust-avatar" aria-hidden="true">${esc((c.name || '?').trim().charAt(0))}</span>
       <span class="cust-main"><b>${esc(c.name)}</b><small>${esc([c.contact_name, c.phone].filter(Boolean).join(' · ') || 'ไม่มีข้อมูลติดต่อ')}</small></span>
       <span class="cust-count">${c.projectCount ? c.projectCount + ' Project' : ''}</span>
-    </button>`).join('')}</section>`;
+    </a>`).join('')}</section>`;
+}
+
+// เพิ่มลูกค้าใหม่ แล้วเปิดหน้าลูกค้าคนนั้น
+export async function addCustomerAndOpen() {
+  const c = await openCustomerForm(null);
+  if (c) setTimeout(() => { location.hash = '#/customer?id=' + encodeURIComponent(c.id); }, 150);
+}
+
+// ---------- หน้า (ลิงก์เก่า #/customers → ย้ายไปอยู่ใน เงิน → ขาย → ลูกค้า) ----------
+export async function renderCustomers() {
+  location.replace('#/quotes?kind=customer');
 }
 
 // ---------- ฟอร์มเพิ่ม/แก้ ----------
