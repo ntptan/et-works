@@ -1334,6 +1334,9 @@ button.recv-ok { min-height: var(--tap); padding: 4px 14px; color: var(--income)
 .field-pair .grow { flex: none; }
 .field-pair:has(> .icon-only) { grid-template-columns: minmax(0, 1fr) auto; }
 button.icon-only { width: var(--tap); padding: 0; display: grid; place-items: center; }
+/* ช่องเลือก + ปุ่มเพิ่ม สูงเท่ากันเสมอ */
+.select-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: stretch; }
+.select-add > button.icon-only { width: auto; aspect-ratio: 1; min-height: var(--tap); }
 .q-items { display: grid; gap: 8px; }
 .q-item { display: grid; gap: 8px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
 .q-item.is-open { padding: 10px 12px 8px; border-color: var(--brand); box-shadow: 0 0 0 1px var(--brand); }

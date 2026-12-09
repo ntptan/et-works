@@ -245,10 +245,12 @@ function renderEditor() {
       ${locked ? `<p class="alert is-ok">ลูกค้าตกลงแล้ว — สร้าง Project และเงินค้างรับให้แล้ว${q.project_id ? ' <button type="button" class="link-btn" data-open-project>เปิด Project</button>' : ''}</p>
         <div class="card q-card"><div class="section-head"><h2>งวดเงินและเอกสาร</h2></div><div id="qChain"><p class="muted">กำลังโหลด…</p></div></div>` : ''}
       <div class="card q-card">
-        <div class="field-pair">
-          <label class="sheet-field grow" for="qCustomer"><span>ลูกค้า</span>
-            <select id="qCustomer"><option value="">— เลือกลูกค้า —</option>${customers.map(c => `<option value="${esc(c.id)}"${c.id === q.customer_id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
-          <button type="button" class="secondary icon-only" data-new-customer aria-label="เพิ่มลูกค้าใหม่">${icon('plus')}</button>
+        <div class="sheet-field">
+          <label for="qCustomer">ลูกค้า</label>
+          <div class="select-add">
+            <select id="qCustomer"><option value="">— เลือกลูกค้า —</option>${customers.map(c => `<option value="${esc(c.id)}"${c.id === q.customer_id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+            <button type="button" class="secondary icon-only" data-new-customer aria-label="เพิ่มลูกค้าใหม่">${icon('plus')}</button>
+          </div>
         </div>
         <label class="sheet-field" for="qTitle"><span>ชื่องาน</span><input id="qTitle" maxlength="200" placeholder="เช่น ติดตั้ง Solar Rooftop 50 kW" value="${esc(q.title || '')}"></label>
         <label class="sheet-field" for="qProject"><span>Project</span>
