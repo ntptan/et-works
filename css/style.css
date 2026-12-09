@@ -235,16 +235,15 @@ button .ic, a.button .ic { margin-right: 2px; }
   margin: 0 auto;
 }
 .auth-brand { display: grid; justify-items: center; gap: 12px; font-weight: 700; font-size: var(--fs-xl); letter-spacing: -.03em; }
-.auth-brand .brand-mark { width: 76px; height: 76px; border-radius: 18px; font-size: 26px; box-shadow: 0 10px 30px rgb(15 39 66 / .3); }
+.auth-brand .brand-mark { width: 76px; height: 76px; border-radius: 18px; box-shadow: 0 10px 30px rgb(15 39 66 / .3); }
 .sidebar-brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: var(--fs-lg); }
 .brand-mark {
   display: inline-grid; place-items: center;
   width: 36px; height: 36px;
   border-radius: 9px;
-  background: var(--band);
-  color: var(--action);
-  font-size: 14px; font-weight: 800; letter-spacing: .5px;
+  background: linear-gradient(#163A5F, #0F2742);
 }
+.brand-mark svg { width: 52%; height: auto; display: block; }
 .auth-card { display: grid; gap: 14px; padding: 20px; background: var(--surface); border-radius: var(--r-lg); }
 .auth-card h1 { font-size: var(--fs-lg); text-align: center; }
 .segmented button.secondary { color: var(--ink); }
