@@ -133,7 +133,7 @@ export function jobCard(j, { showDate = false } = {}) {
   return `<button type="button" class="job-card" data-job="${esc(j.id)}" style="--pc:${projectColor(j.project_id)}">
     <span class="job-time">${esc(date + timeText(j))}</span>
     <span class="job-name">${esc(j.job_title)}</span>
-    <span class="job-sub">${esc(projectName(j.project_id))}${j.work_type ? ' · ' + esc(j.work_type) : ''}</span>
+    <span class="job-sub">${esc(projectName(j.project_id))}${j.task_id && j.work_type ? ' · ' + esc(j.work_type) : ''}</span>
     ${j.work_site ? `<span class="job-sub">${icon('pin')} ${esc(j.work_site)}</span>` : ''}
     ${who ? `<span class="job-sub">${icon('user')} ${esc(who)}</span>` : ''}
   </button>`;

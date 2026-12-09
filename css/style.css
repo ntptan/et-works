@@ -602,7 +602,6 @@ input[type=search]::-webkit-search-decoration { -webkit-appearance: none; }
 .step-chips .chip { white-space: normal; text-align: left; overflow-wrap: anywhere; max-width: 100%; }
 .step-chips .chip.is-done:not([aria-pressed="true"]) { color: var(--income); }
 .step-chips .chip.is-other:not([aria-pressed="true"]) { background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); }
-.job-form [data-types]:not(.hidden) { margin-top: 4px; }
 .tx-form .ghost-danger { margin-top: 4px; }
 /* ภาษีในฟอร์มรายการเงิน (พับเก็บได้) */
 .tax-box { background: var(--fill); border-radius: var(--r-md); padding: 0 14px; }

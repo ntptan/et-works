@@ -7,9 +7,6 @@ import { projectOptions as projectOpts, openProject } from '../progress.js';
 import { setTaskDone, saveErr } from './taskdone.js';
 import { reloadSchedule, membersOf, attendeeNames, projectName, canEditJob, canDeleteJob, shortName, timeText } from './schedule.js';
 
-const WORK_TYPES = ['ประชุม (Meeting)', 'งานก่อสร้าง', 'นัดคุยกับลูกค้า', 'สำรวจหน้างาน', 'ติดตั้งระบบ',
-  'PM / ซ่อมบำรุง', 'ส่งมอบงาน', 'งานเอกสาร', 'งานทั่วไป'];
-const OTHER = 'อื่น ๆ';
 
 const hhmm = t => (t ? String(t).slice(0, 5) : '');
 const toMin = t => { const [h, m] = hhmm(t).split(':').map(Number); return h * 60 + m; };
@@ -30,8 +27,7 @@ function formHtml(job, defaults) {
     <div class="sheet-field"><span>ขั้นตอน</span>
       <div class="chips step-chips" data-steps><span class="muted">กำลังโหลด...</span></div>
       <small class="field-hint" data-step-hint></small>
-      <div class="chips hidden" data-types></div>
-      <input name="customType" class="hidden" placeholder="พิมพ์ประเภทงาน" aria-label="ประเภทงานอื่น"></div>
+    </div>
     <label class="sheet-field"><span>ชื่องาน *</span><input name="title" autocomplete="off" placeholder="เช่น ติดตั้งแผงโซลาร์ หลังคาโรงงาน" value="${esc(defaults.title)}"></label>
     <label class="sheet-field"><span>วันที่ *</span><input name="date" type="date" value="${esc(defaults.date)}"></label>
     <div class="field-pair">
@@ -64,13 +60,11 @@ export async function openJobForm(job = null, { date, projectId, copyFrom, taskI
     site: src?.work_site || '', note: src?.note || '',
   };
   const state = {
-    type: src ? (src.work_type || '') : (recall('job_type') || ''),
     people: new Set(src?.attendee_ids || []),
     task: defaults.task,   // ขั้นตอนที่ผูก ('' = งานอื่นที่ไม่อยู่ในขั้นตอน)
     steps: [],             // ขั้นตอนของ Project ที่เลือก
     warned: false,
   };
-  if (state.type && !WORK_TYPES.includes(state.type) && state.type !== OTHER) state.custom = state.type;
 
   const title = job ? 'แก้ไขงาน' : copyFrom ? 'คัดลอกงาน' : 'เพิ่มงาน';
   const sheet = openSheet(formHtml(job, defaults), { title });
@@ -86,32 +80,19 @@ export async function openJobForm(job = null, { date, projectId, copyFrom, taskI
     submit.textContent = 'บันทึก';
   }
 
-  function renderTypes() {
-    const types = [...WORK_TYPES];
-    if (state.custom) types.push(state.custom);
-    const current = state.custom && state.type === state.custom ? state.custom : state.type;
-    const box = form.querySelector('[data-types]');
-    box.innerHTML = [...types, OTHER].map(t =>
-      `<button type="button" class="chip" data-type="${esc(t)}" aria-pressed="${t === current}">${esc(t)}</button>`).join('');
-    // ผูกขั้นตอนแล้ว → ไม่ต้องเลือกประเภท (ใช้ชื่อขั้นตอนเป็นประเภทงาน)
-    box.classList.toggle('hidden', !!state.task);
-    f.customType.classList.toggle('hidden', !!state.task || state.type !== OTHER);
-  }
-
-  // ชิปขั้นตอนของ Project: ยังไม่เสร็จขึ้นก่อน, เสร็จแล้วมี ✓ · "งานอื่น" = ไม่ผูกขั้นตอน (เลือกประเภทแทน)
+  // ชิปขั้นตอนของ Project: ยังไม่เสร็จขึ้นก่อน, เสร็จแล้วมี ✓ · "ไม่ผูกขั้นตอน" = งานทั่วไป เช่น ประชุม
   function renderSteps() {
     const box = form.querySelector('[data-steps]');
     const hint = form.querySelector('[data-step-hint]');
     const steps = [...state.steps.filter(t => !t.done), ...state.steps.filter(t => t.done)];
     if (!steps.length) {
       box.innerHTML = '';
-      hint.textContent = 'Project นี้ยังไม่มีขั้นตอน — เลือกประเภทงานแทน (ตั้งขั้นตอนได้ที่หน้า Project)';
+      hint.textContent = 'Project นี้ยังไม่มีขั้นตอน (ตั้งขั้นตอนได้ที่หน้า Project)';
     } else {
       box.innerHTML = steps.map(t => `<button type="button" class="chip${t.done ? ' is-done' : ''}" data-step="${esc(t.id)}" aria-pressed="${state.task === t.id}">${t.done ? '✓ ' : ''}${esc(t.title)}</button>`).join('')
-        + `<button type="button" class="chip is-other" data-step="" aria-pressed="${!state.task}">งานอื่น (ไม่อยู่ในขั้นตอน)</button>`;
+        + `<button type="button" class="chip is-other" data-step="" aria-pressed="${!state.task}">ไม่ผูกขั้นตอน</button>`;
       hint.textContent = 'งานนี้จะแสดงในขั้นตอนที่เลือก ดูย้อนหลังได้ว่าแต่ละขั้นตอนทำงานอะไรไปแล้ว';
     }
-    renderTypes();
   }
 
   async function loadSteps() {
@@ -136,13 +117,6 @@ export async function openJobForm(job = null, { date, projectId, copyFrom, taskI
     if (job?.attendees && !job.attendee_ids?.length) box.insertAdjacentHTML('beforeend', `<span class="muted">เดิม: ${esc(job.attendees)}</span>`);
   }
 
-  form.querySelector('[data-types]').onclick = e => {
-    const chip = e.target.closest('[data-type]');
-    if (!chip) return;
-    state.type = state.type === chip.dataset.type ? '' : chip.dataset.type;
-    renderTypes();
-    if (state.type === OTHER) f.customType.focus();
-  };
   form.querySelector('[data-steps]').onclick = e => {
     const chip = e.target.closest('[data-step]');
     if (!chip) return;
@@ -184,7 +158,6 @@ export async function openJobForm(job = null, { date, projectId, copyFrom, taskI
         : await sb.from('work_schedules').insert({ ...payload, created_by: store.user.id });
       if (error) { errBox.textContent = saveErr(error); return; }
       remember('job_project', payload.project_id);
-      if (payload.work_type && !payload.task_id) remember('job_type', payload.work_type);
       toast(job ? 'บันทึกการแก้ไขแล้ว' : copyFrom ? 'คัดลอกงานแล้ว' : 'เพิ่มงานแล้ว', 'success');
       closeSheet();
       afterChange();
@@ -193,7 +166,6 @@ export async function openJobForm(job = null, { date, projectId, copyFrom, taskI
     }
   };
 
-  renderTypes();
   await Promise.all([renderPeople(), loadSteps()]);
   if (!job && !copyFrom) f.title.focus();
 }
@@ -202,10 +174,9 @@ function nextDay(iso) { const d = parseDate(iso); d.setDate(d.getDate() + 1); re
 
 function readForm(f, state) {
   const step = state.steps.find(t => t.id === state.task);
-  const type = step ? step.title : state.type === OTHER ? f.customType.value.trim() : state.type;
   return {
     project_id: f.project.value,
-    work_type: type || null,
+    work_type: step ? step.title : null,   // ไม่มีช่องประเภทแล้ว — ใช้ชื่อขั้นตอนแทน
     job_title: f.title.value.trim(),
     work_date: f.date.value,
     start_time: f.start.value || null,
@@ -260,7 +231,6 @@ export function openJobDetail(j) {
       ${row('วันที่', esc(thaiDate(j.work_date)))}
       ${row('เวลา', esc(timeText(j)))}
       ${row('Project', esc(projectName(j.project_id)))}
-      ${row('ประเภท', esc(j.work_type || ''))}
       ${j.task_id ? '<div class="detail-row" data-step-row><dt>ขั้นตอน</dt><dd class="muted">กำลังโหลด…</dd></div>' : ''}
       ${row('สถานที่', map ? `${esc(j.work_site)}<br><a href="${map}" target="_blank" rel="noopener">เปิดแผนที่ ↗</a>` : '')}
       ${row('คนไป', esc(who))}
