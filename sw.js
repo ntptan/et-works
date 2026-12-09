@@ -4,7 +4,7 @@
 // - เปลี่ยน VERSION ทุกครั้งที่ deploy เพื่อให้ผู้ใช้เห็นข้อความ "มีเวอร์ชันใหม่"
 // - Web Push (Phase 3): แสดงแจ้งเตือน และแตะแล้วเปิดหน้าที่เกี่ยวข้องในแอป
 
-const VERSION = 'v3.5.0-receipts';
+const VERSION = 'v3.5.1-receipts';
 const SHELL_CACHE = 'etworks-shell-' + VERSION;
 const CDN_CACHE = 'etworks-cdn-v1';
 
@@ -38,6 +38,8 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('message', event => {
   if (event.data === 'SKIP_WAITING') self.skipWaiting();
+  // หน้าตั้งค่าถามเลขเวอร์ชันที่ใช้อยู่จริง
+  if (event.data === 'GET_VERSION') event.ports[0]?.postMessage(VERSION);
 });
 
 async function staleWhileRevalidate(request, cacheName, event) {

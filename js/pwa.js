@@ -35,6 +35,16 @@ function showUpdate(worker) {
   document.body.appendChild(bar);
 }
 
+// แสดงเวอร์ชันจริงจาก service worker (แทนข้อความตายตัวใน index.html)
+async function showVersion() {
+  const el = document.querySelector('.version');
+  const sw = navigator.serviceWorker?.controller;
+  if (!el || !sw) return;
+  const ch = new MessageChannel();
+  ch.port1.onmessage = e => { if (typeof e.data === 'string') el.textContent = 'ET Works ' + e.data.replace(/-.*/, ''); };
+  sw.postMessage('GET_VERSION', [ch.port2]);
+}
+
 async function registerSW() {
   if (!('serviceWorker' in navigator) || !isSecureContext) return;
   try {
@@ -42,6 +52,7 @@ async function registerSW() {
     const watch = w => w && w.addEventListener('statechange', () => {
       if (w.state === 'installed' && navigator.serviceWorker.controller) showUpdate(w);
     });
+    showVersion();
     if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg.waiting);
     reg.addEventListener('updatefound', () => watch(reg.installing));
     // กลับมาเปิดแอป → เช็กเวอร์ชันใหม่
