@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0F2742" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0B1C30" media="(prefers-color-scheme: dark)">
 <title>ET Works</title>
 <meta name="description" content="บัญชีโปรเจกต์และตารางงานทีม ET Engineering Solution">
 <link rel="manifest" href="manifest.json">
@@ -14,8 +14,12 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="ET Works">
+<!-- ฟอนต์ IBM Plex Sans Thai (ถ้าโหลดไม่ได้ใช้ฟอนต์ของเครื่องแทน) -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="css/style.css">
 <script type="module" src="js/app.js"></script>
 </head>
@@ -49,51 +53,42 @@
 
   <!-- เมนูหลัก: มือถือ = bottom nav, desktop = sidebar -->
   <nav class="nav" aria-label="เมนูหลัก">
-    <a class="nav-item" href="#/home" data-route="home" data-admin>
-      <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9M9 20v-6h6v6"/></svg><span>หน้าหลัก</span></a>
-    <a class="nav-item" href="#/money" data-route="money" data-admin>
-      <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8l3 3v13H5V4z"/><path d="M8 10h8M8 14h8M8 18h5"/></svg><span>รายการเงิน</span></a>
-    <button id="fabAdd" class="nav-add" type="button" aria-label="เพิ่มรายการ">
-      <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="nav-add-label">เพิ่มรายการ</span></button>
+    <a class="nav-item" href="#/home" data-route="home">
+      <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>วันนี้</span></a>
+    <a class="nav-item" href="#/projects" data-route="projects">
+      <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M8 14h4"/></svg><span>Project</span></a>
+    <button id="fabAdd" class="nav-add" type="button" aria-label="สร้างใหม่" aria-haspopup="dialog">
+      <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="nav-add-label">สร้างใหม่</span></button>
     <a class="nav-item" href="#/schedule" data-route="schedule">
       <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/></svg><span>ตารางงาน</span></a>
-    <a class="nav-item" href="#/report" data-route="report" data-admin>
-      <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5M4 19h17"/><path d="M8 16v-5M13 16V7M18 16v-8"/></svg><span>รายงาน</span></a>
-    <a class="nav-item nav-settings" href="#/settings" data-route="settings">
-      <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>ตั้งค่า</span></a>
+    <a class="nav-item" href="#/money" data-route="money" data-admin>
+      <svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.5"/><path d="M6 10v5M18 10v5"/></svg><span>เงิน</span></a>
   </nav>
 
-  <div class="compact-bar" aria-hidden="true"><span id="pageTitleSmall">หน้าหลัก</span></div>
+  <div class="compact-bar" aria-hidden="true"><span id="pageTitleSmall">วันนี้</span></div>
   <header class="topbar">
-    <h1 id="pageTitle">หน้าหลัก</h1>
+    <a id="backBtn" class="top-btn hidden" href="#/projects" aria-label="กลับ"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>
+    <div class="top-titles">
+      <p id="pageSub" class="top-sub"></p>
+      <h1 id="pageTitle">วันนี้</h1>
+    </div>
+    <button id="topMore" class="top-btn hidden" type="button" aria-label="ตัวเลือกของ Project"><svg class="ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg></button>
     <a id="avatarBtn" class="avatar" href="#/settings" aria-label="ตั้งค่าบัญชี"></a>
   </header>
 
   <main class="content">
 
-    <!-- หน้าหลัก -->
+    <!-- แท็บของหมวดเงิน (แสดงเฉพาะหน้า รายการ / ค้างรับ / เอกสาร / รายงาน) -->
+    <nav id="moneyTabs" class="seg-tabs hidden" aria-label="หมวดเงิน">
+      <a href="#/money" data-tab-route="money">รายการ</a>
+      <a href="#/receivables" data-tab-route="receivables">ค้างรับ</a>
+      <a href="#/quotes" data-tab-route="quotes">เอกสาร</a>
+      <a href="#/report" data-tab-route="report">รายงาน</a>
+    </nav>
+
+    <!-- วันนี้ (js/pages/home.js) -->
     <section id="homeArea" class="page hidden">
-      <div class="greeting">
-        <h2 id="homeGreeting">สวัสดี</h2>
-        <p id="homeToday" class="muted"></p>
-      </div>
-
-      <div class="hero" aria-label="ยอดรวมทั้งหมดทุก Project">
-        <span class="hero-label">กำไรสุทธิรวม <span id="homeProjectCount">0</span> Project</span>
-        <b id="homeProfit" class="hero-value">฿0</b>
-        <div class="hero-row">
-          <div><span>รายรับรวม</span><b id="homeIncome">฿0</b></div>
-          <div><span>ค่าใช้จ่ายรวม</span><b id="homeExpense">฿0</b></div>
-        </div>
-        <div id="homeInvestBox" class="hero-invest hidden"><span>เงินลงทุน (ไม่นับเป็นกำไร)</span><b id="homeInvest" class="money-invest">฿0</b></div>
-      </div>
-
-      <div id="homeAlerts" class="alerts" role="status"></div>
-
-      <button type="button" id="homeRecv" class="recv-card hidden">
-        <span class="recv-card-main"><span class="hero-label">เงินค้างรับ</span><b id="homeRecvTotal">฿0</b></span>
-        <span id="homeRecvNote" class="recv-card-note"></span>
-      </button>
+      <div id="todayFocus" class="card focus-card" aria-live="polite"></div>
 
       <div class="empty-project-panel">
         <h2>เริ่มจากสร้าง Project แรก</h2>
@@ -104,45 +99,63 @@
         </div>
       </div>
 
-      <div class="section-head home-projects-head"><h2>Project ที่กำลังทำ</h2></div>
-      <div id="homeProjectList" class="home-projects"></div>
-      <details id="homeDoneBox" class="done-box hidden">
-        <summary>Project ที่เสร็จแล้ว (<span id="homeDoneCount">0</span>)</summary>
-        <div id="homeDoneList" class="home-projects"></div>
-      </details>
-
-      <div class="section-head"><h2>งานวันนี้และพรุ่งนี้</h2></div>
+      <div class="section-head"><h2>งานวันนี้และพรุ่งนี้</h2><a href="#/schedule" class="link">ตารางงาน</a></div>
       <div id="homeJobs" class="home-jobs"></div>
 
-      <div class="section-head home-recent-head"><h2>รายการล่าสุด</h2><a href="#/money" class="link">ดูทั้งหมด</a></div>
-      <div id="homeRecent" class="tx-list"></div>
+      <div class="section-head home-projects-head"><h2>Project ล่าสุด</h2><a href="#/projects" class="link">ทั้งหมด</a></div>
+      <div id="homeProjectList" class="project-cards"></div>
+
+      <a id="todayMoney" class="card money-card hidden" href="#/report"></a>
     </section>
 
-    <!-- รายละเอียด Project: ความคืบหน้า / การเงิน / งาน (js/pages/project.js) -->
-    <section id="projectDetailArea" class="page hidden">
-      <a id="pdBack" class="back-link" href="#/home"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span>กลับ</span></a>
-
-      <div class="progress-hero" aria-live="polite">
-        <div class="progress-top">
-          <span class="hero-label">ความคืบหน้า</span>
-          <span id="pdStatus" class="status-pill"></span>
+    <!-- รายชื่อ Project (js/pages/projectlist.js) -->
+    <section id="projectsArea" class="page hidden">
+      <div class="card list-tools">
+        <label class="sr-only" for="plSearch">ค้นหา Project</label>
+        <input id="plSearch" type="search" placeholder="ค้นหาชื่อ Project หรือลูกค้า" autocomplete="off">
+        <div id="plFilter" class="segmented" role="radiogroup" aria-label="สถานะ">
+          <button type="button" role="radio" data-status="active" aria-checked="true">กำลังทำ</button>
+          <button type="button" role="radio" data-status="done" aria-checked="false">เสร็จแล้ว</button>
         </div>
-        <b id="pdPercent" class="progress-value">0%</b>
+      </div>
+      <div id="plList" class="project-cards"></div>
+      <button type="button" id="plCreate" class="block hidden" data-action="createProject">สร้าง Project</button>
+    </section>
+
+    <!-- รายละเอียด Project (js/pages/project.js) -->
+    <section id="projectDetailArea" class="page hidden">
+      <div class="card progress-hero" aria-live="polite">
+        <div class="progress-top">
+          <span id="pdStatus" class="status-pill"></span>
+          <span id="pdCustomer" class="pd-customer"></span>
+        </div>
+        <div class="progress-figure"><b id="pdPercent" class="progress-value">0%</b><span id="pdSummary" class="muted"></span></div>
         <span class="progress-track" aria-hidden="true"><i id="pdBar"></i></span>
-        <span id="pdSummary" class="muted"></span>
         <span id="pdLatest" class="muted small-note left"></span>
       </div>
 
       <div id="pdTabs" class="segmented pd-tabs" role="radiogroup" aria-label="หัวข้อ">
-        <button type="button" role="radio" data-tab="tasks" aria-checked="true">ขั้นตอน</button>
-        <button type="button" role="radio" data-tab="money" aria-checked="false" data-admin-only>การเงิน</button>
+        <button type="button" role="radio" data-tab="overview" aria-checked="true">ภาพรวม</button>
+        <button type="button" role="radio" data-tab="tasks" aria-checked="false">ขั้นตอน</button>
+        <button type="button" role="radio" data-tab="money" aria-checked="false">เงิน</button>
         <button type="button" role="radio" data-tab="jobs" aria-checked="false">งาน</button>
       </div>
 
-      <div id="pdTasksPane" class="pd-pane"></div>
+      <div id="pdOverviewPane" class="pd-pane"></div>
+      <div id="pdTasksPane" class="pd-pane hidden"></div>
       <div id="pdMoneyPane" class="pd-pane hidden"></div>
       <div id="pdJobsPane" class="pd-pane hidden"></div>
     </section>
+
+    <!-- เงินค้างรับ (js/pages/recvpage.js) -->
+    <section id="receivablesArea" class="page hidden"></section>
+    <!-- ใบเสนอราคา (js/pages/quotes.js) -->
+    <section id="quotesArea" class="page hidden"></section>
+    <section id="quoteArea" class="page hidden"></section>
+    <!-- ลูกค้า (js/pages/customers.js) -->
+    <section id="customersArea" class="page hidden"></section>
+    <!-- เอกสารสำหรับพิมพ์ / บันทึก PDF (js/pages/doc.js) -->
+    <section id="docArea" class="page hidden"></section>
 
     <!-- รายการเงิน -->
     <section id="projectArea" class="page hidden">
@@ -263,16 +276,16 @@
 
     <!-- ตารางงาน -->
     <section id="scheduleArea" class="page hidden">
-      <div class="sched-bar">
-        <label class="sr-only" for="sProject">Project</label>
-        <select id="sProject" class="filter"></select>
-        <div class="view-toggle" role="radiogroup" aria-label="มุมมอง">
-          <button type="button" role="radio" data-view="week" aria-checked="true">สัปดาห์</button>
-          <button type="button" role="radio" data-view="month" aria-checked="false">เดือน</button>
-        </div>
-      </div>
-
       <div class="panel cal-panel">
+        <div class="sched-bar">
+          <label class="sr-only" for="sProject">Project</label>
+          <select id="sProject" class="filter"></select>
+          <div class="view-toggle" role="radiogroup" aria-label="มุมมอง">
+            <button type="button" role="radio" data-view="week" aria-checked="true">สัปดาห์</button>
+            <button type="button" role="radio" data-view="month" aria-checked="false">เดือน</button>
+          </div>
+        </div>
+
         <div class="month-bar">
           <button id="calPrev" type="button" class="icon-btn" aria-label="ก่อนหน้า">‹</button>
           <div id="calTitle" class="month-title"></div>
@@ -290,10 +303,9 @@
 
     </section>
 
-    <!-- ตั้งค่า -->
+    <!-- ตั้งค่า: รายการแบบกลุ่ม แตะเพื่อเปิดแต่ละหัวข้อ -->
     <section id="settingsArea" class="page hidden">
-      <div class="panel">
-        <h2>บัญชี</h2>
+      <div class="card account-card">
         <p class="account-line"><span class="avatar avatar-lg" id="settingsAvatar" aria-hidden="true"></span><span><span id="userEmail"></span><br><small id="userRole" class="muted"></small></span></p>
         <div class="btn-row">
           <button id="changePwBtn" type="button" class="secondary">เปลี่ยนรหัสผ่าน</button>
@@ -301,59 +313,85 @@
         </div>
       </div>
 
-      <div id="settingsProjects" class="panel hidden">
-        <div class="section-head"><h2>Project</h2><button id="newProjectBtn" type="button" class="secondary">+ สร้าง Project</button></div>
-        <div id="settingsProjectList" class="pm-list"></div>
-      </div>
-
-      <div id="settingsMembers" class="panel hidden">
-        <h2>สมาชิก</h2>
-        <label class="field"><span>Project</span><select id="memberProject"></select></label>
-        <div id="memberList" class="member-list"></div>
-        <form id="addMemberForm" class="add-member" novalidate>
-          <h3>เพิ่มสมาชิก</h3>
-          <p class="muted small-note left">ผู้ใช้ต้องสมัครบัญชีก่อน คนสมัครใหม่ได้สิทธิ์ Admin ทุก Project อัตโนมัติ — ใช้ช่องนี้เพื่อเพิ่มคนเข้า Project หรือเปลี่ยนสิทธิ์</p>
-          <label class="field"><span>Email</span><input id="memberEmail" type="email" inputmode="email" autocomplete="off" placeholder="name@example.com"></label>
-          <div class="type-toggle role-toggle" role="radiogroup" aria-label="Role">
-            <button type="button" role="radio" data-role-pick="member" aria-checked="true">Member</button>
-            <button type="button" role="radio" data-role-pick="admin" aria-checked="false">Admin</button>
-          </div>
-          <button type="submit" id="addMemberBtn" class="block">เพิ่มสมาชิก</button>
-          <div id="memberMsg" class="error" role="alert"></div>
-        </form>
-      </div>
-
-      <div id="settingsAudit" class="panel hidden">
-        <h2>ประวัติการแก้ไข</h2>
-        <p class="muted small-note left">ใครเพิ่ม แก้ หรือลบอะไร เมื่อไร (เก็บย้อนหลัง 1 ปี)</p>
-        <label class="field"><span>Project</span><select id="auditProject"></select></label>
-        <ul id="auditList" class="audit-list"></ul>
-        <button type="button" id="auditMore" class="secondary block hidden">โหลดเพิ่ม</button>
-      </div>
-
-      <div id="settingsBackup" class="panel hidden">
-        <h2>สำรองข้อมูล</h2>
-        <p class="muted small-note left">ระบบสำรองทั้งหมดให้อัตโนมัติทุกคืน (เก็บ 30 วันใน Supabase) — กดปุ่มนี้เพื่อเก็บสำเนาของ Project ที่คุณเป็น Admin ไว้ในเครื่องหรือ Google Drive อีกชั้น แนะนำเดือนละครั้ง</p>
-        <button type="button" id="backupBtn" class="secondary block">ดาวน์โหลดข้อมูลสำรอง (JSON)</button>
-      </div>
-
-      <div class="panel">
-        <h2>การแจ้งเตือน</h2>
-        <div id="pushBox" class="push-box"></div>
-        <div id="prefBox" class="pref-list hidden">
-          <label class="switch-row" data-admin-pref><span><b>รายการเงินใหม่</b><small>เมื่อ Admin คนอื่นบันทึกรายรับ/รายจ่าย</small></span><input type="checkbox" role="switch" data-pref="new_transaction"></label>
-          <label class="switch-row" data-admin-pref><span><b>งบและเงินค้างรับ</b><small>ใช้งบถึง 80% / 100% · เงินค้างรับครบกำหนด</small></span><input type="checkbox" role="switch" data-pref="budget_alert"></label>
-          <label class="switch-row"><span><b>งานและความคืบหน้า</b><small>มีคนใส่ชื่อคุณในงาน · ขั้นตอนงานเสร็จ (Admin)</small></span><input type="checkbox" role="switch" data-pref="assigned_work"></label>
-          <label class="switch-row"><span><b>สรุปงานทุกเช้า 07:30</b><small>งานวันนี้และพรุ่งนี้ของคุณ</small></span><input type="checkbox" role="switch" data-pref="daily_reminder"></label>
+      <h2 class="group-title">ทีมและงาน</h2>
+      <div class="set-group">
+      <details id="settingsMembers" class="set-row hidden">
+        <summary><span class="set-label"><b>สมาชิก</b><small>เพิ่มคนเข้า Project · เปลี่ยนสิทธิ์</small></span><svg class="ic set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></summary>
+        <div class="set-body">
+          <label class="field"><span>Project</span><select id="memberProject"></select></label>
+          <div id="memberList" class="member-list"></div>
+          <form id="addMemberForm" class="add-member" novalidate>
+            <h3>เพิ่มสมาชิก</h3>
+            <p class="muted small-note left">ผู้ใช้ต้องสมัครบัญชีก่อน คนสมัครใหม่ได้สิทธิ์ Admin ทุก Project อัตโนมัติ — ใช้ช่องนี้เพื่อเพิ่มคนเข้า Project หรือเปลี่ยนสิทธิ์</p>
+            <label class="field"><span>Email</span><input id="memberEmail" type="email" inputmode="email" autocomplete="off" placeholder="name@example.com"></label>
+            <div class="type-toggle role-toggle" role="radiogroup" aria-label="Role">
+              <button type="button" role="radio" data-role-pick="member" aria-checked="true">Member</button>
+              <button type="button" role="radio" data-role-pick="admin" aria-checked="false">Admin</button>
+            </div>
+            <button type="submit" id="addMemberBtn" class="block">เพิ่มสมาชิก</button>
+            <div id="memberMsg" class="error" role="alert"></div>
+          </form>
         </div>
+      </details>
+      <details id="settingsProjects" class="set-row hidden">
+        <summary><span class="set-label"><b>จัดการ Project</b><small>แก้ชื่อ งบ หรือลบ Project</small></span><svg class="ic set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></summary>
+        <div class="set-body">
+          <div id="settingsProjectList" class="pm-list"></div>
+          <button id="newProjectBtn" type="button" class="secondary block">+ สร้าง Project</button>
+        </div>
+      </details>
+      <a id="settingsCustomers" class="set-row set-link hidden" href="#/customers"><span class="set-label"><b>ลูกค้า</b><small>รายชื่อ เบอร์โทร ที่อยู่ เลขผู้เสียภาษี</small></span><svg class="ic set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></a>
+      <details id="settingsCompany" class="set-row hidden">
+        <summary><span class="set-label"><b>ข้อมูลบริษัท</b><small>หัวใบเสนอราคาและใบแจ้งหนี้</small></span><svg class="ic set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></summary>
+        <div class="set-body">
+          <div id="companyBox"></div>
+        </div>
+      </details>
       </div>
 
-      <div class="panel">
-        <h2>ติดตั้งแอปบนมือถือ</h2>
-        <div id="installBox" class="install-box"></div>
+      <h2 class="group-title">แอป</h2>
+      <div class="set-group">
+      <details id="settingsNotify" class="set-row">
+        <summary><span class="set-label"><b>การแจ้งเตือน</b><small>เลือกเรื่องที่อยากให้เตือน</small></span><svg class="ic set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></summary>
+        <div class="set-body">
+          <div id="pushBox" class="push-box"></div>
+          <div id="prefBox" class="pref-list hidden">
+            <label class="switch-row" data-admin-pref><span><b>รายการเงินใหม่</b><small>เมื่อ Admin คนอื่นบันทึกรายรับ/รายจ่าย</small></span><input type="checkbox" role="switch" data-pref="new_transaction"></label>
+            <label class="switch-row" data-admin-pref><span><b>งบและเงินค้างรับ</b><small>ใช้งบถึง 80% / 100% · เงินค้างรับครบกำหนด</small></span><input type="checkbox" role="switch" data-pref="budget_alert"></label>
+            <label class="switch-row"><span><b>งานและความคืบหน้า</b><small>มีคนใส่ชื่อคุณในงาน · ขั้นตอนงานเสร็จ (Admin)</small></span><input type="checkbox" role="switch" data-pref="assigned_work"></label>
+            <label class="switch-row"><span><b>สรุปงานทุกเช้า 07:30</b><small>งานวันนี้และพรุ่งนี้ของคุณ</small></span><input type="checkbox" role="switch" data-pref="daily_reminder"></label>
+          </div>
+        </div>
+      </details>
+      <details id="settingsInstall" class="set-row">
+        <summary><span class="set-label"><b>ติดตั้งแอปบนมือถือ</b><small>เปิดเร็วขึ้น ใช้ได้แม้สัญญาณอ่อน</small></span><svg class="ic set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></summary>
+        <div class="set-body">
+          <div id="installBox" class="install-box"></div>
+        </div>
+      </details>
       </div>
 
-      <p class="version">ET Works v2.0.0</p>
+      <h2 class="group-title set-admin-title hidden">ข้อมูล</h2>
+      <div class="set-group set-admin-group hidden">
+      <details id="settingsAudit" class="set-row hidden">
+        <summary><span class="set-label"><b>ประวัติการแก้ไข</b><small>ใครแก้อะไร เมื่อไร</small></span><svg class="ic set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></summary>
+        <div class="set-body">
+          <p class="muted small-note left">ใครเพิ่ม แก้ หรือลบอะไร เมื่อไร (เก็บย้อนหลัง 1 ปี)</p>
+          <label class="field"><span>Project</span><select id="auditProject"></select></label>
+          <ul id="auditList" class="audit-list"></ul>
+          <button type="button" id="auditMore" class="secondary block hidden">โหลดเพิ่ม</button>
+        </div>
+      </details>
+      <details id="settingsBackup" class="set-row hidden">
+        <summary><span class="set-label"><b>สำรองข้อมูล</b><small>ดาวน์โหลดเก็บไว้เอง</small></span><svg class="ic set-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></summary>
+        <div class="set-body">
+          <p class="muted small-note left">ระบบสำรองทั้งหมดให้อัตโนมัติทุกคืน (เก็บ 30 วันใน Supabase) — กดปุ่มนี้เพื่อเก็บสำเนาของ Project ที่คุณเป็น Admin ไว้ในเครื่องหรือ Google Drive อีกชั้น แนะนำเดือนละครั้ง</p>
+          <button type="button" id="backupBtn" class="secondary block">ดาวน์โหลดข้อมูลสำรอง (JSON)</button>
+        </div>
+      </details>
+      </div>
+
+      <p class="version">ET Works v3.0.0</p>
     </section>
   </main>
 </div>

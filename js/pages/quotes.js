@@ -1,0 +1,411 @@
+// ใบเสนอราคา — รายการ (#/quotes) และหน้าแก้ไข (#/quote?id=… | ?id=new&project=…&customer=…)
+// ลูกค้าตกลง → accept_quotation(): สร้าง Project + เงินค้างรับตามงวด · พิมพ์/บันทึก PDF ที่ #/doc?quote=…
+import { sb } from '../supabase.js';
+import { icon } from '../icons.js';
+import { store } from '../store.js';
+import { $, esc, money, thaiDateShort, toast, confirmDialog, errText, emptyState, skeletonRows } from '../ui.js';
+import { navigate } from '../router.js';
+import { setPageTitle, refreshProjects } from '../app.js';
+import { projectOptions, todayISO, openProject } from '../progress.js';
+import { loadCustomers, openCustomerForm } from './customers.js';
+
+export const STATUS_LABEL = { draft: 'ร่าง', sent: 'ส่งแล้ว', accepted: 'ลูกค้าตกลง', rejected: 'ไม่ผ่าน' };
+const FILTERS = [['all', 'ทั้งหมด'], ['draft', 'ร่าง'], ['sent', 'ส่งแล้ว'], ['accepted', 'ตกลง'], ['rejected', 'ไม่ผ่าน']];
+
+const toNumber = v => { const n = Number(String(v ?? '').replace(/,/g, '')); return Number.isFinite(n) ? n : 0; };
+const round2 = n => Math.round(n * 100) / 100;
+const plusDays = (iso, d) => { const x = new Date(iso + 'T12:00:00'); x.setDate(x.getDate() + d); return x.toISOString().slice(0, 10); };
+const adminProjects = () => store.projects.filter(p => store.projectRoles.get(p.id) === 'admin');
+const missing = error => /quotations|next_doc_no|accept_quotation/.test(error?.message || '') && /exist|schema cache|function/i.test(error?.message || '');
+const failText = (error, prefix) => (missing(error) ? 'ยังไม่ได้เปิดระบบใบเสนอราคาใน Supabase (รัน migration 20261218100000 ก่อน)' : prefix + errText(error));
+
+// ยอดรวมของใบเสนอราคา (ใช้ทั้งหน้าแก้ไขและหน้าพิมพ์)
+export function calcQuote(q) {
+  const subtotal = round2((q.items || []).reduce((s, it) => s + toNumber(it.qty) * toNumber(it.price), 0));
+  const discount = Math.min(round2(toNumber(q.discount)), subtotal);
+  const afterDiscount = round2(subtotal - discount);
+  const vat = round2(afterDiscount * toNumber(q.vat_rate) / 100);
+  return { subtotal, discount, afterDiscount, vat, total: round2(afterDiscount + vat) };
+}
+
+// ---------- รายการใบเสนอราคา ----------
+let filter = 'all';
+let quotes = [];
+let listBound = false;
+
+export async function renderQuotes() {
+  const area = $('quotesArea');
+  if (!listBound) {
+    listBound = true;
+    area.innerHTML = `
+      <div class="card list-tools">
+        <div class="btn-row two">
+          <a class="button" href="#/quote?id=new">${icon('plus')} ใบเสนอราคา</a>
+          <a class="button secondary" href="#/customers">${icon('user')} ลูกค้า</a>
+        </div>
+        <div id="qFilter" class="chip-row" role="radiogroup" aria-label="สถานะ">${FILTERS.map(([k, l]) =>
+          `<button type="button" class="chip" role="radio" data-qf="${k}" aria-checked="${k === filter}">${l}</button>`).join('')}</div>
+      </div>
+      <p class="page-lead">ใบแจ้งหนี้: เปิดจากรายการเงินค้างรับ แล้วกด "ใบแจ้งหนี้"</p>
+      <div id="qList"></div>`;
+    $('qFilter').onclick = e => {
+      const b = e.target.closest('[data-qf]');
+      if (!b) return;
+      filter = b.dataset.qf;
+      $('qFilter').querySelectorAll('[data-qf]').forEach(x => x.setAttribute('aria-checked', String(x === b)));
+      renderList();
+    };
+  }
+  if (!quotes.length) $('qList').innerHTML = skeletonRows(3);
+  const [{ data, error }, cust] = await Promise.all([
+    sb.from('quotations').select('id,doc_no,title,customer_id,project_id,issue_date,valid_until,total,status').order('created_at', { ascending: false }),
+    loadCustomers(),
+  ]);
+  if (error) { $('qList').innerHTML = `<div class="empty"><p>${esc(failText(error, 'โหลดใบเสนอราคาไม่สำเร็จ: '))}</p></div>`; return; }
+  const names = new Map(cust.rows.map(c => [c.id, c.name]));
+  quotes = (data || []).map(q => ({ ...q, customer: names.get(q.customer_id) || '' }));
+  renderList();
+}
+
+function renderList() {
+  const shown = quotes.filter(q => filter === 'all' || q.status === filter);
+  const host = $('qList');
+  if (!quotes.length) { host.innerHTML = emptyState('ยังไม่มีใบเสนอราคา สร้างใบแรกแล้วพิมพ์เป็น PDF ส่งลูกค้าได้เลย'); return; }
+  if (!shown.length) { host.innerHTML = '<div class="empty"><p>ไม่มีใบเสนอราคาในสถานะนี้</p></div>'; return; }
+  const today = todayISO();
+  host.innerHTML = `<section class="tx-group">${shown.map(q => {
+    const expired = q.status === 'sent' && q.valid_until && q.valid_until < today;
+    return `<a class="q-row" href="#/quote?id=${esc(q.id)}">
+      <span class="q-main"><b>${esc(q.title || q.customer || 'ใบเสนอราคา')}</b>
+        <small>${esc([q.doc_no || 'ยังไม่มีเลขที่', q.customer && q.title ? q.customer : '', thaiDateShort(q.issue_date)].filter(Boolean).join(' · '))}</small></span>
+      <span class="q-side"><b>${money(q.total)}</b><span class="q-status is-${esc(q.status)}${expired ? ' is-expired' : ''}">${expired ? 'เลยกำหนดยืนราคา' : esc(STATUS_LABEL[q.status])}</span></span>
+    </a>`;
+  }).join('')}</section>`;
+}
+
+// ---------- หน้าแก้ไข ----------
+let q = null;          // ใบเสนอราคาที่กำลังแก้ (state ของฟอร์ม)
+let customers = [];
+let dirty = false;
+
+const blankItem = () => ({ desc: '', qty: 1, unit: 'งาน', price: '' });
+
+export async function renderQuoteEditor() {
+  const area = $('quoteArea');
+  const hash = location.hash;
+  const id = decodeURIComponent((hash.match(/[?&]id=([^&]+)/) || [])[1] || 'new');
+  const param = k => decodeURIComponent((hash.match(new RegExp('[?&]' + k + '=([^&]+)')) || [])[1] || '');
+  area.innerHTML = '<div class="card"><p class="muted">กำลังโหลด…</p></div>';
+  const cust = await loadCustomers();
+  customers = cust.rows;
+  if (id === 'new') {
+    const today = todayISO();
+    const project = adminProjects().find(p => p.id === param('project'));
+    q = {
+      id: null, doc_no: null, title: project?.name || '', customer_id: param('customer') || project?.customer_id || null,
+      project_id: project?.id || null, issue_date: today, valid_until: plusDays(today, 30),
+      items: [blankItem()], discount: 0, vat_rate: 7, installments: [], status: 'draft', note: '',
+    };
+  } else {
+    const { data, error } = await sb.from('quotations').select('*').eq('id', id).maybeSingle();
+    if (error || !data) {
+      area.innerHTML = `<div class="card"><p>${esc(error ? failText(error, 'โหลดใบเสนอราคาไม่สำเร็จ: ') : 'ไม่พบใบเสนอราคานี้')}</p><a class="button secondary" href="#/quotes">กลับไปรายการ</a></div>`;
+      return;
+    }
+    q = { ...data, items: data.items?.length ? data.items : [blankItem()], installments: data.installments || [] };
+  }
+  dirty = false;
+  setPageTitle(q.doc_no || 'ใบเสนอราคาใหม่', STATUS_LABEL[q.status]);
+  renderEditor();
+}
+
+function renderEditor() {
+  const area = $('quoteArea');
+  const locked = q.status === 'accepted';
+  const projects = adminProjects();
+  area.innerHTML = `
+    <form id="qForm" class="q-form" novalidate>
+      ${locked ? `<p class="alert is-ok">ลูกค้าตกลงแล้ว — สร้าง Project และเงินค้างรับให้แล้ว${q.project_id ? ' <button type="button" class="link-btn" data-open-project>เปิด Project</button>' : ''}</p>` : ''}
+      <div class="card q-card">
+        <div class="field-pair">
+          <label class="sheet-field grow" for="qCustomer"><span>ลูกค้า</span>
+            <select id="qCustomer"><option value="">— เลือกลูกค้า —</option>${customers.map(c => `<option value="${esc(c.id)}"${c.id === q.customer_id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
+          <button type="button" class="secondary icon-only" data-new-customer aria-label="เพิ่มลูกค้าใหม่">${icon('plus')}</button>
+        </div>
+        <label class="sheet-field" for="qTitle"><span>ชื่องาน</span><input id="qTitle" maxlength="200" placeholder="เช่น ติดตั้ง Solar Rooftop 50 kW" value="${esc(q.title || '')}"></label>
+        <label class="sheet-field" for="qProject"><span>Project</span>
+          <select id="qProject"><option value="">สร้าง Project ใหม่ตอนลูกค้าตกลง</option>${projectOptions(projects, q.project_id)}</select></label>
+        <div class="field-pair">
+          <label class="sheet-field grow" for="qDate"><span>วันที่</span><input id="qDate" type="date" value="${esc(q.issue_date)}"></label>
+          <label class="sheet-field grow" for="qValid"><span>ยืนราคาถึง</span><input id="qValid" type="date" value="${esc(q.valid_until || '')}"></label>
+        </div>
+      </div>
+
+      <div class="card q-card">
+        <div class="section-head"><h2>รายการ</h2><span class="muted" id="qItemCount"></span></div>
+        <div id="qItems" class="q-items"></div>
+        <button type="button" class="secondary block" data-add-item>+ เพิ่มรายการ</button>
+      </div>
+
+      <div class="card q-card">
+        <div class="field-pair">
+          <label class="sheet-field grow" for="qDiscount"><span>ส่วนลด (บาท)</span><input id="qDiscount" type="text" inputmode="decimal" placeholder="0" value="${q.discount ? esc(String(q.discount)) : ''}"></label>
+          <label class="switch-row q-vat"><span><b>VAT 7%</b></span><input id="qVat" type="checkbox" role="switch"${toNumber(q.vat_rate) > 0 ? ' checked' : ''}></label>
+        </div>
+        <dl id="qTotals" class="q-totals"></dl>
+      </div>
+
+      <div class="card q-card">
+        <div class="section-head"><h2>งวดชำระ</h2><span class="muted" id="qInstSum"></span></div>
+        <p class="muted small-note left">ตอนลูกค้าตกลง ระบบสร้างเงินค้างรับตามงวดให้ (ไม่ใส่ = งวดเดียวเต็มจำนวน)</p>
+        <div id="qInst" class="q-inst"></div>
+        <div class="chip-row">
+          <button type="button" class="chip" data-preset="50,50">50 / 50</button>
+          <button type="button" class="chip" data-preset="30,40,30">30 / 40 / 30</button>
+          <button type="button" class="chip" data-preset="40,50,10">40 / 50 / 10</button>
+          <button type="button" class="chip" data-add-inst>+ งวด</button>
+        </div>
+      </div>
+
+      <div class="card q-card">
+        <label class="sheet-field" for="qNote"><span>หมายเหตุ / เงื่อนไข</span>
+          <textarea id="qNote" rows="3" maxlength="2000" placeholder="เช่น ราคารวมค่าแรงติดตั้ง รับประกันงาน 1 ปี">${esc(q.note || '')}</textarea></label>
+      </div>
+
+      <div id="qError" class="error" role="alert"></div>
+      <div class="q-actions">
+        <button type="submit" class="block">บันทึก</button>
+        <button type="button" class="secondary block" data-print>${icon('print')} ดู / พิมพ์ PDF</button>
+        ${q.id && !locked ? `<div class="btn-row two">
+          ${q.status === 'draft' ? '<button type="button" class="secondary" data-status="sent">ส่งให้ลูกค้าแล้ว</button>' : '<button type="button" class="secondary" data-status="rejected">ลูกค้าไม่ตกลง</button>'}
+          <button type="button" class="accept-btn" data-accept>ลูกค้าตกลง</button>
+        </div>` : ''}
+        ${q.id && q.status === 'rejected' ? '<button type="button" class="secondary block" data-status="draft">กลับเป็นร่าง</button>' : ''}
+        ${q.id ? '<button type="button" class="ghost-danger block" data-delete>ลบใบเสนอราคา</button>' : ''}
+      </div>
+    </form>`;
+  renderItems();
+  renderInstallments();
+  renderTotals();
+  bindEditor();
+}
+
+function itemHtml(it, i) {
+  const line = toNumber(it.qty) * toNumber(it.price);
+  return `<div class="q-item" data-i="${i}">
+    <div class="q-item-top">
+      <label class="sr-only" for="qi_desc_${i}">รายการที่ ${i + 1}</label>
+      <textarea id="qi_desc_${i}" data-f="desc" rows="1" maxlength="300" placeholder="รายการที่ ${i + 1} เช่น แผงโซลาร์ 550W">${esc(it.desc)}</textarea>
+      <button type="button" class="icon-btn" data-remove-item="${i}" aria-label="ลบรายการที่ ${i + 1}">${icon('close')}</button>
+    </div>
+    <div class="q-item-nums">
+      <label><span>จำนวน</span><input data-f="qty" type="text" inputmode="decimal" value="${esc(String(it.qty ?? ''))}"></label>
+      <label><span>หน่วย</span><input data-f="unit" maxlength="20" value="${esc(it.unit || '')}"></label>
+      <label class="q-price"><span>ราคา/หน่วย</span><input data-f="price" type="text" inputmode="decimal" placeholder="0" value="${esc(String(it.price ?? ''))}"></label>
+    </div>
+    <p class="q-line" data-line>${money(line)}</p>
+  </div>`;
+}
+
+function renderItems() {
+  $('qItems').innerHTML = q.items.map(itemHtml).join('');
+  $('qItemCount').textContent = q.items.length + ' รายการ';
+}
+
+function renderInstallments() {
+  $('qInst').innerHTML = q.installments.map((x, i) => `<div class="q-inst-row" data-k="${i}">
+      <label class="sr-only" for="qk_label_${i}">ชื่องวด</label>
+      <input id="qk_label_${i}" data-g="label" maxlength="100" placeholder="งวดที่ ${i + 1}" value="${esc(x.label || '')}">
+      <label class="q-pct"><input data-g="percent" type="text" inputmode="decimal" aria-label="เปอร์เซ็นต์งวดที่ ${i + 1}" value="${esc(String(x.percent ?? ''))}"><span>%</span></label>
+      <label class="sr-only" for="qk_due_${i}">วันครบกำหนดงวดที่ ${i + 1}</label>
+      <input id="qk_due_${i}" data-g="due" type="date" value="${esc(x.due || '')}">
+      <button type="button" class="icon-btn" data-remove-inst="${i}" aria-label="ลบงวดที่ ${i + 1}">${icon('close')}</button>
+    </div>`).join('');
+  renderInstSum();
+}
+
+function renderInstSum() {
+  const sum = q.installments.reduce((s, x) => s + toNumber(x.percent), 0);
+  const t = calcQuote(q).total;
+  $('qInstSum').textContent = q.installments.length ? `รวม ${round2(sum)}%` : '';
+  $('qInstSum').classList.toggle('is-over', q.installments.length > 0 && Math.abs(sum - 100) > 0.001);
+  $('qInst').querySelectorAll('.q-inst-row').forEach((row, i) => {
+    row.title = money(t * toNumber(q.installments[i].percent) / 100);
+  });
+}
+
+function renderTotals() {
+  const c = calcQuote(q);
+  $('qTotals').innerHTML = `
+    <div><dt>รวมเป็นเงิน</dt><dd>${money(c.subtotal)}</dd></div>
+    ${c.discount ? `<div><dt>ส่วนลด</dt><dd>-${money(c.discount)}</dd></div><div><dt>หลังหักส่วนลด</dt><dd>${money(c.afterDiscount)}</dd></div>` : ''}
+    ${toNumber(q.vat_rate) ? `<div><dt>VAT ${toNumber(q.vat_rate)}%</dt><dd>${money(c.vat)}</dd></div>` : ''}
+    <div class="q-grand"><dt>รวมทั้งสิ้น</dt><dd>${money(c.total)}</dd></div>`;
+  renderInstSum();
+}
+
+function bindEditor() {
+  const form = $('qForm');
+  form.addEventListener('input', e => {
+    dirty = true;
+    const el = e.target;
+    const item = el.closest('[data-i]');
+    if (item && el.dataset.f) {
+      const it = q.items[Number(item.dataset.i)];
+      it[el.dataset.f] = el.value;
+      if (el.dataset.f === 'desc') autoGrow(el);
+      if (el.dataset.f === 'qty' || el.dataset.f === 'price') {
+        item.querySelector('[data-line]').textContent = money(toNumber(it.qty) * toNumber(it.price));
+        renderTotals();
+      }
+      return;
+    }
+    const inst = el.closest('[data-k]');
+    if (inst && el.dataset.g) { q.installments[Number(inst.dataset.k)][el.dataset.g] = el.value; renderInstSum(); return; }
+    if (el.id === 'qDiscount') { q.discount = el.value; renderTotals(); }
+  });
+  form.addEventListener('change', e => {
+    dirty = true;
+    const el = e.target;
+    if (el.id === 'qVat') { q.vat_rate = el.checked ? 7 : 0; renderTotals(); }
+    if (el.id === 'qCustomer') q.customer_id = el.value || null;
+    if (el.id === 'qProject') q.project_id = el.value || null;
+  });
+  form.addEventListener('click', onEditorClick);
+  form.onsubmit = e => { e.preventDefault(); save(); };
+  form.querySelectorAll('[data-f="desc"]').forEach(autoGrow);
+}
+
+const autoGrow = el => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; };
+
+async function onEditorClick(e) {
+  const b = e.target.closest('button');
+  if (!b || b.type === 'submit') return;
+  const d = b.dataset;
+  if ('addItem' in d) { q.items.push(blankItem()); dirty = true; renderItems(); renderTotals(); $('qItems').lastElementChild.querySelector('textarea').focus(); return; }
+  if (d.removeItem !== undefined) {
+    q.items.splice(Number(d.removeItem), 1);
+    if (!q.items.length) q.items.push(blankItem());
+    dirty = true; renderItems(); renderTotals(); return;
+  }
+  if ('addInst' in d) { q.installments.push({ label: '', percent: '', due: '' }); dirty = true; renderInstallments(); return; }
+  if (d.removeInst !== undefined) { q.installments.splice(Number(d.removeInst), 1); dirty = true; renderInstallments(); return; }
+  if (d.preset) {
+    const labels = { 2: ['มัดจำ', 'ส่งมอบงาน'], 3: ['มัดจำ', 'ติดตั้งแล้วเสร็จ', 'ส่งมอบงาน'] };
+    const parts = d.preset.split(',').map(Number);
+    q.installments = parts.map((percent, i) => ({ label: (labels[parts.length] || [])[i] || `งวดที่ ${i + 1}`, percent, due: '' }));
+    dirty = true; renderInstallments(); return;
+  }
+  if ('newCustomer' in d) {
+    const c = await openCustomerForm(null);
+    if (!c) return;
+    customers = (await loadCustomers()).rows;
+    q.customer_id = c.id;
+    const sel = $('qCustomer');
+    sel.innerHTML = '<option value="">— เลือกลูกค้า —</option>' + customers.map(x => `<option value="${esc(x.id)}"${x.id === c.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
+    dirty = true;
+    return;
+  }
+  if ('print' in d) {
+    if (!q.id || dirty) { const ok = await save({ quiet: true }); if (!ok) return; }
+    location.hash = '#/doc?quote=' + encodeURIComponent(q.id);
+    return;
+  }
+  if (d.status) return setStatus(d.status);
+  if ('accept' in d) return accept();
+  if ('delete' in d) return remove();
+  if ('openProject' in d) return openProject(q.project_id);
+}
+
+// อ่านค่าจากฟอร์ม → ตรวจ → บันทึก (ใบใหม่ได้เลขที่ QT-2569-xxxx ตอนบันทึกครั้งแรก)
+async function save({ quiet = false } = {}) {
+  const err = $('qError');
+  q.title = $('qTitle').value.trim();
+  q.issue_date = $('qDate').value || todayISO();
+  q.valid_until = $('qValid').value || null;
+  q.note = $('qNote').value.trim();
+  const items = q.items
+    .map(it => ({ desc: String(it.desc || '').trim(), qty: toNumber(it.qty), unit: String(it.unit || '').trim(), price: toNumber(it.price) }))
+    .filter(it => it.desc || it.price);
+  const inst = q.installments
+    .map(x => ({ label: String(x.label || '').trim(), percent: toNumber(x.percent), due: x.due || null }))
+    .filter(x => x.label || x.percent);
+  const instSum = inst.reduce((s, x) => s + x.percent, 0);
+  err.textContent = !q.customer_id ? 'กรุณาเลือกลูกค้า'
+    : !items.length ? 'กรุณาใส่รายการอย่างน้อย 1 รายการ'
+    : items.some(it => !it.desc) ? 'มีรายการที่ยังไม่ได้ใส่รายละเอียด'
+    : items.some(it => it.qty <= 0 || it.price < 0) ? 'จำนวนต้องมากกว่า 0 และราคาต้องไม่ติดลบ'
+    : inst.length && Math.abs(instSum - 100) > 0.001 ? `งวดชำระรวมกันต้องได้ 100% (ตอนนี้ ${round2(instSum)}%)`
+    : '';
+  if (err.textContent) { err.scrollIntoView({ block: 'center', behavior: 'smooth' }); return false; }
+  const c = calcQuote({ ...q, items });
+  const payload = {
+    title: q.title || null, customer_id: q.customer_id, project_id: q.project_id || null,
+    issue_date: q.issue_date, valid_until: q.valid_until, items, discount: c.discount,
+    vat_rate: toNumber(q.vat_rate), installments: inst, total: c.total, note: q.note || null,
+  };
+  const btn = $('qForm').querySelector('[type=submit]');
+  btn.disabled = true;
+  try {
+    let res;
+    if (q.id) res = await sb.from('quotations').update(payload).eq('id', q.id).select().single();
+    else {
+      const no = await sb.rpc('next_doc_no', { p_kind: 'QT' });
+      if (no.error) { err.textContent = failText(no.error, 'ออกเลขที่เอกสารไม่สำเร็จ: '); return false; }
+      res = await sb.from('quotations').insert({ ...payload, doc_no: no.data }).select().single();
+    }
+    if (res.error) { err.textContent = failText(res.error, 'บันทึกไม่สำเร็จ: '); return false; }
+    const isNew = !q.id;
+    q = { ...res.data, items: res.data.items.length ? res.data.items : [blankItem()], installments: res.data.installments || [] };
+    dirty = false;
+    if (!quiet) toast(isNew ? `บันทึกแล้ว เลขที่ ${q.doc_no}` : 'บันทึกแล้ว', 'success');
+    if (isNew) history.replaceState(history.state, '', '#/quote?id=' + q.id);
+    setPageTitle(q.doc_no || 'ใบเสนอราคา', STATUS_LABEL[q.status]);
+    if (!quiet) renderEditor();
+    return true;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function setStatus(status) {
+  if (dirty && !(await save({ quiet: true }))) return;
+  const { error } = await sb.from('quotations').update({ status }).eq('id', q.id);
+  if (error) return toast(failText(error, 'เปลี่ยนสถานะไม่สำเร็จ: '), 'error');
+  q.status = status;
+  toast('เปลี่ยนเป็น "' + STATUS_LABEL[status] + '" แล้ว', 'success');
+  setPageTitle(q.doc_no, STATUS_LABEL[status]);
+  renderEditor();
+}
+
+async function accept() {
+  if (dirty && !(await save({ quiet: true }))) return;
+  const c = calcQuote(q);
+  const n = q.installments.length || 1;
+  const ok = await confirmDialog({
+    title: 'ลูกค้าตกลง',
+    message: `${q.project_id ? 'ผูกกับ Project ที่เลือกไว้' : 'สร้าง Project ใหม่ชื่อ "' + (q.title || 'ตามชื่อลูกค้า') + '"'}\nและเพิ่มเงินค้างรับ ${n} งวด รวม ${money(c.total)}`,
+    okText: 'ยืนยัน',
+  });
+  if (!ok) return;
+  const { data, error } = await sb.rpc('accept_quotation', { p_id: q.id });
+  if (error) return toast(failText(error, 'บันทึกไม่สำเร็จ: '), 'error');
+  toast('เยี่ยม! สร้าง Project และเงินค้างรับแล้ว', 'success');
+  await refreshProjects();
+  // รอให้ปิดหน้ายืนยัน (history.back) เสร็จก่อน ไม่งั้นจะเด้งกลับมาหน้าใบเสนอราคา
+  setTimeout(() => openProject(data), 200);
+}
+
+async function remove() {
+  const ok = await confirmDialog({
+    title: 'ลบใบเสนอราคา',
+    message: `ลบ ${q.doc_no || 'ใบเสนอราคานี้'} ใช่หรือไม่?${q.status === 'accepted' ? '\nProject และเงินค้างรับที่สร้างไว้แล้วจะยังอยู่' : ''}`,
+    okText: 'ลบ', danger: true,
+  });
+  if (!ok) return;
+  const { error } = await sb.from('quotations').delete().eq('id', q.id);
+  if (error) return toast(failText(error, 'ลบไม่สำเร็จ: '), 'error');
+  toast('ลบใบเสนอราคาแล้ว', 'success');
+  quotes = [];
+  navigate('quotes', { replace: true });
+}

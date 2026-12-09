@@ -5,8 +5,6 @@ import { icon } from '../icons.js';
 import { store, remember, recall } from '../store.js';
 import { esc, money, toISODate, toast, openSheet, closeSheet, confirmDialog, errText } from '../ui.js';
 import { projectOptions as projectOpts, activeFirst } from '../progress.js';
-import { reloadMoney } from './money.js';
-import { renderHome } from './home.js';
 import { VAT_RATE, WHT_RATES, round2, vatFromGross, whtFromBase, isMissingTaxColumn, TAX_SETUP_MSG } from '../tax.js';
 import { TX_TYPES, isInflow } from '../txtype.js';
 import { RECEIPT_ACCEPT, isPdfPath, prepareReceipt, uploadReceipt, moveReceipt, removeReceipt, receiptUrl, receiptErrText } from '../receipt.js';
@@ -84,7 +82,7 @@ function formHtml(tx, projects, defaults) {
 }
 
 // เปิดฟอร์ม: tx = รายการเดิม (แก้ไข) หรือ null (เพิ่มใหม่)
-export async function openTxForm(tx = null, { projectId } = {}) {
+export async function openTxForm(tx = null, { projectId, type } = {}) {
   const projects = adminProjects();
   if (!projects.length) return toast('สร้าง Project ก่อน แล้วค่อยบันทึกรายการ', 'error');
   await loadHistory();
@@ -92,7 +90,7 @@ export async function openTxForm(tx = null, { projectId } = {}) {
   const lastProject = recall('tx_project');
   const pick = id => projects.find(p => p.id === id)?.id;
   const state = {
-    type: TX_TYPES.includes(tx?.type) ? tx.type : (TX_TYPES.includes(recall('tx_type')) ? recall('tx_type') : 'expense'),
+    type: TX_TYPES.includes(tx?.type) ? tx.type : TX_TYPES.includes(type) ? type : (TX_TYPES.includes(recall('tx_type')) ? recall('tx_type') : 'expense'),
     category: tx ? (tx.category || '') : null,
   };
   if (!tx) state.category = recall('tx_cat_' + state.type) || '';
@@ -350,7 +348,7 @@ async function deleteTx(tx) {
   afterChange();
 }
 
+// แจ้งหน้าที่เปิดอยู่ให้โหลดข้อมูลใหม่ (app.js ฟัง event นี้)
 function afterChange() {
-  if (store.currentPage === 'money') reloadMoney();
-  if (store.currentPage === 'home') renderHome();
+  window.dispatchEvent(new CustomEvent('et:data-changed'));
 }

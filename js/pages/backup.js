@@ -24,10 +24,23 @@ async function collect(projects) {
   }
   // ประวัติการแก้ไข: ใส่ถ้ามี (ฐานข้อมูลที่ยังไม่รัน migration audit_log ก็ยังสำรองได้)
   const audit = await fetchAll(() => sb.from('audit_log').select('*').in('project_id', ids).order('id'));
+  // ตารางที่เพิ่มทีหลัง: ใส่ถ้ามี (ยังไม่รัน migration ก็ยังสำรองส่วนอื่นได้)
+  const extra = {};
+  for (const [name, q] of [
+    ['project_tasks', () => sb.from('project_tasks').select('*').in('project_id', ids).order('created_at')],
+    ['receivables', () => sb.from('receivables').select('*').in('project_id', ids).order('created_at')],
+    ['customers', () => sb.from('customers').select('*').order('created_at')],
+    ['quotations', () => sb.from('quotations').select('*').order('created_at')],
+    ['company_info', () => sb.from('company_info').select('*').order('id')],
+  ]) {
+    const r = await fetchAll(q);
+    extra[name] = r.error ? null : r.data;
+  }
   return {
     app: 'et-works', version: 1, created_at: new Date().toISOString(), exported_by: store.user.email,
-    counts: { projects: projects.length, project_members: members.length, transactions: tx.data.length, work_schedules: jobs.data.length, audit_log: audit.data?.length ?? null },
-    data: { projects, project_members: members, transactions: tx.data, work_schedules: jobs.data, audit_log: audit.data ?? null },
+    counts: { projects: projects.length, project_members: members.length, transactions: tx.data.length, work_schedules: jobs.data.length, audit_log: audit.data?.length ?? null,
+      ...Object.fromEntries(Object.entries(extra).map(([k, v]) => [k, v?.length ?? null])) },
+    data: { projects, project_members: members, transactions: tx.data, work_schedules: jobs.data, audit_log: audit.data ?? null, ...extra },
   };
 }
 

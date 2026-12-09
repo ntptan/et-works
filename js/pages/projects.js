@@ -2,8 +2,11 @@
 import { sb } from '../supabase.js';
 import { store } from '../store.js';
 import { esc, money, toast, openSheet, closeSheet, confirmDialog, formSheet, errText } from '../ui.js';
-import { loadProjects, selectProject } from '../app.js';
-import { isDone, activeFirst } from '../progress.js';
+import { loadProjects, selectProject, refreshProjects } from '../app.js';
+import { navigate } from '../router.js';
+import { isDone, activeFirst, openProject } from '../progress.js';
+
+const changed = () => window.dispatchEvent(new CustomEvent('et:data-changed'));
 
 const toNumber = v => Number(String(v || 0).replace(/,/g, ''));
 const budgetValid = v => {
@@ -28,6 +31,7 @@ export function createProject() {
       toast('สร้าง Project แล้ว', 'success');
       await loadProjects();
       await selectProject(data.id);
+      setTimeout(() => openProject(data.id), 150);   // ไปหน้า Project ใหม่ทันที (ตั้งขั้นตอน/ลูกค้าต่อได้)
     },
   });
 }
@@ -41,7 +45,8 @@ export function editProject(p) {
       const { error } = await sb.from('projects').update({ name: v.name, budget: toNumber(v.budget) }).eq('id', p.id);
       if (error) return 'แก้ไข Project ไม่สำเร็จ: ' + errText(error);
       toast('บันทึกการแก้ไข Project แล้ว', 'success');
-      await loadProjects();
+      await refreshProjects();
+      changed();
     },
   });
 }
@@ -57,7 +62,9 @@ export async function deleteProject(p) {
   if (error) return toast('ลบ Project ไม่สำเร็จ: ' + errText(error), 'error');
   toast('ลบ Project แล้ว', 'success');
   if (store.currentProject?.id === p.id) store.currentProject = null;
-  await loadProjects();
+  await refreshProjects();
+  if (store.currentPage === 'project') navigate('projects', { replace: true });
+  else changed();
 }
 
 // sheet รายชื่อ Project ที่เป็น admin พร้อมปุ่มแก้ไข / ลบ
@@ -94,4 +101,5 @@ export async function createSampleProject() {
   else toast('สร้าง Project ตัวอย่างแล้ว', 'success');
   closeSheet();
   await loadProjects();
+  changed();
 }

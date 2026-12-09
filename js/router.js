@@ -1,14 +1,20 @@
-// hash router: #/home, #/money, #/schedule, #/report, #/settings
+// hash router: #/home, #/projects, #/project?id=, #/schedule, #/money, #/receivables, #/quotes, #/report, #/settings ...
 // ปุ่ม back ของมือถือย้อนหน้าได้ เพราะทุกการเปลี่ยนหน้าเปลี่ยน hash
 import { store, remember, recall } from './store.js';
 
 export const ROUTES = {
-  home: { area: 'homeArea', title: 'หน้าหลัก', admin: true },
-  money: { area: 'projectArea', title: 'รายการเงิน', admin: true },
+  home: { area: 'homeArea', title: 'วันนี้', admin: false },
+  projects: { area: 'projectsArea', title: 'Project', admin: false },
+  project: { area: 'projectDetailArea', title: 'Project', admin: false, back: 'projects' },   // #/project?id=...
   schedule: { area: 'scheduleArea', title: 'ตารางงาน', admin: false },
-  report: { area: 'dashboardArea', title: 'รายงาน', admin: true },
+  money: { area: 'projectArea', title: 'เงิน', admin: true, group: 'money' },
+  receivables: { area: 'receivablesArea', title: 'เงิน', admin: true, group: 'money' },
+  quotes: { area: 'quotesArea', title: 'เงิน', admin: true, group: 'money' },
+  report: { area: 'dashboardArea', title: 'เงิน', admin: true, group: 'money' },
+  quote: { area: 'quoteArea', title: 'ใบเสนอราคา', admin: true, group: 'money', back: 'quotes' },   // #/quote?id=... | ?new
+  customers: { area: 'customersArea', title: 'ลูกค้า', admin: true, group: 'money', back: 'quotes' },
+  doc: { area: 'docArea', title: 'เอกสาร', admin: true, group: 'money', back: 'quotes' },   // #/doc?quote=... | ?invoice=...
   settings: { area: 'settingsArea', title: 'ตั้งค่า', admin: false },
-  project: { area: 'projectDetailArea', title: 'Project', admin: false },   // #/project?id=...
 };
 
 // ชื่อหน้าจากเวอร์ชันเก่าที่เคยจำไว้ใน localStorage
@@ -23,7 +29,7 @@ export function routeFromHash() {
 
 // หน้าเริ่มต้นตามสิทธิ์
 export function defaultRoute() {
-  return store.isAdmin ? 'home' : 'schedule';
+  return 'home';
 }
 
 export function allowed(name) {

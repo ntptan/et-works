@@ -1,5 +1,6 @@
 // เงินค้างรับ — ฟอร์มเพิ่ม/แก้/ลบ · กด "ได้รับแล้ว" (สร้างรายรับอัตโนมัติ) · รายการรวมทุก Project
 import { sb } from '../supabase.js';
+import { icon } from '../icons.js';
 import { store } from '../store.js';
 import { esc, money, thaiDateShort, toISODate, toast, openSheet, closeSheet, confirmDialog, errText } from '../ui.js';
 import { projectOptions, projectName, loadOpenReceivables, todayISO, dueInfo } from '../progress.js';
@@ -23,12 +24,14 @@ export function openReceivableForm(r = null, { projectId, onSaved } = {}) {
       <label class="sheet-field" for="rvNote"><span>หมายเหตุ (ถ้ามี)</span><textarea id="rvNote" rows="2" maxlength="500">${esc(r?.note || '')}</textarea></label>
       <div class="sheet-error error" role="alert"></div>
       <div class="sheet-actions"><button type="button" class="secondary" data-cancel>ยกเลิก</button><button type="submit">บันทึก</button></div>
-      ${r ? '<button type="button" class="ghost-danger block" data-delete>ลบรายการนี้</button>' : ''}
+      ${r ? `<button type="button" class="secondary block" data-invoice>${icon('print')} ใบแจ้งหนี้${r.invoice_no ? ' ' + esc(r.invoice_no) : ''} (พิมพ์ / PDF)</button>
+      <button type="button" class="ghost-danger block" data-delete>ลบรายการนี้</button>` : ''}
     </form>`, { title: r ? 'แก้ไขเงินค้างรับ' : 'เพิ่มเงินค้างรับ' });
   const form = sheet.querySelector('form');
   const err = sheet.querySelector('.sheet-error');
   sheet.querySelector('[data-cancel]').onclick = closeSheet;
   sheet.querySelector('[data-delete]')?.addEventListener('click', () => removeReceivable(r, onSaved));
+  sheet.querySelector('[data-invoice]')?.addEventListener('click', () => { closeSheet(); setTimeout(() => { location.hash = '#/doc?invoice=' + encodeURIComponent(r.id); }, 120); });
   if (!r) form.querySelector('#rvAmount').focus();
   form.onsubmit = async e => {
     e.preventDefault();

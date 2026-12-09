@@ -263,6 +263,40 @@ function roleText(total, admins) {
   return `อยู่ใน ${total} Project · ${role}`;
 }
 
+// ---------- ข้อมูลบริษัท (หัวใบเสนอราคา / ใบแจ้งหนี้) ----------
+const COMPANY_FIELDS = [
+  ['name', 'ชื่อบริษัท', 'input'], ['address', 'ที่อยู่', 'textarea'], ['tax_id', 'เลขประจำตัวผู้เสียภาษี', 'input'],
+  ['phone', 'เบอร์โทร', 'input'], ['email', 'อีเมล', 'input'], ['bank', 'บัญชีรับโอน (แสดงในใบแจ้งหนี้)', 'textarea'],
+];
+async function renderCompany() {
+  const box = $('companyBox');
+  const { data, error } = await sb.from('company_info').select('*').maybeSingle();
+  if (error) {
+    const missing = /company_info/.test(error.message || '') && /exist|schema cache/i.test(error.message || '');
+    box.innerHTML = `<p class="muted">${esc(missing ? 'ยังไม่ได้เปิดระบบเอกสารใน Supabase (รัน migration 20261218100000 ก่อน)' : 'โหลดข้อมูลบริษัทไม่สำเร็จ: ' + errText(error))}</p>`;
+    return;
+  }
+  const c = data || {};
+  box.innerHTML = `<form id="companyForm" class="sheet-form" novalidate>
+    ${COMPANY_FIELDS.map(([k, label, tag]) => `<label class="sheet-field" for="co_${k}"><span>${esc(label)}</span>${tag === 'textarea'
+      ? `<textarea id="co_${k}" rows="2" maxlength="500">${esc(c[k] || '')}</textarea>`
+      : `<input id="co_${k}" maxlength="200"${k === 'phone' ? ' type="tel" inputmode="tel"' : k === 'email' ? ' type="email" inputmode="email"' : k === 'tax_id' ? ' inputmode="numeric"' : ''} value="${esc(c[k] || '')}">`}</label>`).join('')}
+    <div class="error" role="alert"></div>
+    <button type="submit" class="block">บันทึกข้อมูลบริษัท</button>
+  </form>`;
+  const form = $('companyForm');
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const payload = { id: true, ...Object.fromEntries(COMPANY_FIELDS.map(([k]) => [k, form.querySelector('#co_' + k).value.trim() || null])) };
+    const btn = form.querySelector('[type=submit]');
+    btn.disabled = true;
+    const { error: err } = await sb.from('company_info').upsert(payload);
+    btn.disabled = false;
+    form.querySelector('.error').textContent = err ? 'บันทึกไม่สำเร็จ: ' + errText(err) : '';
+    if (!err) toast('บันทึกข้อมูลบริษัทแล้ว', 'success');
+  };
+}
+
 // ---------- render ----------
 export async function renderSettings() {
   if (!ready) bind();
@@ -274,8 +308,12 @@ export async function renderSettings() {
   $('settingsMembers').classList.toggle('hidden', !admin);
   $('settingsAudit').classList.toggle('hidden', !admin);
   $('settingsBackup').classList.toggle('hidden', !admin);
+  $('settingsCustomers').classList.toggle('hidden', !admin);
+  $('settingsCompany').classList.toggle('hidden', !admin);
+  document.querySelectorAll('.set-admin-title, .set-admin-group').forEach(el => el.classList.toggle('hidden', !admin));
   if (!admin) return;
   renderBackup();
+  renderCompany();
   renderProjects();
   fillMemberProject();
   await Promise.all([loadMembers(), renderAudit(adminProjects())]);

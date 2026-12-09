@@ -10,7 +10,7 @@ let names = new Map();   // user_id → email ของสมาชิก Projec
 let token = 0;
 
 const TABLES = { transactions: 'รายการเงิน', work_schedules: 'งาน', project_members: 'สมาชิก', projects: 'Project',
-  project_tasks: 'ขั้นตอนงาน', receivables: 'เงินค้างรับ' };
+  project_tasks: 'ขั้นตอนงาน', receivables: 'เงินค้างรับ', quotations: 'ใบเสนอราคา' };
 const VERBS = { insert: 'เพิ่ม', update: 'แก้', delete: 'ลบ' };
 const short = email => (email || '').split('@')[0];
 const projectName = id => store.projects.find(p => p.id === id)?.name || 'Project ที่ถูกลบ';
@@ -47,6 +47,7 @@ function subject(r) {
   if (r.table_name === 'work_schedules') return `"${d.job_title || 'งาน'}" ${d.work_date ? thaiDateShort(d.work_date) : ''}`;
   if (r.table_name === 'project_tasks') return `"${d.title || 'ขั้นตอน'}"`;
   if (r.table_name === 'receivables') return `"${d.description || ''}" ${money(d.amount)}`;
+  if (r.table_name === 'quotations') return `${d.doc_no || ''} ${d.title || ''} ${d.total != null ? money(d.total) : ''}`.trim();
   if (r.table_name === 'project_members') return short(names.get(d.user_id)) || 'ผู้ใช้';
   return `"${d.name || ''}"`;
 }

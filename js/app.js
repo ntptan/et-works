@@ -5,11 +5,18 @@ import { $, toast, errText } from './ui.js';
 import { ROUTES, startRouter, navigate, initialRoute } from './router.js';
 import { renderHome } from './pages/home.js';
 import { renderDashboard } from './pages/report.js';
-import { initMoney, reloadMoney, openQuickAdd } from './pages/money.js';
+import { initMoney, reloadMoney } from './pages/money.js';
 import { createProject, createSampleProject } from './pages/projects.js';
-import { initSchedule, openNewJob, resetScheduleCache, goToDate } from './pages/schedule.js';
+import { initSchedule, openNewJob, resetScheduleCache, goToDate, reloadSchedule } from './pages/schedule.js';
 import { renderSettings, openNewPassword } from './pages/settings.js';
-import { renderProjectPage } from './pages/project.js';
+import { renderProjectPage, refreshProjectPage } from './pages/project.js';
+import { renderProjectList } from './pages/projectlist.js';
+import { renderReceivablesPage } from './pages/recvpage.js';
+import { renderQuotes, renderQuoteEditor } from './pages/quotes.js';
+import { renderCustomers } from './pages/customers.js';
+import { renderDoc } from './pages/doc.js';
+import { openCreateMenu } from './pages/create.js';
+import { thaiDate, toISODate } from './ui.js';
 import { initPwa } from './pwa.js';
 import { detachDeviceOnLogout } from './push.js';
 
@@ -28,23 +35,48 @@ function authMsg(t, ok = false) {
 // ใช้จากหน้าอื่น: ไปหน้าที่ต้องการผ่าน router
 export function showPage(page) { navigate(page); }
 
+// หัวหน้า (แถบสีกรมท่า): ชื่อหน้า + บรรทัดรองเล็ก ๆ ด้านบน — หน้าอื่นเรียกเปลี่ยนเองได้
+export function setPageTitle(title, sub = '') {
+  $('pageTitle').textContent = title;
+  $('pageTitleSmall').textContent = title;
+  $('pageSub').textContent = sub;
+  $('pageSub').classList.toggle('hidden', !sub);
+  document.title = title + ' · ET Works';
+}
+
+const MONEY_TABS = ['money', 'receivables', 'quotes', 'report'];
+let inAppNavs = 0;   // จำนวนครั้งที่เปลี่ยนหน้าในแอป → ปุ่มกลับใช้ history.back() ได้
+
 // router เรียกฟังก์ชันนี้ทุกครั้งที่ hash เปลี่ยน
 function renderRoute(name) {
-  for (const [key, r] of Object.entries(ROUTES)) $(r.area).classList.toggle('hidden', key !== name);
+  const r = ROUTES[name];
+  inAppNavs++;
+  for (const [key, x] of Object.entries(ROUTES)) $(x.area).classList.toggle('hidden', key !== name);
+  const navKey = r.group || (name === 'project' ? 'projects' : name);
   document.querySelectorAll('.nav-item').forEach(a => {
-    if (a.dataset.route === name) a.setAttribute('aria-current', 'page');
+    if (a.dataset.route === navKey) a.setAttribute('aria-current', 'page');
     else a.removeAttribute('aria-current');
   });
-  $('pageTitle').textContent = ROUTES[name].title;
-  $('pageTitleSmall').textContent = ROUTES[name].title;
+  $('moneyTabs').classList.toggle('hidden', !MONEY_TABS.includes(name));
+  $('moneyTabs').querySelectorAll('[data-tab-route]').forEach(a => {
+    if (a.dataset.tabRoute === name) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+  setPageTitle(r.title, name === 'home' ? thaiDate(toISODate(new Date())) : '');
+  $('backBtn').classList.toggle('hidden', !r.back);
+  if (r.back) $('backBtn').href = '#/' + r.back;
+  $('topMore').classList.add('hidden');   // หน้า Project เปิดเอง
   $('app').dataset.page = name;
-  document.title = ROUTES[name].title + ' · ET Works';
-  const addJob = name === 'schedule' || !store.isAdmin;
-  $('fabAdd').setAttribute('aria-label', addJob ? 'เพิ่มงาน' : 'เพิ่มรายการเงิน');
-  $('fabAdd').querySelector('.nav-add-label').textContent = addJob ? 'เพิ่มงาน' : 'เพิ่มรายการ';
+  $('fabAdd').setAttribute('aria-label', name === 'schedule' || !store.isAdmin ? 'เพิ่มงาน' : 'สร้างใหม่');
   window.scrollTo(0, 0);
   if (name === 'home') renderHome();
+  if (name === 'projects') renderProjectList();
   if (name === 'money') reloadMoney();
+  if (name === 'receivables') renderReceivablesPage();
+  if (name === 'quotes') renderQuotes();
+  if (name === 'quote') renderQuoteEditor();
+  if (name === 'customers') renderCustomers();
+  if (name === 'doc') renderDoc();
   if (name === 'report') renderDashboard();
   if (name === 'schedule') {
     // ลิงก์จากแจ้งเตือน เช่น #/schedule?date=2026-12-08 → เปิดที่วันนั้น
@@ -56,21 +88,22 @@ function renderRoute(name) {
   if (name === 'project') renderProjectPage();   // ตั้งชื่อหน้าเป็นชื่อ Project เอง
 }
 
-// ปุ่ม + : หน้าตารางงาน (หรือ member) = เพิ่มงาน, หน้าอื่น = เพิ่มรายการเงิน
+// ปุ่ม + : หน้าตารางงาน (หรือ member) = เพิ่มงานทันที, หน้าอื่น = เมนูสร้างใหม่
 async function onAdd() {
   if (store.currentPage === 'schedule' || !store.isAdmin) {
+    if (store.currentPage === 'project') return openCreateMenu();
     if (store.currentPage !== 'schedule') navigate('schedule');
     openNewJob();
     return;
   }
-  openQuickAdd();
+  openCreateMenu();
 }
 
-// เมนูตามสิทธิ์: member เห็นแค่ตารางงาน + ตั้งค่า
+// เมนูตามสิทธิ์: member ไม่เห็นหมวดเงิน
 function renderNavForRole() {
   document.querySelectorAll('.nav-item[data-admin]').forEach(a => a.classList.toggle('hidden', !store.isAdmin));
   $('app').classList.toggle('is-member', !store.isAdmin);
-  $('fabAdd').querySelector('.nav-add-label').textContent = store.isAdmin ? 'เพิ่มรายการ' : 'เพิ่มงาน';
+  $('fabAdd').querySelector('.nav-add-label').textContent = store.isAdmin ? 'สร้างใหม่' : 'เพิ่มงาน';
 }
 
 // ---------- Project ----------
@@ -256,6 +289,10 @@ function bindEvents() {
     if (error) toast('ออกจากระบบไม่สำเร็จ: ' + errText(error), 'error');
   };
   $('fabAdd').onclick = onAdd;
+  // ปุ่มกลับบนแถบหัว: ถ้าเปิดมาจากหน้าอื่นในแอป ย้อนแบบปุ่ม back ของมือถือ
+  $('backBtn').onclick = e => {
+    if (inAppNavs > 1 && history.length > 1) { e.preventDefault(); history.back(); }
+  };
   initMoney();
   startRouter(renderRoute);
 
@@ -312,21 +349,21 @@ function init() {
 
 init();
 
+export { onAdd };
+
+// ฟอร์มต่าง ๆ บันทึกแล้ว → วาดหน้าที่เปิดอยู่ใหม่ (ไม่เลื่อนกลับขึ้นบน)
+const REFRESH = {
+  home: renderHome, money: reloadMoney, projects: renderProjectList, project: refreshProjectPage,
+  receivables: renderReceivablesPage, schedule: reloadSchedule, quotes: renderQuotes, customers: renderCustomers,
+};
+window.addEventListener('et:data-changed', () => REFRESH[store.currentPage]?.());
+
 // ---------- แถบหัวเล็กแบบ iOS ----------
 // large title เลื่อนพ้นจอ → แสดงแถบหัวเล็กเบลอด้านบน
 const titleWatcher = new IntersectionObserver(([e]) => {
   $('app').classList.toggle('is-scrolled', !e.isIntersecting && e.boundingClientRect.top < 0);
 }, { threshold: 0 });
 titleWatcher.observe($('pageTitle'));
-
-// ปุ่ม + หลบลงเมื่อเลื่อนลง (ไม่บังตัวเลขในแถว) แล้วกลับมาเมื่อเลื่อนขึ้นหรือถึงท้ายหน้า
-let lastY = scrollY;
-addEventListener('scroll', () => {
-  const y = scrollY, atEnd = innerHeight + y >= document.documentElement.scrollHeight - 80;
-  if (Math.abs(y - lastY) < 8) return;
-  $('app').classList.toggle('fab-hidden', y > lastY && y > 120 && !atEnd);
-  lastY = y;
-}, { passive: true });
 
 // ปุ่ม "เพิ่ม…" ในหน้าว่าง ทำงานเหมือนปุ่ม +
 document.addEventListener('click', e => { if (e.target.closest('[data-empty-action="add"]')) onAdd(); });

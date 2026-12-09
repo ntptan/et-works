@@ -5,7 +5,6 @@ import { store, remember, recall } from '../store.js';
 import { esc, toISODate, parseDate, thaiDate, toast, openSheet, closeSheet, confirmDialog, errText } from '../ui.js';
 import { projectOptions as projectOpts, openProject } from '../progress.js';
 import { reloadSchedule, membersOf, attendeeNames, projectName, canEditJob, shortName, timeText } from './schedule.js';
-import { renderHome } from './home.js';
 
 const WORK_TYPES = ['ประชุม (Meeting)', 'งานก่อสร้าง', 'นัดคุยกับลูกค้า', 'สำรวจหน้างาน', 'ติดตั้งระบบ',
   'PM / ซ่อมบำรุง', 'ส่งมอบงาน', 'งานเอกสาร', 'งานทั่วไป'];
@@ -196,9 +195,9 @@ async function findClashes(p, selfId) {
   return `<p>${icon('alert')} มีคนติดงานอื่นในเวลานี้</p><ul>${items}</ul><p>กด "บันทึกต่อ" ถ้าต้องการบันทึกอยู่ดี</p>`;
 }
 
+// แจ้งหน้าที่เปิดอยู่ให้โหลดข้อมูลใหม่ (app.js ฟัง event นี้)
 function afterChange() {
-  if (store.currentPage === 'schedule') reloadSchedule();
-  if (store.currentPage === 'home') renderHome();
+  window.dispatchEvent(new CustomEvent('et:data-changed'));
 }
 
 // ---------- รายละเอียดงาน ----------
