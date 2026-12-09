@@ -147,7 +147,7 @@ export async function renderQuoteEditor() {
     q = { ...data, items: data.items?.length ? data.items : [blankItem()], installments: data.installments || [] };
   }
   dirty = !!copied; // ใบที่คัดลอกมายังไม่ได้บันทึก → ออกจากหน้าแล้วถามก่อน
-  openItem = -1;
+  openItem = -1; openInst = -1;
   setLeaveGuard(() => dirty); // แก้แล้วยังไม่บันทึก → ถามก่อนออกจากหน้า
   setPageTitle(q.doc_no || 'ใบเสนอราคาใหม่', STATUS_LABEL[q.status]);
   renderEditor();
@@ -376,25 +376,45 @@ const pctText = v => (v === '' || v == null) ? '' : String(round2(toNumber(v)));
 const bahtOf = x => calcQuote(q).total * toNumber(x.percent) / 100;
 const bahtText = x => (x.percent === '' || x.percent == null) ? '' : bahtOf(x).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+let openInst = -1; // งวดที่กำลังแก้ (-1 = ย่อทุกงวด เหมือนรายการ)
+
+function instSummary(x, i) {
+  const label = String(x.label || '').trim();
+  const pct = pctText(x.percent);
+  return `<div class="q-item is-folded" data-k="${i}">
+    <button type="button" class="q-fold" data-open-inst="${i}" aria-label="แก้งวดที่ ${i + 1}">
+      <span class="q-no">${i + 1}</span>
+      <span class="q-fold-main"><b class="${label ? '' : 'muted'}">${esc(label || 'ยังไม่ใส่ชื่องวด')}</b>
+        <small data-inst-sub>${pct ? pct + '%' : 'ยังไม่ใส่ %'}${x.due ? ' · ครบ ' + esc(thaiDateShort(x.due)) : ''}</small></span>
+      <b class="q-fold-amt" data-inst-amt>${money(bahtOf(x))}</b>
+    </button>
+  </div>`;
+}
+
+function instHtml(x, i) {
+  if (i !== openInst) return instSummary(x, i);
+  return `<div class="q-item is-open" data-k="${i}">
+    <div class="q-item-top">
+      <span class="q-no">${i + 1}</span>
+      <label class="sr-only" for="qk_label_${i}">ชื่องวดที่ ${i + 1}</label>
+      <input id="qk_label_${i}" data-g="label" maxlength="100" placeholder="ชื่องวด เช่น มัดจำ" value="${esc(x.label || '')}">
+    </div>
+    <div class="q-item-nums q-inst-nums">
+      <label><span>%</span><input data-g="percent" type="text" inputmode="decimal" placeholder="0" value="${esc(pctText(x.percent))}"></label>
+      <label><span>หรือเป็นบาท</span><input data-g="baht" type="text" inputmode="decimal" placeholder="0.00" value="${esc(bahtText(x))}"></label>
+      <label class="q-inst-due"><span>ครบกำหนด (ไม่ใส่ก็ได้)</span><input data-g="due" type="date" value="${esc(x.due || '')}">
+        <small class="q-inst-date" data-due-text>${x.due ? esc(thaiDateShort(x.due)) : ''}</small></label>
+    </div>
+    <div class="q-item-foot">
+      <button type="button" class="small ghost-danger" data-remove-inst="${i}">${icon('trash')} ลบ</button>
+      <span></span>
+      <button type="button" class="small secondary" data-close-inst>เสร็จ</button>
+    </div>
+  </div>`;
+}
+
 function renderInstallments() {
-  $('qInst').innerHTML = q.installments.map((x, i) => `<div class="q-inst-row" data-k="${i}">
-      <div class="q-inst-head">
-        <span class="q-inst-no" aria-hidden="true">${i + 1}</span>
-        <label class="sr-only" for="qk_label_${i}">ชื่องวดที่ ${i + 1}</label>
-        <input id="qk_label_${i}" data-g="label" maxlength="100" placeholder="ชื่องวด เช่น มัดจำ" value="${esc(x.label || '')}">
-        <button type="button" class="icon-btn" data-remove-inst="${i}" aria-label="ลบงวดที่ ${i + 1}">${icon('close')}</button>
-      </div>
-      <div class="q-inst-amt">
-        <label class="q-unit"><input data-g="percent" type="text" inputmode="decimal" placeholder="0" aria-label="เปอร์เซ็นต์งวดที่ ${i + 1}" value="${esc(pctText(x.percent))}"><span>%</span></label>
-        <span class="q-eq" aria-hidden="true">=</span>
-        <label class="q-unit"><input data-g="baht" type="text" inputmode="decimal" placeholder="0.00" aria-label="จำนวนเงินงวดที่ ${i + 1} (บาท)" value="${esc(bahtText(x))}"><span>฿</span></label>
-      </div>
-      <div class="q-inst-due">
-        <label for="qk_due_${i}">ครบกำหนด <small>(ไม่ใส่ก็ได้)</small></label>
-        <input id="qk_due_${i}" data-g="due" type="date" value="${esc(x.due || '')}">
-      </div>
-      <small class="q-inst-date" data-due-text>${x.due ? esc(thaiDateShort(x.due)) : ''}</small>
-    </div>`).join('');
+  $('qInst').innerHTML = q.installments.map(instHtml).join('');
   renderInstSum();
 }
 
@@ -435,10 +455,13 @@ function renderInstSum() {
 
 // ยอดรวมเปลี่ยน → ช่องบาทของทุกงวดเปลี่ยนตาม (% คงเดิม)
 function refreshInstBaht() {
-  $('qInst').querySelectorAll('.q-inst-row').forEach(row => {
+  $('qInst').querySelectorAll('[data-k]').forEach(row => {
     const x = q.installments[Number(row.dataset.k)];
+    if (!x) return;
+    const amt = row.querySelector('[data-inst-amt]');
+    if (amt) amt.textContent = money(bahtOf(x));
     const baht = row.querySelector('[data-g="baht"]');
-    if (x && baht && document.activeElement !== baht) baht.value = bahtText(x);
+    if (baht && document.activeElement !== baht) baht.value = bahtText(x);
   });
 }
 
@@ -528,6 +551,7 @@ async function removeInst(i) {
     if (!ok) return;
   }
   q.installments.splice(i, 1);
+  openInst = -1;
   dirty = true; renderInstallments();
 }
 
@@ -557,14 +581,18 @@ async function onEditorClick(e) {
     // งวดใหม่ได้ % ที่ยังขาดให้เลย
     const left = 100 - q.installments.reduce((s, x) => s + toNumber(x.percent), 0);
     q.installments.push({ label: '', percent: left > 0.004 ? left : '', due: '' });
+    openInst = q.installments.length - 1;
     dirty = true; renderInstallments();
-    $('qInst').querySelector('.q-inst-row:last-child [data-g="label"]')?.focus();
+    $('qInst').querySelector('.is-open [data-g="label"]')?.focus();
     return;
   }
   if (d.removeInst !== undefined) return removeInst(Number(d.removeInst));
+  if (d.openInst !== undefined) { openInst = Number(d.openInst); renderInstallments(); $('qInst').querySelector('.is-open [data-g="label"]')?.focus(); return; }
+  if ('closeInst' in d) { openInst = -1; renderInstallments(); return; }
   if (d.preset) {
     const labels = { 2: ['มัดจำ', 'ส่งมอบงาน'], 3: ['มัดจำ', 'ติดตั้งแล้วเสร็จ', 'ส่งมอบงาน'] };
     const parts = d.preset.split(',').map(Number);
+    openInst = -1;
     q.installments = parts.map((percent, i) => ({ label: (labels[parts.length] || [])[i] || `งวดที่ ${i + 1}`, percent, due: '' }));
     dirty = true; renderInstallments(); return;
   }
