@@ -2,11 +2,12 @@
 import { sb } from '../supabase.js';
 import { icon } from '../icons.js';
 import { store, remember, recall } from '../store.js';
+import { personName } from '../people.js';
 import { esc, toISODate, parseDate, thaiDate, toast, openSheet, closeSheet, confirmDialog, errText } from '../ui.js';
 import { projectOptions as projectOpts, openProject } from '../progress.js';
 import { setTaskDone, saveErr } from './taskdone.js';
 import { mountMapPicker, mapsUrl, coordText } from '../mappicker.js';
-import { reloadSchedule, membersOf, attendeeNames, projectName, canEditJob, canDeleteJob, shortName, timeText } from './schedule.js';
+import { reloadSchedule, membersOf, attendeeNames, projectName, canEditJob, canDeleteJob, timeText } from './schedule.js';
 
 
 const hhmm = t => (t ? String(t).slice(0, 5) : '');
@@ -120,7 +121,7 @@ export async function openJobForm(job = null, { date, projectId, copyFrom, taskI
     // คนที่ไม่ได้อยู่ใน project นี้แล้ว ตัดออก
     state.people = new Set([...state.people].filter(id => members.some(m => m.user_id === id)));
     box.innerHTML = members.length ? members.map(m =>
-      `<button type="button" class="chip" data-person="${esc(m.user_id)}" aria-pressed="${state.people.has(m.user_id)}">${esc(shortName(m.email))}${m.user_id === store.user.id ? ' (ฉัน)' : ''}</button>`).join('')
+      `<button type="button" class="chip" data-person="${esc(m.user_id)}" aria-pressed="${state.people.has(m.user_id)}">${esc(personName(m.user_id, m.email))}${m.user_id === store.user.id ? ' (ฉัน)' : ''}</button>`).join('')
       : '<span class="muted">ยังไม่มีสมาชิกใน Project นี้</span>';
     if (job?.attendees && !job.attendee_ids?.length) box.insertAdjacentHTML('beforeend', `<span class="muted">เดิม: ${esc(job.attendees)}</span>`);
   }
@@ -242,7 +243,7 @@ async function findClashes(p, selfId) {
   const clashes = (data || []).filter(j => j.id !== selfId && timesOverlap(j, p));
   if (!clashes.length) return '';
   const members = await membersOf(p.project_id);
-  const nameOf = id => shortName(members.find(m => m.user_id === id)?.email);
+  const nameOf = id => personName(id, members.find(m => m.user_id === id)?.email);
   const items = clashes.slice(0, 3).map(j => {
     const who = (j.attendee_ids || []).filter(id => p.attendee_ids.includes(id)).map(nameOf).join(', ');
     return `<li><b>${esc(who)}</b> มีงาน "${esc(j.job_title)}" ${esc(timeText(j))}</li>`;

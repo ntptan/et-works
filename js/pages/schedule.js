@@ -3,6 +3,7 @@
 import { sb } from '../supabase.js';
 import { icon } from '../icons.js';
 import { store } from '../store.js';
+import { personName } from '../people.js';
 import { $, esc, toISODate, parseDate, thaiDate, toast, errText, emptyState } from '../ui.js';
 import { openJobForm, openJobDetail } from './jobform.js';
 
@@ -26,7 +27,6 @@ export const projectName = id => store.projects.find(p => p.id === id)?.name || 
 // ลบ/ย้าย Project: คนสร้างงานหรือ Admin · แก้ไข: บวกคนที่ไปงานนั้นด้วย (migration 20261220100000)
 export const canDeleteJob = j => j.created_by === store.user?.id || store.projectRoles.get(j.project_id) === 'admin';
 export const canEditJob = j => canDeleteJob(j) || (j.attendee_ids || []).includes(store.user?.id);
-export const shortName = email => (email || 'สมาชิก').split('@')[0];
 export function timeText(j) {
   if (!j.start_time) return 'ทั้งวัน';
   return j.start_time.slice(0, 5) + (j.end_time ? '–' + j.end_time.slice(0, 5) : '');
@@ -37,7 +37,7 @@ export async function membersOf(projectId) {
   if (membersCache.has(projectId)) return membersCache.get(projectId);
   const { data, error } = await sb.rpc('get_project_members', { p_project_id: projectId });
   if (error) { toast('โหลดรายชื่อสมาชิกไม่สำเร็จ: ' + errText(error), 'error'); return []; }
-  const list = (data || []).sort((a, b) => String(a.email).localeCompare(String(b.email)));
+  const list = (data || []).sort((a, b) => personName(a.user_id, a.email).localeCompare(personName(b.user_id, b.email), 'th'));
   membersCache.set(projectId, list);
   return list;
 }
@@ -47,7 +47,7 @@ export function attendeeNames(j) {
   const ids = j.attendee_ids || [];
   if (!ids.length) return j.attendees || '';
   const members = membersCache.get(j.project_id) || [];
-  return ids.map(id => shortName(members.find(m => m.user_id === id)?.email)).join(', ');
+  return ids.map(id => personName(id, members.find(m => m.user_id === id)?.email)).join(', ');
 }
 
 const addDays = (iso, n) => { const d = parseDate(iso); d.setDate(d.getDate() + n); return toISODate(d); };

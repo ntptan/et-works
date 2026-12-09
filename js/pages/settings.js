@@ -3,6 +3,8 @@
 import { sb } from '../supabase.js';
 import { icon } from '../icons.js';
 import { store, remember, recall } from '../store.js';
+import { personName, hasMyName, myName } from '../people.js';
+import { openNameEditor } from '../welcome.js';
 import { $, esc, money, toast, openSheet, closeSheet, confirmDialog, formSheet, errText } from '../ui.js';
 import { createProject, editProject, deleteProject } from './projects.js';
 import { resetScheduleCache } from './schedule.js';
@@ -77,11 +79,11 @@ async function loadMembers() {
   const { data, error } = await sb.rpc('get_project_members', { p_project_id: projectId });
   if (token !== memberToken) return;
   if (error) { host.innerHTML = `<div class="empty">โหลดรายชื่อสมาชิกไม่สำเร็จ: ${esc(errText(error))}</div>`; return; }
-  members = (data || []).sort((a, b) => (a.role === b.role ? String(a.email).localeCompare(String(b.email)) : a.role === 'admin' ? -1 : 1));
+  members = (data || []).sort((a, b) => (a.role === b.role ? personName(a.user_id, a.email).localeCompare(personName(b.user_id, b.email), 'th') : a.role === 'admin' ? -1 : 1));
   const admins = members.filter(m => m.role === 'admin').length;
   host.innerHTML = `<p class="muted small-note left">${members.length} คน · Admin ${admins} คน</p>` + members.map(m => `
     <button type="button" class="list-row" data-user="${esc(m.user_id)}">
-      <span class="pm-info"><b>${esc(m.email)}${m.user_id === store.user.id ? ' (ฉัน)' : ''}</b></span>
+      <span class="pm-info"><b>${esc(personName(m.user_id, m.email))}${m.user_id === store.user.id ? ' (ฉัน)' : ''}</b><span class="muted">${esc(m.email)}</span></span>
       <span class="role-badge role-${m.role === 'admin' ? 'admin' : 'member'}">${ROLE_TH[m.role] || esc(m.role)}</span>
     </button>`).join('');
 }
@@ -98,7 +100,7 @@ function openMemberActions(m) {
     <div class="sheet-actions">
       <button type="button" class="secondary" data-remove${locked ? ' disabled' : ''}>เอาออกจาก Project</button>
       <button type="button" data-role${locked ? ' disabled' : ''}>เปลี่ยนเป็น ${ROLE_TH[other]}</button>
-    </div>`, { title: m.email });
+    </div>`, { title: personName(m.user_id, m.email) });
   sheet.querySelector('[data-role]').onclick = () => changeRole(projectId, m, other);
   sheet.querySelector('[data-remove]').onclick = () => removeMember(projectId, m);
 }
@@ -324,6 +326,9 @@ function bind() {
   onInstallChange(() => { if (store.currentPage === 'settings') renderInstall(); });
   $('prefBox').addEventListener('change', onPrefChange);
   $('changePwBtn').onclick = () => openNewPassword();
+  $('editNameBtn').onclick = () => openNameEditor(hasMyName() ? myName() : '');
+  // เปลี่ยนชื่อเล่นแล้ว: รายชื่อสมาชิกที่เปิดอยู่ใช้ชื่อใหม่
+  window.addEventListener('et:names-changed', () => { if (store.currentPage === 'settings') loadMembers(); });
   $('newProjectBtn').onclick = createProject;
   $('settingsProjectList').onclick = e => {
     const row = e.target.closest('[data-project]');

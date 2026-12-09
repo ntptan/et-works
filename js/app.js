@@ -19,6 +19,8 @@ import { openCreateMenu } from './pages/create.js';
 import { thaiDate, toISODate } from './ui.js';
 import { initPwa } from './pwa.js';
 import { detachDeviceOnLogout } from './push.js';
+import { loadNames, myName } from './people.js';
+import { maybeWelcome } from './welcome.js';
 
 let mode = 'login';
 let loadedUserId = null;
@@ -259,7 +261,10 @@ function renderAuth() {
   $('auth').classList.toggle('hidden', !!u);
   $('app').classList.toggle('hidden', !u);
   const email = u?.email || '';
-  const initial = email ? email[0] : '';
+  const name = u ? myName() : '';
+  // อักษรแรกของชื่อ (ข้ามสระหน้า เ แ โ ใ ไ เช่น "เอก" → อ)
+  const initial = name.replace(/^[เแโใไ]/, '').slice(0, 1).toUpperCase();
+  $('userName').textContent = name;
   $('userEmail').textContent = email;
   $('avatarBtn').textContent = initial;
   $('settingsAvatar').textContent = initial;
@@ -274,8 +279,10 @@ async function syncSignedInUser(nextUser) {
   if (loadedUserId === id || loadingUserId === id) return;
   loadingUserId = id;
   try {
-    await loadProjects();
+    await Promise.all([loadProjects(), loadNames()]);
+    renderAuth();
     loadedUserId = id;
+    maybeWelcome(); // ครั้งแรก: ตั้งชื่อเล่น + ชวนเปิดแจ้งเตือน (ไม่รอ)
   } finally {
     if (loadingUserId === id) loadingUserId = null;
   }
@@ -364,6 +371,8 @@ const REFRESH = {
   receivables: renderReceivablesPage, schedule: reloadSchedule, quotes: renderQuotes, customers: renderCustomers,
 };
 window.addEventListener('et:data-changed', () => REFRESH[store.currentPage]?.());
+// เปลี่ยนชื่อเล่นแล้ว: อัปเดตหัวบัญชี และหน้าที่เปิดอยู่
+window.addEventListener('et:names-changed', () => { renderAuth(); REFRESH[store.currentPage]?.(); });
 
 // ---------- แถบหัวเล็กแบบ iOS ----------
 // large title เลื่อนพ้นจอ → แสดงแถบหัวเล็กเบลอด้านบน

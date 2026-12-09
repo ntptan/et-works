@@ -1476,3 +1476,15 @@ button.link-btn.danger-link { color: var(--danger, #C62828); }
 .map-help a { color: var(--brand); font-weight: 600; }
 .loc-none { color: var(--muted); font-weight: 400; font-size: var(--fs-sm); }
 .job-detail .map-link + small { display: block; margin-top: 2px; font-size: var(--fs-xs); }
+
+/* ---------- ชื่อเล่น + หน้าต้อนรับ (js/people.js, js/welcome.js) ---------- */
+.account-who { display: grid; gap: 2px; min-width: 0; }
+.account-who b { font-size: var(--fs-lg, 18px); color: var(--ink); }
+.account-who small { font-weight: 400; overflow-wrap: anywhere; }
+.account-card .btn-row #editNameBtn { grid-column: 1 / -1; }
+.pm-info .muted { display: block; font-weight: 400; font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.welcome-push { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin: 4px 0; }
+.welcome-push b { display: inline-flex; align-items: center; gap: 6px; }
+.welcome-push b .ic { width: 18px; height: 18px; }
+.welcome-ios { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: var(--surface-2); font-size: var(--fs-sm); color: var(--ink); }
+.welcome-ios ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 4px; }

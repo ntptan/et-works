@@ -2,6 +2,7 @@
 import { sb } from '../supabase.js';
 import { typeLabel } from '../txtype.js';
 import { store, remember, recall } from '../store.js';
+import { personName } from '../people.js';
 import { $, esc, money, thaiDateShort, toISODate, errText } from '../ui.js';
 
 const PAGE = 50;
@@ -12,7 +13,6 @@ let token = 0;
 const TABLES = { transactions: 'รายการเงิน', work_schedules: 'งาน', project_members: 'สมาชิก', projects: 'Project',
   project_tasks: 'ขั้นตอนงาน', receivables: 'เงินค้างรับ', quotations: 'ใบเสนอราคา' };
 const VERBS = { insert: 'เพิ่ม', update: 'แก้', delete: 'ลบ' };
-const short = email => (email || '').split('@')[0];
 const projectName = id => store.projects.find(p => p.id === id)?.name || 'Project ที่ถูกลบ';
 const dateOf = iso => thaiDateShort(toISODate(new Date(iso)));
 const timeOf = iso => new Date(iso).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
@@ -30,7 +30,7 @@ const FIELDS = {
   job_title: ['ชื่องาน'], work_type: ['ประเภทงาน'], work_site: ['สถานที่'],
   work_date: ['วันที่', v => thaiDateShort(v)],
   start_time: ['เวลาเริ่ม', v => String(v).slice(0, 5)], end_time: ['เวลาสิ้นสุด', v => String(v).slice(0, 5)],
-  attendee_ids: ['คนไปหน้างาน', v => (v || []).map(id => short(names.get(id)) || 'สมาชิก').join(', ') || 'ไม่มี'],
+  attendee_ids: ['คนไปหน้างาน', v => (v || []).map(id => personName(id, names.get(id))).join(', ') || 'ไม่มี'],
   attendees: ['คนไปหน้างาน (เดิม)'],
   role: ['สิทธิ์', v => (v === 'admin' ? 'Admin' : 'Member')],
   name: ['ชื่อ'], budget: ['งบ', v => money(v)],
@@ -48,7 +48,7 @@ function subject(r) {
   if (r.table_name === 'project_tasks') return `"${d.title || 'ขั้นตอน'}"`;
   if (r.table_name === 'receivables') return `"${d.description || ''}" ${money(d.amount)}`;
   if (r.table_name === 'quotations') return `${d.doc_no || ''} ${d.title || ''} ${d.total != null ? money(d.total) : ''}`.trim();
-  if (r.table_name === 'project_members') return short(names.get(d.user_id)) || 'ผู้ใช้';
+  if (r.table_name === 'project_members') return d.user_id ? personName(d.user_id, names.get(d.user_id)) : 'ผู้ใช้';
   return `"${d.name || ''}"`;
 }
 
@@ -60,7 +60,7 @@ function changes(r) {
 }
 
 function rowHtml(r) {
-  const who = r.actor_email ? short(r.actor_email) : 'ระบบ';
+  const who = r.actor_id || r.actor_email ? personName(r.actor_id, r.actor_email) : 'ระบบ';
   const diff = changes(r);
   return `<li class="audit-row is-${esc(r.action)}">
     <span class="audit-text"><b>${esc(who)}</b> ${VERBS[r.action]}${esc(TABLES[r.table_name] || r.table_name)} ${esc(subject(r))}</span>

@@ -2,6 +2,7 @@
 import { sb } from '../supabase.js';
 import { icon } from '../icons.js';
 import { store, remember, recall } from '../store.js';
+import { personName } from '../people.js';
 import { $, esc, money, signedMoney, thaiDate, thaiDateShort, toISODate, toast, openSheet, closeSheet, confirmDialog, errText } from '../ui.js';
 import { navigate } from '../router.js';
 import { refreshProjects, setPageTitle } from '../app.js';
@@ -27,7 +28,6 @@ let token = 0;
 
 const project = () => store.projects.find(p => p.id === pid);
 const isAdmin = () => store.projectRoles.get(pid) === 'admin';
-const short = email => (email || '').split('@')[0];
 const shortDate = iso => thaiDateShort(toISODate(new Date(iso)));
 
 export const currentProjectId = () => pid;
@@ -98,7 +98,7 @@ async function loadTasks() {
     renderHero();
     return;
   }
-  names = new Map((members.data || []).map(x => [x.user_id, short(x.email)]));
+  names = new Map((members.data || []).map(x => [x.user_id, personName(x.user_id, x.email)]));
   tasks = data || [];
   // งานที่ผูกขั้นตอน (ถ้ายังไม่รัน migration 20261219100000 จะ error → ข้ามไป ไม่ขวางหน้า)
   taskJobs = new Map();

@@ -2,6 +2,7 @@
 import { sb } from '../supabase.js';
 import { icon } from '../icons.js';
 import { store } from '../store.js';
+import { personName, myName } from '../people.js';
 import { $, esc, money, signedMoney, toISODate, errText, skeletonRows } from '../ui.js';
 import { showPage } from '../app.js';
 import { goToDate } from './schedule.js';
@@ -122,7 +123,7 @@ async function memberEmails(projectIds) {
 
 function attendeeText(j, emails) {
   const ids = j.attendee_ids || [];
-  if (ids.length) return ids.map(id => (emails.get(id) || 'สมาชิก').split('@')[0]).join(', ');
+  if (ids.length) return ids.map(id => personName(id, emails.get(id))).join(', ');
   return j.attendees || ''; // งานเก่าที่เก็บเป็นข้อความ
 }
 
@@ -157,7 +158,7 @@ async function renderJobs() {
   host.querySelectorAll('[data-project]').forEach(el => el.onclick = () => openHomeSchedule(el.dataset.date));
   if (!store.isAdmin) {
     const n = day => jobs.filter(j => j.work_date === day).length;
-    const name = (store.user.email || '').split('@')[0];
+    const name = myName();
     $('todayFocus').innerHTML = `<div class="focus-ok is-plain">${icon('cal')}<span><b>สวัสดี ${esc(name)} · วันนี้มี ${n(today)} งาน</b><small>พรุ่งนี้ ${n(tomorrow)} งาน · แตะงานเพื่อดูในตารางงาน</small></span></div>`;
   }
 }
