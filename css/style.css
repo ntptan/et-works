@@ -1593,3 +1593,13 @@ button.chain-step:active { background: var(--press); }
 .pdf-host { position: fixed; left: -10000px; top: 0; width: 794px; pointer-events: none; z-index: -1; }
 .pdf-host .doc-paper { width: 794px; }
 #docShare span { pointer-events: none; }
+
+/* ใบเสนอราคา: รายการที่เคยใช้ + คัดลอกใบเก่า */
+.q-suggest { scroll-margin-bottom: calc(var(--nav-h) + var(--safe-b) + 96px); display: grid; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.q-suggest[hidden] { display: none; }
+.q-suggest-head { padding: 6px 12px 2px; color: var(--muted); font-size: var(--fs-xs); }
+.q-suggest button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: var(--tap); padding: 6px 12px; background: none; border: 0; border-top: .5px solid var(--line); border-radius: 0; color: var(--ink); text-align: left; font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.q-suggest button:active { background: var(--press); }
+.q-suggest button span { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
+.q-suggest button small { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.q-copy-btn { justify-self: center; display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); }

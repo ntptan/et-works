@@ -3,7 +3,7 @@
 import { sb } from '../supabase.js';
 import { icon } from '../icons.js';
 import { store } from '../store.js';
-import { $, esc, money, thaiDateShort, toast, confirmDialog, errText, emptyState, skeletonRows } from '../ui.js';
+import { $, esc, money, thaiDateShort, toast, confirmDialog, errText, emptyState, skeletonRows, openSheet, closeSheet } from '../ui.js';
 import { navigate, setLeaveGuard } from '../router.js';
 import { setPageTitle, refreshProjects } from '../app.js';
 import { projectOptions, todayISO, openProject } from '../progress.js';
@@ -120,8 +120,14 @@ export async function renderQuoteEditor() {
   const id = decodeURIComponent((hash.match(/[?&]id=([^&]+)/) || [])[1] || 'new');
   const param = k => decodeURIComponent((hash.match(new RegExp('[?&]' + k + '=([^&]+)')) || [])[1] || '');
   area.innerHTML = '<div class="card"><p class="muted">กำลังโหลด…</p></div>';
-  const cust = await loadCustomers();
+  const fromId = param('from');
+  const [cust, src] = await Promise.all([
+    loadCustomers(),
+    id === 'new' && fromId ? sb.from('quotations').select('*').eq('id', fromId).maybeSingle() : Promise.resolve({ data: null }),
+    loadPastItems(),
+  ]);
   customers = cust.rows;
+  let copied = null;
   if (id === 'new') {
     const today = todayISO();
     const project = adminProjects().find(p => p.id === param('project'));
@@ -130,6 +136,8 @@ export async function renderQuoteEditor() {
       project_id: project?.id || null, issue_date: today, valid_until: plusDays(today, 30),
       items: [blankItem()], discount: 0, vat_rate: 7, installments: [], status: 'draft', note: '',
     };
+    if (src.data) { copied = src.data; Object.assign(q, copyFrom(src.data, q)); }
+    else if (fromId) toast('ไม่พบใบเสนอราคาที่จะคัดลอก', 'error');
   } else {
     const { data, error } = await sb.from('quotations').select('*').eq('id', id).maybeSingle();
     if (error || !data) {
@@ -138,11 +146,92 @@ export async function renderQuoteEditor() {
     }
     q = { ...data, items: data.items?.length ? data.items : [blankItem()], installments: data.installments || [] };
   }
-  dirty = false;
+  dirty = !!copied; // ใบที่คัดลอกมายังไม่ได้บันทึก → ออกจากหน้าแล้วถามก่อน
   openItem = -1;
   setLeaveGuard(() => dirty); // แก้แล้วยังไม่บันทึก → ถามก่อนออกจากหน้า
   setPageTitle(q.doc_no || 'ใบเสนอราคาใหม่', STATUS_LABEL[q.status]);
   renderEditor();
+  if (copied) toast(`คัดลอกจาก ${copied.doc_no || 'ใบเดิม'} แล้ว — แก้ไขแล้วกดบันทึก`, 'success');
+}
+
+// ---------- คัดลอกใบเก่า ----------
+// เอารายการ ส่วนลด VAT งวด (ไม่เอาวันครบกำหนด) และหมายเหตุ · ลูกค้าใช้ที่เลือกไว้แล้ว ถ้ายังไม่เลือกใช้ของใบเดิม
+function copyFrom(src, cur) {
+  return {
+    title: src.title || cur.title,
+    customer_id: cur.customer_id || src.customer_id || null,
+    items: (src.items || []).length ? src.items.map(it => ({ desc: it.desc || '', qty: it.qty ?? 1, unit: it.unit || '', price: it.price ?? '' })) : [blankItem()],
+    discount: src.discount || 0,
+    vat_rate: src.vat_rate ?? 7,
+    installments: (src.installments || []).map(x => ({ label: x.label || '', percent: x.percent ?? '', due: '' })),
+    note: src.note || '',
+  };
+}
+
+// เลือกใบเก่าที่จะคัดลอก
+async function pickQuoteToCopy() {
+  const [{ data, error }, cust] = await Promise.all([
+    sb.from('quotations').select('id,doc_no,title,customer_id,issue_date,total,items').order('created_at', { ascending: false }).limit(100),
+    loadCustomers(),
+  ]);
+  if (error) return toast(failText(error, 'โหลดใบเสนอราคาไม่สำเร็จ: '), 'error');
+  const names = new Map(cust.rows.map(c => [c.id, c.name]));
+  const rows = (data || []).filter(x => x.id !== q.id);
+  const sheet = openSheet(rows.length
+    ? `<div class="pick-list">${rows.map(x => `<button type="button" class="pick-row" data-copy-from="${esc(x.id)}">
+        <span class="q-main"><b>${esc(x.title || names.get(x.customer_id) || 'ใบเสนอราคา')}</b>
+          <small>${esc([x.doc_no, names.get(x.customer_id), (x.items || []).length + ' รายการ', thaiDateShort(x.issue_date)].filter(Boolean).join(' · '))}</small></span>
+        <b class="pick-amt">${money(x.total)}</b></button>`).join('')}</div>`
+    : '<p class="muted">ยังไม่มีใบเสนอราคาเก่าให้คัดลอก</p>', { title: 'คัดลอกจากใบเสนอราคาเก่า' });
+  sheet.querySelector('.pick-list')?.addEventListener('click', e => {
+    const b = e.target.closest('[data-copy-from]');
+    if (!b) return;
+    const cust = q.id ? '' : (q.customer_id || '');
+    closeSheet();
+    setTimeout(() => {
+      location.hash = '#/quote?id=new&from=' + encodeURIComponent(b.dataset.copyFrom) + (cust ? '&customer=' + encodeURIComponent(cust) : '');
+    }, 150);
+  });
+}
+
+// ---------- จำรายการที่เคยใช้ (ชื่อ หน่วย ราคาล่าสุด) ----------
+let pastItems = [];
+async function loadPastItems() {
+  const { data, error } = await sb.from('quotations').select('items,issue_date,created_at').order('created_at', { ascending: false }).limit(300);
+  if (error) return; // ไม่มีประวัติก็ยังใช้ฟอร์มได้
+  const seen = new Map();
+  for (const row of data || []) {
+    for (const it of row.items || []) {
+      const desc = String(it.desc || '').trim();
+      const key = desc.toLowerCase();
+      if (!desc || seen.has(key)) continue; // เอาใบล่าสุด (เรียงใหม่ → เก่าแล้ว)
+      seen.set(key, { desc, key, unit: it.unit || '', price: it.price ?? '', date: row.issue_date });
+    }
+  }
+  pastItems = [...seen.values()];
+}
+
+export function suggestItems(text, list = pastItems, max = 5) {
+  const t = String(text || '').trim().toLowerCase();
+  if (!t) return [];
+  const words = t.split(/\s+/);
+  return list
+    .filter(x => x.key !== t && words.every(w => x.key.includes(w)))
+    .sort((a, b) => Number(b.key.startsWith(t)) - Number(a.key.startsWith(t)))
+    .slice(0, max);
+}
+
+function renderSuggest(itemEl, text) {
+  const box = itemEl?.querySelector('.q-suggest');
+  if (!box) return;
+  const list = suggestItems(text);
+  box._list = list;
+  const wasHidden = box.hidden;
+  box.hidden = !list.length;
+  box.innerHTML = list.length ? `<small class="q-suggest-head">เคยใช้ — แตะเพื่อใส่ชื่อ หน่วย ราคา</small>${list.map((x, i) => `<button type="button" data-suggest="${i}">
+    <span>${esc(x.desc)}</span><small>${esc(x.unit || '-')} · ${money(Number(x.price) || 0)}</small></button>`).join('')}` : '';
+  // เพิ่งโผล่ → เลื่อนให้เห็น (ไม่ให้แถบบันทึกด้านล่างบัง)
+  if (wasHidden && list.length) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 
 function renderEditor() {
@@ -174,6 +263,7 @@ function renderEditor() {
         <div class="section-head"><h2>รายการ</h2><span class="muted" id="qItemCount"></span></div>
         <div id="qItems" class="q-items"></div>
         <button type="button" class="secondary block" data-add-item>+ เพิ่มรายการ</button>
+        ${q.id ? '' : `<button type="button" class="link-btn q-copy-btn" data-copy-quote>${icon('copy')} คัดลอกรายการจากใบเสนอราคาเก่า</button>`}
       </div>
 
       <div class="card q-card">
@@ -207,7 +297,8 @@ function renderEditor() {
         <button type="submit">บันทึก</button>
       </div>
       <div class="q-actions">
-        <button type="button" class="secondary block" data-print>${icon('print')} ดู / พิมพ์ PDF</button>
+        <button type="button" class="secondary block" data-print>${icon('print')} ดู / แชร์ PDF</button>
+        ${q.id ? `<a class="button secondary block" href="#/quote?id=new&from=${esc(q.id)}">${icon('copy')} คัดลอกเป็นใบใหม่</a>` : ''}
         ${q.id && !locked ? `<div class="btn-row two">
           ${q.status === 'draft' ? '<button type="button" class="secondary" data-status="sent">ส่งให้ลูกค้าแล้ว</button>' : '<button type="button" class="secondary" data-status="rejected">ลูกค้าไม่ตกลง</button>'}
           <button type="button" class="accept-btn" data-accept>ลูกค้าตกลง</button>
@@ -259,8 +350,9 @@ function itemHtml(it, i) {
     <div class="q-item-top">
       <span class="q-no">${i + 1}</span>
       <label class="sr-only" for="qi_desc_${i}">รายการที่ ${i + 1}</label>
-      <textarea id="qi_desc_${i}" data-f="desc" rows="1" maxlength="300" placeholder="ชื่อรายการ เช่น แผงโซลาร์ 550W">${esc(it.desc)}</textarea>
+      <textarea id="qi_desc_${i}" data-f="desc" rows="1" maxlength="300" placeholder="ชื่อรายการ เช่น แผงโซลาร์ 550W" autocomplete="off">${esc(it.desc)}</textarea>
     </div>
+    <div class="q-suggest" role="listbox" aria-label="รายการที่เคยใช้" hidden></div>
     <div class="q-item-nums">
       <label><span>จำนวน</span><input data-f="qty" type="text" inputmode="decimal" value="${esc(String(it.qty ?? ''))}"></label>
       <label><span>หน่วย</span><input data-f="unit" maxlength="20" value="${esc(it.unit || '')}"></label>
@@ -321,7 +413,7 @@ function bindEditor() {
     if (item && el.dataset.f) {
       const it = q.items[Number(item.dataset.i)];
       it[el.dataset.f] = el.value;
-      if (el.dataset.f === 'desc') autoGrow(el);
+      if (el.dataset.f === 'desc') { autoGrow(el); renderSuggest(item, el.value); }
       if (el.dataset.f === 'qty' || el.dataset.f === 'price') {
         item.querySelector('[data-line]').textContent = money(toNumber(it.qty) * toNumber(it.price));
         renderTotals();
@@ -396,6 +488,17 @@ async function onEditorClick(e) {
   const b = e.target.closest('button');
   if (!b || b.type === 'submit') return;
   const d = b.dataset;
+  if (d.suggest !== undefined) {
+    const box = b.closest('.q-suggest');
+    const x = box?._list?.[Number(d.suggest)];
+    const it = q.items[openItem];
+    if (!x || !it) return;
+    Object.assign(it, { desc: x.desc, unit: x.unit, price: x.price });
+    dirty = true; renderItems(); renderTotals();
+    $('qItems').querySelector('.q-item.is-open [data-f="qty"]')?.focus();
+    return;
+  }
+  if ('copyQuote' in d) return pickQuoteToCopy();
   if ('addItem' in d) { q.items.push(blankItem()); openItem = q.items.length - 1; dirty = true; renderItems(); renderTotals(); focusItem(); return; }
   if (d.openItem !== undefined) { openItem = Number(d.openItem); renderItems(); focusItem(); return; }
   if ('closeItem' in d) { openItem = -1; renderItems(); return; }
