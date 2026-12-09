@@ -11,6 +11,7 @@ import { selectedDate } from './schedule.js';
 import { todayISO, isDone } from '../progress.js';
 import { pickInvoice, pickReceipt } from './doclists.js';
 import { addCustomerAndOpen } from './customers.js';
+import { createProject } from './projects.js';
 import { openPriceRefForm } from './priceref.js';
 
 const isAdminOf = id => store.projectRoles.get(id) === 'admin';
@@ -18,7 +19,8 @@ const isAdminOf = id => store.projectRoles.get(id) === 'admin';
 // รายการในเมนู แบ่งเป็นกลุ่ม: [key, ไอคอน, ชื่อ, ต้องเป็น Admin]
 const GROUPS = [
   ['งาน', [
-    ['job', 'cal', 'นัดงาน', false],
+    ['job', 'cal', 'เพิ่มตารางงาน', false],
+    ['project', 'folder', 'สร้าง Project', true],
     ['steps', 'steps', 'เพิ่มขั้นตอน', true],
   ]],
   ['เงิน', [
@@ -43,7 +45,7 @@ export function openCreateMenu() {
   const pid = store.currentPage === 'project' ? currentProjectId() : null;
   const project = pid && store.projects.find(p => p.id === pid);
   const canAdmin = pid ? isAdminOf(pid) : store.isAdmin;
-  const groups = GROUPS.map(([name, items]) => [name, items.filter(([, , , admin]) => !admin || canAdmin)]).filter(([, items]) => items.length);
+  const groups = GROUPS.map(([name, items]) => [name, items.filter(([key, , , admin]) => (!admin || canAdmin) && !(key === 'project' && pid))]).filter(([, items]) => items.length);
   const sheet = openSheet(`
     ${project ? `<p class="create-for">ใน Project <b>${esc(project.name)}</b></p>` : ''}
     <div class="create-groups">${groups.map(([name, items]) => `
@@ -69,6 +71,7 @@ function run(key, pid) {
   if (key === 'invoice') return go(pickInvoice);
   if (key === 'receipt') return go(pickReceipt);
   if (key === 'customer') return go(addCustomerAndOpen);
+  if (key === 'project') return go(createProject);
   if (key === 'priceRef') return go(() => openPriceRefForm());
   if (key === 'prices') { location.hash = '#/prices'; return; }
   if (key === 'steps') {

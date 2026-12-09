@@ -1177,7 +1177,7 @@ button.card:active:not(:disabled), a.card:active { transform: scale(.99); opacit
 .action-ic .ic { width: 22px; height: 22px; }
 .action-ic.is-expense { background: color-mix(in srgb, var(--expense) 13%, transparent); color: var(--expense); }
 .action-ic.is-income { background: color-mix(in srgb, var(--income) 14%, transparent); color: var(--income); }
-.action-ic.is-job, .action-ic.is-steps { background: var(--brand-soft); color: var(--brand); }
+.action-ic.is-job, .action-ic.is-steps, .action-ic.is-project { background: var(--brand-soft); color: var(--brand); }
 .action-ic.is-recv, .action-ic.is-quote { background: var(--action-soft); color: var(--warn); }
 .action-item.is-danger .action-ic { background: var(--danger-soft); color: var(--danger); }
 .action-text { display: grid; min-width: 0; }

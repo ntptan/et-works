@@ -94,7 +94,7 @@ function renderRoute(name) {
   if (r.back) $('backBtn').href = '#/' + r.back;
   $('topMore').classList.add('hidden');   // หน้า Project เปิดเอง
   $('app').dataset.page = name;
-  $('fabAdd').setAttribute('aria-label', name === 'schedule' || !store.isAdmin ? 'เพิ่มงาน' : 'สร้างใหม่');
+  $('fabAdd').setAttribute('aria-label', !store.isAdmin ? 'เพิ่มงาน' : 'สร้างใหม่');
   window.scrollTo(0, 0);
   if (name === 'home') renderHome();
   if (name === 'projects') renderProjectList();
@@ -119,7 +119,8 @@ function renderRoute(name) {
 
 // ปุ่ม + : หน้าตารางงาน (หรือ member) = เพิ่มงานทันที, หน้าอื่น = เมนูสร้างใหม่
 async function onAdd() {
-  if (store.currentPage === 'schedule' || !store.isAdmin) {
+  // member มีแค่เพิ่มงาน → เปิดฟอร์มเลย · admin ได้เมนูสร้างใหม่เหมือนกันทุกหน้า
+  if (!store.isAdmin) {
     if (store.currentPage === 'project') return openCreateMenu();
     if (store.currentPage !== 'schedule') navigate('schedule');
     openNewJob();
