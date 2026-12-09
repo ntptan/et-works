@@ -147,14 +147,20 @@ function bindCards(host, list) {
   };
 }
 
+const thaiDayMonth = iso => parseDate(iso).toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+
 function renderDay() {
   const list = jobs.filter(j => j.work_date === selected);
   $('selectedTitle').textContent = thaiDate(selected);
   $('dayCount').textContent = list.length + ' งาน';
   $('dayJobs').innerHTML = list.length ? list.map(j => jobCard(j)).join('')
     : (selected === toISODate(new Date())
-      ? emptyState('ไม่มีงานวันนี้', 'add', 'เพิ่มงานวันนี้')
-      : emptyState('ไม่มีงานในวันที่เลือก', 'add', 'เพิ่มงานวันที่ ' + Number(selected.slice(8))));
+      ? emptyState('ไม่มีงานวันนี้')
+      : emptyState('ไม่มีงานในวันที่เลือก'));
+  // ปุ่มใหญ่ใต้รายการ (แบบเดียวกับ "สร้าง Project") — เพิ่มงานในวันที่เลือก
+  const add = $('schedAdd');
+  add.hidden = false;
+  add.textContent = selected === toISODate(new Date()) ? 'เพิ่มตารางงานวันนี้' : 'เพิ่มตารางงาน ' + thaiDayMonth(selected);
   bindCards($('dayJobs'), list);
 }
 
@@ -179,6 +185,7 @@ function renderNoProjects() {
     '<button type="button" class="small" data-action="createProject">สร้าง Project แรก</button></div>';
   $('dayJobs').innerHTML = '';
   $('myJobs').innerHTML = '';
+  $('schedAdd').hidden = true;
 }
 
 // ---------- ตัวกรอง / ตัวเลือก ----------
@@ -225,6 +232,7 @@ export async function initSchedule() {
     ready = true;
     $('calPrev').onclick = () => shift(-1);
     $('calNext').onclick = () => shift(1);
+    $('schedAdd').onclick = openNewJob;
     $('calToday').onclick = () => { selected = toISODate(new Date()); reloadSchedule(); };
     $('sProject').onchange = e => { filterProject = e.target.value; reloadSchedule(); };
     document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => setView(b.dataset.view));

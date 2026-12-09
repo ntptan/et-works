@@ -1762,3 +1762,6 @@ a.cust-row { text-decoration: none; }
 .pb-hist-top .pb-edit svg { width: 14px; height: 14px; }
 .pb-add { margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; }
 .pb-side .pb-cost { color: var(--muted); font-weight: 600; }
+/* ปุ่มเพิ่มตารางงานใต้รายการงานของวันที่เลือก (แบบเดียวกับ สร้าง Project) */
+.sched-add { margin: 12px 0 8px; }
+.sched-add[hidden] { display: none; }
