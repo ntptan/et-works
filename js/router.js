@@ -36,6 +36,7 @@ export const ROUTES = {
   report: { area: 'dashboardArea', title: 'เงิน', admin: true, group: 'money' },
   quote: { area: 'quoteArea', title: 'ใบเสนอราคา', admin: true, group: 'money', back: 'quotes' },   // #/quote?id=... | ?new
   customers: { area: 'customersArea', title: 'ลูกค้า', admin: true, group: 'money', back: 'quotes' },
+  customer: { area: 'customerArea', title: 'ลูกค้า', admin: true, group: 'money', back: 'customers' },   // #/customer?id=...
   doc: { area: 'docArea', title: 'เอกสาร', admin: true, group: 'money', back: 'quotes' },   // #/doc?quote=... | ?invoice=...
   settings: { area: 'settingsArea', title: 'ตั้งค่า', admin: false },
 };

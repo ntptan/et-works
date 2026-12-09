@@ -9,7 +9,7 @@ import { setPageTitle, refreshProjects } from '../app.js';
 import { projectOptions, todayISO, openProject } from '../progress.js';
 import { loadCustomers, openCustomerForm } from './customers.js';
 import { loadChain, chainHtml, handleChainClick } from './docchain.js';
-import { invoiceTools, receiptTools, renderInvoiceList, renderReceiptList, pickInvoice, pickReceipt } from './doclists.js';
+import { invoiceTools, receiptTools, renderInvoiceList, renderReceiptList, drawInvoiceList, drawReceiptList, pickInvoice, pickReceipt, matchDoc } from './doclists.js';
 
 export const STATUS_LABEL = { draft: 'ร่าง', sent: 'ส่งแล้ว', accepted: 'ลูกค้าตกลง', rejected: 'ไม่ผ่าน' };
 const FILTERS = [['all', 'ทั้งหมด'], ['draft', 'ร่าง'], ['sent', 'ส่งแล้ว'], ['accepted', 'ตกลง'], ['rejected', 'ไม่ผ่าน']];
@@ -37,6 +37,7 @@ let listBound = false;
 
 // ชนิดเอกสารที่เลือกอยู่ (จำไว้ตอนกลับมาหน้านี้)
 let docKind = 'quote';
+let docQuery = '';   // คำค้นในหน้าเอกสาร (ใช้ร่วมทั้ง 3 ชนิด)
 const DOC_KINDS = [['quote', 'ใบเสนอราคา'], ['invoice', 'ใบแจ้งหนี้'], ['receipt', 'ใบเสร็จ']];
 
 export async function renderQuotes() {
@@ -46,6 +47,10 @@ export async function renderQuotes() {
     area.innerHTML = `
       <div id="docKind" class="segmented doc-kinds" role="radiogroup" aria-label="ชนิดเอกสาร">${DOC_KINDS.map(([k, l]) =>
         `<button type="button" role="radio" data-dk="${k}" aria-checked="${k === docKind}">${l}</button>`).join('')}</div>
+      <div class="doc-search">
+        <label class="sr-only" for="docSearch">ค้นหาเอกสาร</label>
+        <input id="docSearch" type="search" placeholder="ค้นหาเลขที่ ลูกค้า งาน ยอดเงิน" autocomplete="off" enterkeyhint="search">
+      </div>
       <div id="docTools" class="card list-tools"></div>
       <div id="qList"></div>`;
     $('docKind').onclick = e => {
@@ -54,6 +59,13 @@ export async function renderQuotes() {
       docKind = b.dataset.dk;
       $('docKind').querySelectorAll('[data-dk]').forEach(x => x.setAttribute('aria-checked', String(x === b)));
       renderQuotes();
+    };
+    $('docSearch').oninput = e => {
+      docQuery = e.target.value.trim();
+      const host = $('qList');
+      if (docKind === 'invoice') drawInvoiceList(host, docQuery);
+      else if (docKind === 'receipt') drawReceiptList(host, docQuery);
+      else renderList();
     };
     $('docTools').onclick = e => {
       const b = e.target.closest('button');
@@ -69,8 +81,8 @@ export async function renderQuotes() {
   }
   const tools = $('docTools');
   const host = $('qList');
-  if (docKind === 'invoice') { tools.innerHTML = invoiceTools(); return renderInvoiceList(host); }
-  if (docKind === 'receipt') { tools.innerHTML = receiptTools(); return renderReceiptList(host); }
+  if (docKind === 'invoice') { tools.innerHTML = invoiceTools(); return renderInvoiceList(host, docQuery); }
+  if (docKind === 'receipt') { tools.innerHTML = receiptTools(); return renderReceiptList(host, docQuery); }
   tools.innerHTML = `
     <div class="btn-row two">
       <a class="button" href="#/quote?id=new">${icon('plus')} สร้างใหม่</a>
@@ -91,10 +103,10 @@ export async function renderQuotes() {
 }
 
 function renderList() {
-  const shown = quotes.filter(q => filter === 'all' || q.status === filter);
+  const shown = quotes.filter(q => (filter === 'all' || q.status === filter) && matchDoc(docQuery, [q.doc_no, q.title, q.customer], [q.total]));
   const host = $('qList');
   if (!quotes.length) { host.innerHTML = emptyState('ยังไม่มีใบเสนอราคา สร้างใบแรกแล้วพิมพ์เป็น PDF ส่งลูกค้าได้เลย'); return; }
-  if (!shown.length) { host.innerHTML = '<div class="empty"><p>ไม่มีใบเสนอราคาในสถานะนี้</p></div>'; return; }
+  if (!shown.length) { host.innerHTML = `<div class="empty"><p>${docQuery ? `ไม่พบใบเสนอราคาที่ตรงกับ "${esc(docQuery)}"` : 'ไม่มีใบเสนอราคาในสถานะนี้'}</p></div>`; return; }
   const today = todayISO();
   host.innerHTML = `<section class="tx-group">${shown.map(q => {
     const expired = q.status === 'sent' && q.valid_until && q.valid_until < today;

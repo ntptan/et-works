@@ -54,6 +54,8 @@ export async function renderDoc() {
       : receiptId ? await receiptDoc(decodeURIComponent(receiptId)) : null;
     if (!doc) throw new Error('ไม่พบเอกสาร');
     if (fromDocs) Object.assign(doc, { back: '#/quotes', backText: 'กลับไปหน้าเอกสาร' });
+    const fromCust = (hash.match(/[?&]from=cust-([^&]+)/) || [])[1];
+    if (fromCust) Object.assign(doc, { back: '#/customer?id=' + fromCust, backText: 'กลับไปหน้าลูกค้า' });
     setPageTitle(doc.no, doc.kindTh);
     area.innerHTML = `
       <div class="card doc-tools">

@@ -39,7 +39,7 @@ export async function renderCustomers() {
     $('custList').onclick = e => {
       const b = e.target.closest('[data-cust]');
       const c = b && list.find(x => x.id === b.dataset.cust);
-      if (c) openCustomerSheet(c, { onSaved: renderCustomers });
+      if (c) location.hash = '#/customer?id=' + encodeURIComponent(c.id);
       if (e.target.closest('[data-empty-action="addCustomer"]')) openCustomerForm(null, { onSaved: renderCustomers });
     };
   }
@@ -116,6 +116,8 @@ export function openCustomerForm(c = null, { onSaved } = {}) {
 export async function openCustomerSheet(c, { onSaved } = {}) {
   if (!c) return;
   const admin = store.isAdmin;
+  // admin มีหน้าลูกค้าเต็ม (เอกสาร + ยอดค้างรับ) · member ยังเห็นแค่ sheet ข้อมูลติดต่อ + Project
+  if (admin) { closeSheet(); location.hash = '#/customer?id=' + encodeURIComponent(c.id); return; }
   const [projects, quotes] = await Promise.all([
     sb.from('projects').select('id,name,status').eq('customer_id', c.id).order('created_at', { ascending: false }),
     admin ? sb.from('quotations').select('id,doc_no,title,total,status').eq('customer_id', c.id).order('created_at', { ascending: false }).limit(10) : Promise.resolve({ data: [] }),
@@ -151,7 +153,7 @@ export async function openCustomerSheet(c, { onSaved } = {}) {
   });
 }
 
-async function removeCustomer(c, linked, onSaved) {
+export async function removeCustomer(c, linked, onSaved) {
   const ok = await confirmDialog({
     title: 'ลบลูกค้า',
     message: `ลบ "${c.name}" ใช่หรือไม่?${linked ? '\nProject และใบเสนอราคาเดิมยังอยู่ แค่ไม่มีชื่อลูกค้าผูกไว้' : ''}`,

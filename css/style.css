@@ -1234,7 +1234,7 @@ button.card:active:not(:disabled), a.card:active { transform: scale(.99); opacit
 .pc-money b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .project-card.is-done .pc-name { color: var(--muted); }
 .list-tools { gap: 10px; }
-.list-tools input[type=search] {
+.list-tools input[type=search], .doc-search input[type=search] {
   padding-left: 40px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2356667A' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4 4'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: 12px center; background-size: 20px;
@@ -1604,3 +1604,25 @@ button.chain-step:active { background: var(--press); }
 .q-suggest button span { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
 .q-suggest button small { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .q-copy-btn { justify-self: center; display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); }
+
+/* ---------- ค้นหาในหน้าเอกสาร ---------- */
+.doc-search input[type=search] { background-color: var(--surface); }
+
+/* ---------- หน้าลูกค้า (#/customer) ---------- */
+.cust-head { display: grid; gap: 12px; }
+.cust-head-top { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; }
+.cust-head .cust-avatar { width: 48px; height: 48px; font-size: var(--fs-lg); }
+.cust-head .cust-name { white-space: normal; overflow-wrap: anywhere; font-size: var(--fs-lg); }
+.cust-more summary { min-height: var(--tap); display: flex; align-items: center; color: var(--brand); font-size: var(--fs-sm); cursor: pointer; }
+.cust-more .cust-detail { margin: 4px 0 0; }
+.cust-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cust-stat { display: grid; gap: 2px; padding: 12px 14px; border-radius: var(--r-md); background: var(--surface); min-width: 0; }
+.cust-stat:first-child { grid-column: 1 / -1; }
+.cust-stat small, .cust-stat span { color: var(--muted); font-size: var(--fs-xs); }
+.cust-stat b { font-size: var(--fs-lg); font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.cust-stat:first-child b { font-size: 1.6rem; }
+.cust-stat.is-late span { color: var(--danger); font-weight: 600; }
+.cust-sec { display: grid; gap: 8px; }
+.cust-empty { padding: 0 4px; font-size: var(--fs-sm); }
+button.q-row { width: 100%; background: none; border: 0; border-radius: 0; text-align: left; font: inherit; font-weight: 400; cursor: pointer; }
+button.q-row:active:not(:disabled) { transform: none; opacity: 1; background: var(--press); }

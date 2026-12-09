@@ -14,6 +14,7 @@ import { renderProjectList } from './pages/projectlist.js';
 import { renderReceivablesPage } from './pages/recvpage.js';
 import { renderQuotes, renderQuoteEditor } from './pages/quotes.js';
 import { renderCustomers } from './pages/customers.js';
+import { renderCustomerPage } from './pages/customer.js';
 import { renderDoc } from './pages/doc.js';
 import { openCreateMenu } from './pages/create.js';
 import { thaiDate, toISODate } from './ui.js';
@@ -80,6 +81,7 @@ function renderRoute(name) {
   if (name === 'quotes') renderQuotes();
   if (name === 'quote') renderQuoteEditor();
   if (name === 'customers') renderCustomers();
+  if (name === 'customer') renderCustomerPage();
   if (name === 'doc') renderDoc();
   if (name === 'report') renderDashboard();
   if (name === 'schedule') {
@@ -368,7 +370,7 @@ export { onAdd };
 // ฟอร์มต่าง ๆ บันทึกแล้ว → วาดหน้าที่เปิดอยู่ใหม่ (ไม่เลื่อนกลับขึ้นบน)
 const REFRESH = {
   home: renderHome, money: reloadMoney, projects: renderProjectList, project: refreshProjectPage,
-  receivables: renderReceivablesPage, schedule: reloadSchedule, quotes: renderQuotes, customers: renderCustomers,
+  receivables: renderReceivablesPage, schedule: reloadSchedule, quotes: renderQuotes, customers: renderCustomers, customer: renderCustomerPage,
 };
 window.addEventListener('et:data-changed', () => REFRESH[store.currentPage]?.());
 // เปลี่ยนชื่อเล่นแล้ว: อัปเดตหัวบัญชี และหน้าที่เปิดอยู่

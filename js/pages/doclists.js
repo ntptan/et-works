@@ -4,7 +4,27 @@ import { sb, fetchAll } from '../supabase.js';
 import { icon } from '../icons.js';
 import { $, esc, money, thaiDateShort, errText, emptyState, skeletonRows, openSheet, closeSheet, toast } from '../ui.js';
 import { projectName } from '../progress.js';
+import { store } from '../store.js';
 import { RECEIPT_KIND, openIssueReceipt } from './salesreceipt.js';
+
+// ---------- ค้นหา ----------
+// ทุกคำที่พิมพ์ต้องเจอ ในเลขที่ / ชื่อลูกค้า / ชื่องาน / ยอดเงิน (พิมพ์ 472447 หรือ 472,447.80 ก็เจอ)
+export function matchDoc(query, texts, amounts = []) {
+  const words = String(query || '').toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const hay = texts.filter(Boolean).join(' ').toLowerCase() + ' ' +
+    amounts.filter(a => a != null).map(a => `${Number(a)} ${Number(a).toFixed(2)}`).join(' ');
+  return words.every(w => hay.includes(w) || hay.includes(w.replace(/,/g, '')));
+}
+
+const noMatch = q => `<div class="empty"><p>ไม่พบเอกสารที่ตรงกับ "${esc(q)}"</p></div>`;
+const custOfProject = (id, names) => names.get(store.projects.find(p => p.id === id)?.customer_id) || '';
+let invRows = [], rcRows = [], custNames = new Map();
+
+async function loadCustNames() {
+  const { data } = await sb.from('customers').select('id,name');
+  custNames = new Map((data || []).map(c => [c.id, c.name]));
+}
 
 const goto = hash => { closeSheet(); setTimeout(() => { location.hash = hash; }, 120); };
 const notReady = e => /receipts|invoice_no/.test(e?.message || '') && /exist|schema cache/i.test(e?.message || '');
@@ -26,17 +46,24 @@ export function invoiceTools() {
     <p class="muted small-note left">ออกจากงวดเงินค้างรับที่ยังไม่ได้รับเงิน เลขที่ INV จะได้ตอนเปิดใบครั้งแรก</p>`;
 }
 
-export async function renderInvoiceList(host) {
+export async function renderInvoiceList(host, query = '') {
   host.innerHTML = skeletonRows(3);
-  const { data, error } = await fetchAll(() => sb.from('receivables')
+  const [{ data, error }] = await Promise.all([fetchAll(() => sb.from('receivables')
     .select('id,project_id,description,amount,due_date,status,received_at,invoice_no')
-    .not('invoice_no', 'is', null).order('created_at', { ascending: false }));
-  if (error) { host.innerHTML = failBox(error, 'ใบแจ้งหนี้'); return; }
-  const rows = (data || []).sort((a, b) => String(b.invoice_no).localeCompare(String(a.invoice_no)));
+    .not('invoice_no', 'is', null).order('created_at', { ascending: false })), loadCustNames()]);
+  if (error) { host.innerHTML = failBox(error, 'ใบแจ้งหนี้'); return false; }
+  invRows = (data || []).sort((a, b) => String(b.invoice_no).localeCompare(String(a.invoice_no)));
+  drawInvoiceList(host, query);
+  return true;
+}
+
+export function drawInvoiceList(host, query = '') {
+  const rows = invRows.filter(r => matchDoc(query, [r.invoice_no, r.description, projectName(r.project_id), custOfProject(r.project_id, custNames)], [r.amount]));
+  if (invRows.length && !rows.length) { host.innerHTML = noMatch(query); return; }
   host.innerHTML = rows.length
     ? `<section class="tx-group">${rows.map(r => row({
         href: '#/doc?invoice=' + encodeURIComponent(r.id) + '&from=docs',
-        title: r.description, meta: [r.invoice_no, projectName(r.project_id), 'ครบกำหนด ' + thaiDateShort(r.due_date)],
+        title: r.description, meta: [r.invoice_no, custOfProject(r.project_id, custNames) || projectName(r.project_id), 'ครบกำหนด ' + thaiDateShort(r.due_date)],
         amount: r.amount,
         badge: r.status === 'received' ? 'ได้รับเงินแล้ว' : 'รอชำระ',
         badgeCls: r.status === 'received' ? 'is-accepted' : 'is-sent',
@@ -66,12 +93,19 @@ export function receiptTools() {
     <p class="muted small-note left">ออกจากงวดที่ได้รับเงินแล้ว (เงิน → ค้างรับ → ได้รับแล้ว)</p>`;
 }
 
-export async function renderReceiptList(host) {
+export async function renderReceiptList(host, query = '') {
   host.innerHTML = skeletonRows(3);
   const { data, error } = await fetchAll(() => sb.from('receipts')
     .select('id,doc_no,kind,project_id,issue_date,buyer,total,wht,status').order('created_at', { ascending: false }));
-  if (error) { host.innerHTML = failBox(error, 'ใบเสร็จ'); return; }
-  const rows = data || [];
+  if (error) { host.innerHTML = failBox(error, 'ใบเสร็จ'); return false; }
+  rcRows = data || [];
+  drawReceiptList(host, query);
+  return true;
+}
+
+export function drawReceiptList(host, query = '') {
+  const rows = rcRows.filter(r => matchDoc(query, [r.doc_no, r.buyer?.name, projectName(r.project_id)], [r.total]));
+  if (rcRows.length && !rows.length) { host.innerHTML = noMatch(query); return; }
   host.innerHTML = rows.length
     ? `<section class="tx-group">${rows.map(r => row({
         href: '#/doc?receipt=' + encodeURIComponent(r.id) + '&from=docs',
