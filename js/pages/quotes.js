@@ -10,6 +10,8 @@ import { projectOptions, todayISO, openProject } from '../progress.js';
 import { loadCustomers, openCustomerForm } from './customers.js';
 import { loadChain, chainHtml, handleChainClick } from './docchain.js';
 import { matchDoc } from './doclists.js';
+import { loadPriceBook, itemKey, refLineHtml, openPriceHistory, isStale, ageText, rangeText, dateShort } from '../pricebook.js';
+import { REF_ACCEPT, uploadRef, removeRef, openRef, safeUrl, urlHost, isPdfRef } from '../quoteref.js';
 
 export const STATUS_LABEL = { draft: 'ร่าง', sent: 'ส่งแล้ว', accepted: 'ลูกค้าตกลง', rejected: 'ไม่ผ่าน' };
 const FILTERS = [['all', 'ทั้งหมด'], ['draft', 'ร่าง'], ['sent', 'ส่งแล้ว'], ['accepted', 'ตกลง'], ['rejected', 'ไม่ผ่าน']];
@@ -158,7 +160,7 @@ function copyFrom(src, cur) {
   return {
     title: src.title || cur.title,
     customer_id: cur.customer_id || src.customer_id || null,
-    items: (src.items || []).length ? src.items.map(it => ({ desc: it.desc || '', qty: it.qty ?? 1, unit: it.unit || '', price: it.price ?? '', cost: it.cost ?? '' })) : [blankItem()],
+    items: (src.items || []).length ? src.items.map(it => ({ desc: it.desc || '', qty: it.qty ?? 1, unit: it.unit || '', price: it.price ?? '', cost: it.cost ?? '', ...pickRefs(it) })) : [blankItem()],
     discount: src.discount || 0,
     vat_rate: src.vat_rate ?? 7,
     installments: (src.installments || []).map(x => ({ label: x.label || '', percent: x.percent ?? '', due: '' })),
@@ -192,22 +194,19 @@ async function pickQuoteToCopy() {
   });
 }
 
-// ---------- จำรายการที่เคยใช้ (ชื่อ หน่วย ราคาล่าสุด) ----------
+// ---------- จำรายการที่เคยใช้ (สมุดราคา: ช่วงราคาขาย ต้นทุนล่าสุด ร้าน ลิงก์) ----------
 let pastItems = [];
 async function loadPastItems() {
-  const { data, error } = await sb.from('quotations').select('items,issue_date,created_at').order('created_at', { ascending: false }).limit(300);
-  if (error) return; // ไม่มีประวัติก็ยังใช้ฟอร์มได้
-  const seen = new Map();
-  for (const row of data || []) {
-    for (const it of row.items || []) {
-      const desc = String(it.desc || '').trim();
-      const key = desc.toLowerCase();
-      if (!desc || seen.has(key)) continue; // เอาใบล่าสุด (เรียงใหม่ → เก่าแล้ว)
-      seen.set(key, { desc, key, unit: it.unit || '', price: it.price ?? '', cost: it.cost ?? '', date: row.issue_date });
-    }
-  }
-  pastItems = [...seen.values()];
+  const { list } = await loadPriceBook({ withCustomers: true });
+  pastItems = list; // โหลดไม่ได้ก็ยังใช้ฟอร์มได้ (ไม่มีคำแนะนำ)
 }
+const pastOf = it => { const k = itemKey(it?.desc); return k ? pastItems.find(x => x.key === k) : null; };
+
+// แหล่งอ้างอิงของรายการ (ภายใน ลูกค้าไม่เห็น)
+const REF_KEYS = ['ref_shop', 'ref_url', 'ref_file', 'ref_file_name'];
+const pickRefs = it => Object.fromEntries(REF_KEYS.filter(k => String(it?.[k] ?? '').trim() !== '').map(k => [k, String(it[k]).trim()]));
+const hasRef = it => REF_KEYS.some(k => String(it?.[k] ?? '').trim() !== '');
+const freshRefs = new Set(); // ไฟล์ที่เพิ่งอัปโหลดในหน้านี้ (ลบทิ้งได้ถ้าเอาออกก่อนบันทึก)
 
 export function suggestItems(text, list = pastItems, max = 5) {
   const t = String(text || '').trim().toLowerCase();
@@ -227,7 +226,8 @@ function renderSuggest(itemEl, text) {
   const wasHidden = box.hidden;
   box.hidden = !list.length;
   box.innerHTML = list.length ? `<small class="q-suggest-head">เคยใช้ — แตะเพื่อใส่ชื่อ หน่วย ราคา</small>${list.map((x, i) => `<button type="button" data-suggest="${i}">
-    <span>${esc(x.desc)}</span><small>${esc(x.unit || '-')} · ${money(Number(x.price) || 0)}</small></button>`).join('')}` : '';
+    <span>${esc(x.desc)}</span><small>${esc(x.unit || '-')} · ${money(Number(x.price) || 0)}</small>
+    <small class="pb-line">${refLineHtml(x)}</small></button>`).join('')}` : '';
   // เพิ่งโผล่ → เลื่อนให้เห็น (ไม่ให้แถบบันทึกด้านล่างบัง)
   if (wasHidden && list.length) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
@@ -340,6 +340,50 @@ const itemMarginText = it => {
 const itemProfitHtml = it => hasCost(it)
   ? `<span>${itemProfit(it) < 0 ? 'ขาดทุน' : 'กำไร'} (${esc(itemMarginText(it))})</span><b>${money(itemProfit(it))}</b>` : '<span>ใส่ต้นทุนเพื่อดูกำไร</span>';
 
+// บรรทัดเล็กในรายการที่ย่อ: มีแหล่งอ้างอิง
+function refBrief(it) {
+  if (!hasRef(it)) return '';
+  const bits = [it.ref_shop, urlHost(it.ref_url), it.ref_file ? 'มีไฟล์' : ''].filter(Boolean);
+  return `<small class="q-ref-brief">${icon('lock')} ${esc(bits.join(' · '))}</small>`;
+}
+
+// เคยเสนอรายการชื่อนี้ → บอกช่วงราคา ทุนล่าสุด ร้าน + ปุ่มดูประวัติ
+function pastHintHtml(it) {
+  const x = pastOf(it);
+  if (!x) return '';
+  const stale = x.costDate !== null && isStale(x.costDate);
+  return `<button type="button" class="q-past${stale ? ' is-stale' : ''}" data-past-history>
+    <span class="q-past-main"><small>${icon('tag')} เคยเสนอ ${x.hist.length} ครั้ง · ล่าสุด ${esc(dateShort(x.date))}</small>
+      <b>ขาย ${esc(rangeText(x))}${x.costDate !== null ? ` · ทุน ${esc(money(x.cost))}` : ''}</b>
+      ${stale ? `<small class="pb-stale">${icon('alert')} ทุนเก่า ${esc(ageText(x.costDate))} — เช็กราคาใหม่</small>` : ''}
+      ${x.shop ? `<small>ซื้อจาก ${esc(x.shop)}</small>` : ''}</span>
+    <span class="q-past-go">ประวัติ ${icon('chev')}</span>
+  </button>`;
+}
+
+// แหล่งซื้อ / อ้างอิง (ไม่บังคับ ลูกค้าไม่เห็น)
+function refHtml(it) {
+  const url = safeUrl(it.ref_url);
+  const open = hasRef(it) || it._refOpen;
+  const file = it.ref_file
+    ? `<div class="q-ref-file">
+        <button type="button" class="q-ref-chip" data-ref-open>${isPdfRef(it.ref_file) ? '<span class="receipt-pdf" aria-hidden="true">PDF</span>' : icon('clip')}<span>${esc(it.ref_file_name || 'ไฟล์อ้างอิง')}</span></button>
+        <button type="button" class="icon-only ghost-danger" data-ref-remove aria-label="เอาไฟล์อ้างอิงออก">${icon('trash')}</button>
+      </div>`
+    : `<button type="button" class="secondary block q-ref-attach" data-ref-attach>${icon('clip')} แนบใบเสนอราคาจากซัพ (รูป / PDF)</button>`;
+  return `<details class="q-ref"${open ? ' open' : ''}>
+    <summary>${icon('lock')}<span>แหล่งซื้อ / อ้างอิง</span><small>ลูกค้าไม่เห็น</small></summary>
+    <div class="q-ref-body">
+      <label><span>ร้าน / ซัพพลายเออร์</span><input data-f="ref_shop" maxlength="100" placeholder="เช่น ร้าน ABC ไฟฟ้า" value="${esc(it.ref_shop || '')}"></label>
+      <label><span>ลิงก์สินค้า / ใบราคา</span>
+        <span class="q-ref-url"><input data-f="ref_url" type="url" inputmode="url" maxlength="500" placeholder="วางลิงก์" value="${esc(it.ref_url || '')}">
+        <a class="button secondary icon-only" data-ref-link href="${esc(url || '#')}" target="_blank" rel="noopener" aria-label="เปิดลิงก์"${url ? '' : ' hidden'}>${icon('link')}</a></span></label>
+      <div data-ref-filebox>${file}</div>
+      <input type="file" class="hidden" accept="${REF_ACCEPT}" data-ref-input tabindex="-1" aria-hidden="true">
+    </div>
+  </details>`;
+}
+
 function itemSummary(it, i) {
   const line = toNumber(it.qty) * toNumber(it.price);
   const desc = String(it.desc || '').trim();
@@ -347,7 +391,7 @@ function itemSummary(it, i) {
     <button type="button" class="q-fold" data-open-item="${i}" aria-label="แก้รายการที่ ${i + 1}">
       <span class="q-no">${i + 1}</span>
       <span class="q-fold-main"><b class="${desc ? '' : 'muted'}">${esc(desc || 'ยังไม่ใส่ชื่อรายการ')}</b>
-        <small>${esc(fmtNum(toNumber(it.qty)))} ${esc(it.unit || '')} × ${money(toNumber(it.price))}</small></span>
+        <small>${esc(fmtNum(toNumber(it.qty)))} ${esc(it.unit || '')} × ${money(toNumber(it.price))}</small>${refBrief(it)}</span>
       <span class="q-fold-side"><b class="q-fold-amt">${money(line)}</b>${hasCost(it) ? `<small class="q-margin${itemProfit(it) < 0 ? ' is-loss' : ''}">กำไร ${esc(itemMarginText(it))}</small>` : ''}</span>
     </button>
   </div>`;
@@ -364,6 +408,7 @@ function itemHtml(it, i) {
       <textarea id="qi_desc_${i}" data-f="desc" rows="1" maxlength="300" placeholder="ชื่อรายการ เช่น แผงโซลาร์ 550W" autocomplete="off">${esc(it.desc)}</textarea>
     </div>
     <div class="q-suggest" role="listbox" aria-label="รายการที่เคยใช้" hidden></div>
+    <div data-past>${pastHintHtml(it)}</div>
     <div class="q-item-nums">
       <label><span>จำนวน</span><input data-f="qty" type="text" inputmode="decimal" value="${esc(String(it.qty ?? ''))}"></label>
       <label><span>หน่วย</span><input data-f="unit" maxlength="20" value="${esc(it.unit || '')}"></label>
@@ -373,6 +418,7 @@ function itemHtml(it, i) {
       <label><span>${icon('lock')} ต้นทุน/หน่วย</span><input data-f="cost" type="text" inputmode="decimal" placeholder="ไม่ใส่ก็ได้" value="${esc(String(it.cost ?? ''))}"></label>
       <small class="q-item-profit${hasCost(it) && itemProfit(it) < 0 ? ' is-loss' : ''}" data-profit>${itemProfitHtml(it)}</small>
     </div>
+    ${refHtml(it)}
     <div class="q-item-foot">
       <button type="button" class="small ghost-danger" data-remove-item="${i}">${icon('trash')} ลบ</button>
       <b class="q-line" data-line>${money(line)}</b>
@@ -518,7 +564,12 @@ function bindEditor() {
     if (item && el.dataset.f) {
       const it = q.items[Number(item.dataset.i)];
       it[el.dataset.f] = el.value;
-      if (el.dataset.f === 'desc') { autoGrow(el); renderSuggest(item, el.value); }
+      if (el.dataset.f === 'desc') { autoGrow(el); renderSuggest(item, el.value); item.querySelector('[data-past]').innerHTML = pastHintHtml(it); }
+      if (el.dataset.f === 'ref_url') {
+        const a = item.querySelector('[data-ref-link]');
+        const url = safeUrl(el.value);
+        a.hidden = !url; a.href = url || '#';
+      }
       if (el.dataset.f === 'qty' || el.dataset.f === 'price' || el.dataset.f === 'cost') {
         item.querySelector('[data-line]').textContent = money(toNumber(it.qty) * toNumber(it.price));
         const pf = item.querySelector('[data-profit]');
@@ -538,7 +589,15 @@ function bindEditor() {
     if (el.id === 'qVat') { q.vat_rate = el.checked ? 7 : 0; renderTotals(); }
     if (el.id === 'qCustomer') q.customer_id = el.value || null;
     if (el.id === 'qProject') q.project_id = el.value || null;
+    if ('refInput' in el.dataset) attachRef(el);
   });
+  // จำว่าเปิดส่วนแหล่งอ้างอิงไว้ (วาดใหม่แล้วไม่หุบ)
+  form.addEventListener('toggle', e => {
+    const d = e.target;
+    if (!d.classList?.contains('q-ref')) return;
+    const it = q.items[Number(d.closest('[data-i]')?.dataset.i)];
+    if (it) it._refOpen = d.open;
+  }, true);
   form.addEventListener('click', onEditorClick);
   form.onsubmit = e => { e.preventDefault(); save(); };
   form.querySelectorAll('[data-f="desc"]').forEach(autoGrow);
@@ -590,6 +649,39 @@ async function removeInst(i) {
   dirty = true; renderInstallments();
 }
 
+// แนบไฟล์อ้างอิง: อัปโหลดทันที แล้วเก็บ path ไว้ในรายการ (บันทึกพร้อมใบ)
+async function attachRef(input) {
+  const file = input.files?.[0];
+  input.value = '';
+  const it = q.items[openItem];
+  if (!file || !it) return;
+  const box = input.closest('.q-ref')?.querySelector('[data-ref-filebox]');
+  if (box) box.innerHTML = '<p class="muted q-ref-busy">กำลังอัปโหลด…</p>';
+  try {
+    const path = await uploadRef(file);
+    if (it.ref_file && freshRefs.has(it.ref_file)) removeRef(it.ref_file);
+    freshRefs.add(path);
+    it.ref_file = path;
+    it.ref_file_name = String(file.name || '').slice(0, 120);
+    dirty = true;
+    toast('แนบไฟล์แล้ว — กดบันทึกเพื่อเก็บไว้กับใบนี้', 'success');
+  } catch (e) {
+    toast('แนบไฟล์ไม่สำเร็จ: ' + e.message, 'error');
+  }
+  renderItems();
+}
+
+async function removeRefFile() {
+  const it = q.items[openItem];
+  if (!it?.ref_file) return;
+  const ok = await confirmDialog({ title: 'เอาไฟล์อ้างอิงออก', message: `เอา "${it.ref_file_name || 'ไฟล์อ้างอิง'}" ออกจากรายการนี้ใช่หรือไม่?`, okText: 'เอาออก', danger: true });
+  if (!ok) return;
+  // ไฟล์ที่บันทึกไปแล้วไม่ลบ (ใบเก่าหรือใบที่คัดลอกอาจใช้อยู่)
+  if (freshRefs.has(it.ref_file)) { removeRef(it.ref_file); freshRefs.delete(it.ref_file); }
+  delete it.ref_file; delete it.ref_file_name;
+  dirty = true; renderItems();
+}
+
 const autoGrow = el => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; };
 
 async function onEditorClick(e) {
@@ -602,11 +694,17 @@ async function onEditorClick(e) {
     const x = box?._list?.[Number(d.suggest)];
     const it = q.items[openItem];
     if (!x || !it) return;
-    Object.assign(it, { desc: x.desc, unit: x.unit, price: x.price, cost: x.cost ?? '' });
+    Object.assign(it, { desc: x.desc, unit: x.unit, price: x.price, cost: x.costDate !== null ? x.cost : (it.cost ?? '') });
+    // แหล่งอ้างอิงล่าสุดมาด้วย ถ้ารายการนี้ยังไม่มี
+    if (!hasRef(it) && x.refDate !== null) Object.assign(it, pickRefs({ ref_shop: x.shop, ref_url: x.url, ref_file: x.file, ref_file_name: x.file_name }));
     dirty = true; renderItems(); renderTotals();
     $('qItems').querySelector('.q-item.is-open [data-f="qty"]')?.focus();
     return;
   }
+  if ('pastHistory' in d) { const x = pastOf(q.items[openItem]); if (x) openPriceHistory(x); return; }
+  if ('refAttach' in d) { b.closest('.q-ref').querySelector('[data-ref-input]').click(); return; }
+  if ('refOpen' in d) { const it = q.items[openItem]; if (it?.ref_file) openRef(it.ref_file).catch(err => toast('เปิดไฟล์ไม่ได้: ' + err.message, 'error')); return; }
+  if ('refRemove' in d) return removeRefFile();
   if ('copyQuote' in d) return pickQuoteToCopy();
   if ('addItem' in d) { q.items.push(blankItem()); openItem = q.items.length - 1; dirty = true; renderItems(); renderTotals(); focusItem(); return; }
   if (d.openItem !== undefined) { openItem = Number(d.openItem); renderItems(); focusItem(); return; }
@@ -661,7 +759,7 @@ async function save({ quiet = false } = {}) {
   q.note = $('qNote').value.trim();
   const items = q.items
     .map(it => ({ desc: String(it.desc || '').trim(), qty: toNumber(it.qty), unit: String(it.unit || '').trim(), price: toNumber(it.price),
-      ...(String(it.cost ?? '').trim() !== '' ? { cost: toNumber(it.cost) } : {}) }))
+      ...(String(it.cost ?? '').trim() !== '' ? { cost: toNumber(it.cost) } : {}), ...pickRefs(it) }))
     .filter(it => it.desc || it.price);
   const inst = q.installments
     .map(x => ({ label: String(x.label || '').trim(), percent: toNumber(x.percent), due: x.due || null }))

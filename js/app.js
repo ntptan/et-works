@@ -14,6 +14,7 @@ import { renderProjectList } from './pages/projectlist.js';
 import { renderReceivablesPage } from './pages/recvpage.js';
 import { renderQuotes, renderQuoteEditor } from './pages/quotes.js';
 import { renderCustomers } from './pages/customers.js';
+import { renderPrices } from './pages/prices.js';
 import { renderCustomerPage } from './pages/customer.js';
 import { renderDoc } from './pages/doc.js';
 import { openCreateMenu } from './pages/create.js';
@@ -52,7 +53,7 @@ export function setPageTitle(title, sub = '') {
 // แถบแท็บบนของแต่ละหมวด (หน้าในหมวดเดียวกัน สลับได้ในแตะเดียว)
 export const TAB_GROUPS = {
   work: [['schedule', 'ตารางงาน'], ['projects', 'Project']],
-  sales: [['quotes', 'เสนอราคา'], ['receivables', 'เก็บเงิน'], ['customers', 'ลูกค้า']],
+  sales: [['quotes', 'เสนอราคา'], ['receivables', 'เก็บเงิน'], ['customers', 'ลูกค้า'], ['prices', 'ราคา']],
   money: [['money', 'รายการ'], ['report', 'รายงาน']],
 };
 const tabGroupOf = name => Object.keys(TAB_GROUPS).find(g => TAB_GROUPS[g].some(([k]) => k === name));
@@ -102,6 +103,7 @@ function renderRoute(name) {
   if (name === 'quotes') renderQuotes();
   if (name === 'quote') renderQuoteEditor();
   if (name === 'customers') renderCustomers();
+  if (name === 'prices') renderPrices();
   if (name === 'customer') renderCustomerPage();
   if (name === 'doc') renderDoc();
   if (name === 'report') renderDashboard();
@@ -391,7 +393,7 @@ export { onAdd };
 // ฟอร์มต่าง ๆ บันทึกแล้ว → วาดหน้าที่เปิดอยู่ใหม่ (ไม่เลื่อนกลับขึ้นบน)
 const REFRESH = {
   home: renderHome, money: reloadMoney, projects: renderProjectList, project: refreshProjectPage,
-  receivables: renderReceivablesPage, schedule: reloadSchedule, quotes: renderQuotes, customers: renderCustomers, customer: renderCustomerPage,
+  receivables: renderReceivablesPage, schedule: reloadSchedule, quotes: renderQuotes, customers: renderCustomers, customer: renderCustomerPage, prices: renderPrices,
 };
 window.addEventListener('et:data-changed', () => REFRESH[store.currentPage]?.());
 // เปลี่ยนชื่อเล่นแล้ว: อัปเดตหัวบัญชี และหน้าที่เปิดอยู่
