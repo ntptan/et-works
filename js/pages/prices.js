@@ -18,13 +18,13 @@ export async function renderPrices() {
     bound = true;
     area.innerHTML = `
       <div class="card list-tools">
-        <button type="button" id="priceAdd" class="block">${icon('plus')} บันทึกราคาจากซัพ</button>
+        <button type="button" id="priceAdd" class="block">${icon('plus')} เพิ่มรายการราคา</button>
         <label class="sr-only" for="priceSearch">ค้นหารายการ</label>
         <input id="priceSearch" type="search" placeholder="ค้นหารายการ ร้าน ราคา" autocomplete="off" enterkeyhint="search">
         <div class="chips" id="priceSort" role="group" aria-label="เรียงตาม">${SORTS.map(([k, t]) =>
           `<button type="button" class="chip" data-sort="${k}">${esc(t)}</button>`).join('')}</div>
       </div>
-      <p class="pb-note">${icon('lock')} รวมจากใบเสนอราคาและราคาจากซัพ · ต้นทุนและร้านเห็นเฉพาะในแอป</p>
+      <p class="pb-note">${icon('lock')} รวมจากใบเสนอราคาและรายการราคาที่เพิ่มเอง · ต้นทุนและร้านเห็นเฉพาะในแอป</p>
       <div id="priceList"></div>`;
     $('priceAdd').onclick = () => openPriceRefForm();
     $('priceSearch').oninput = e => { query = e.target.value.trim(); drawPrices(); };
@@ -51,7 +51,7 @@ function sorted(rows) {
 function drawPrices() {
   document.querySelectorAll('#priceSort [data-sort]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.sort === sort)));
   const host = $('priceList');
-  if (!list.length) { host.innerHTML = emptyState('ยังไม่มีรายการ — ราคาจะรวมมาที่นี่เองเมื่อบันทึกใบเสนอราคา หรือกด "บันทึกราคาจากซัพ"'); return; }
+  if (!list.length) { host.innerHTML = emptyState('ยังไม่มีรายการ — ราคาจะรวมมาที่นี่เองเมื่อบันทึกใบเสนอราคา หรือกด "เพิ่มรายการราคา"'); return; }
   const shown = sorted(list).filter(x => matchDoc(query, [x.desc, x.shop, x.unit, ...x.hist.map(h => h.shop)], [x.min, x.max, x.costDate !== null ? x.cost : null]));
   if (!shown.length) {
     host.innerHTML = `<div class="empty"><p>${esc(query ? `ไม่พบรายการที่ตรงกับ "${query}"` : 'ไม่มีรายการที่ต้นทุนเก่ากว่า 90 วัน')}</p></div>`;

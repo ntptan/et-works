@@ -134,7 +134,7 @@ function supRowHtml(h) {
   const links = linksHtml(h);
   return `<li class="pb-hist is-sup">
     <div class="pb-hist-top">
-      <b>ราคาจากซัพ</b><small>${esc(dateShort(h.date))}</small>
+      <b>เพิ่มเอง</b><small>${esc(dateShort(h.date))}</small>
       <button type="button" class="small secondary pb-edit" data-edit-sup="${esc(h.sup)}">${icon('edit')} แก้ไข</button>
     </div>
     <dl class="pb-nums">
@@ -175,7 +175,7 @@ export function openPriceHistory(e) {
     </div>
     ${stale ? `<p class="pb-warn">${icon('alert')} ต้นทุนนี้เก่ากว่า ${STALE_DAYS} วัน ควรเช็กราคากับร้านอีกครั้ง</p>` : ''}
     <ul class="pb-hist-list">${e.hist.map(histRowHtml).join('')}</ul>
-    <button type="button" class="secondary block pb-add" data-add-sup>${icon('plus')} บันทึกราคาซัพของรายการนี้</button>`, { title: e.desc, guard: false });
+    <button type="button" class="secondary block pb-add" data-add-sup>${icon('plus')} เพิ่มราคาของรายการนี้</button>`, { title: e.desc, guard: false });
   // ฟอร์มราคาซัพโหลดตอนใช้ (กัน import วนกัน)
   const form = fn => import('./pages/priceref.js').then(fn).catch(err => toast('เปิดฟอร์มไม่ได้: ' + err.message, 'error'));
   sheet.querySelector('[data-add-sup]').onclick = () => form(m => m.openPriceRefForm(null, { item: e.desc, unit: e.unit }));

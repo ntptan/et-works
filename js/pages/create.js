@@ -35,8 +35,7 @@ const GROUPS = [
     ['customer', 'user', 'ลูกค้าใหม่', true],
   ]],
   ['ราคา', [
-    ['priceRef', 'tag', 'ราคาจากซัพ', true],
-    ['prices', 'coin', 'ดูราคาเก่า', true],
+    ['priceRef', 'tag', 'เพิ่มรายการราคา', true],
   ]],
 ];
 // ในหน้า Project ไม่มีเรื่องขายที่ผูกกับ Project ได้ตรง ๆ (ใบแจ้งหนี้/ใบเสร็จเลือกจากงวด) แต่ยังเปิดได้
@@ -73,7 +72,6 @@ function run(key, pid) {
   if (key === 'customer') return go(addCustomerAndOpen);
   if (key === 'project') return go(createProject);
   if (key === 'priceRef') return go(() => openPriceRefForm());
-  if (key === 'prices') { location.hash = '#/prices'; return; }
   if (key === 'steps') {
     if (pid) return go(() => openAddTasksFor(pid));
     return go(pickProjectForSteps);

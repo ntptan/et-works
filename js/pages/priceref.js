@@ -9,7 +9,7 @@ import { loadPriceBook } from '../pricebook.js';
 
 const toNumber = v => { const n = Number(String(v ?? '').replace(/,/g, '')); return Number.isFinite(n) ? n : NaN; };
 const missing = error => /price_refs/.test(error?.message || '') && /exist|schema cache/i.test(error?.message || '');
-const failText = (error, prefix) => missing(error) ? 'ยังไม่ได้เปิดระบบราคาจากซัพใน Supabase (รัน migration 20261226100000 ก่อน)' : prefix + errText(error);
+const failText = (error, prefix) => missing(error) ? 'ยังไม่ได้เปิดระบบรายการราคาใน Supabase (รัน migration 20261226100000 ก่อน)' : prefix + errText(error);
 const changed = () => window.dispatchEvent(new CustomEvent('et:data-changed'));
 
 // row = แถวเดิมจาก price_refs (แก้ไข) หรือ null (ใหม่) · item/unit = ค่าเริ่มต้นตอนเปิดจากประวัติของรายการ
@@ -41,7 +41,7 @@ export function openPriceRefForm(row = null, { item = '', unit = '' } = {}) {
     ${row ? '<button type="button" class="ghost-danger block" data-delete>ลบราคานี้</button>' : ''}
     <div class="sheet-error error" role="alert"></div>
     <div class="sheet-actions"><button type="button" class="secondary" data-cancel>ยกเลิก</button><button type="submit">บันทึก</button></div>
-  </form>`, { title: row ? 'แก้ไขราคาจากซัพ' : 'บันทึกราคาจากซัพ' });
+  </form>`, { title: row ? 'แก้ไขรายการราคา' : 'เพิ่มรายการราคา' });
   const form = sheet.querySelector('form');
   const err = sheet.querySelector('.sheet-error');
   const box = sheet.querySelector('[data-filebox]');
@@ -78,7 +78,7 @@ export function openPriceRefForm(row = null, { item = '', unit = '' } = {}) {
   input.onchange = () => { const f = input.files?.[0]; input.value = ''; if (f) { file = f; drawFile(); } };
 
   sheet.querySelector('[data-delete]')?.addEventListener('click', async () => {
-    const ok = await confirmDialog({ title: 'ลบราคาจากซัพ', message: `ลบราคาของ "${r.item}" ใช่หรือไม่?`, okText: 'ลบ', danger: true });
+    const ok = await confirmDialog({ title: 'ลบรายการราคา', message: `ลบราคาของ "${r.item}" ใช่หรือไม่?`, okText: 'ลบ', danger: true });
     if (!ok) return;
     const { error } = await sb.from('price_refs').delete().eq('id', r.id);
     if (error) return toast(failText(error, 'ลบไม่สำเร็จ: '), 'error');
