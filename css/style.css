@@ -1469,7 +1469,10 @@ button.link-btn.danger-link { color: var(--danger, #C62828); }
 /* หมุดกลางจอ: ปลายหมุดชี้ตรงกลางแผนที่พอดี */
 .map-crosshair { position: absolute; left: 50%; top: 50%; z-index: 500; transform: translate(-50%, -100%); pointer-events: none; color: #D32F2F; filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
 .map-crosshair .ic { width: 36px; height: 36px; fill: #E53935; stroke: #fff; stroke-width: 1.5; }
-.map-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
-.map-tools button { min-height: var(--tap); display: inline-flex; align-items: center; gap: 6px; }
-.map-coords { font-size: var(--fs-xs); font-weight: 400; font-variant-numeric: tabular-nums; }
+.map-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.map-tools button { min-height: var(--tap); display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.map-picker .field-hint { margin: 0; }
+.map-help { display: block; margin-top: 4px; color: var(--ink); }
+.map-help a { color: var(--brand); font-weight: 600; }
+.loc-none { color: var(--muted); font-weight: 400; font-size: var(--fs-sm); }
 .job-detail .map-link + small { display: block; margin-top: 2px; font-size: var(--fs-xs); }

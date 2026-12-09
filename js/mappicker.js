@@ -13,6 +13,7 @@ const LEAFLET = {
 };
 const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 const SEARCH_URL = 'https://nominatim.openstreetmap.org/search';
+const PHOTON_URL = 'https://photon.komoot.io/api/';
 const THAILAND = { lat: 13.7563, lng: 100.5018, zoom: 6 };
 
 // ---------- ลิงก์เปิดแผนที่ ----------
@@ -48,21 +49,51 @@ export function coordText(loc) {
   return loc ? `${loc.lat.toFixed(5)}, ${loc.lng.toFixed(5)}` : '';
 }
 
-// ---------- ค้นหาสถานที่ (Nominatim: ห้ามยิงถี่เกิน 1 ครั้ง/วินาที) ----------
+// ---------- ค้นหาสถานที่ ----------
+// 1) Photon (komoot) — ค้นชื่อไม่ครบ/ภาษาอังกฤษได้ดี เช่น "Aisin" · 2) ไม่เจอค่อยลอง Nominatim
+// ทั้งคู่ใช้ข้อมูล OpenStreetMap ฟรี (ห้ามยิงถี่ — ค้นเมื่อกดปุ่มเท่านั้น)
+const TH_BBOX = '97.3,5.6,105.7,20.5';
 let lastSearchAt = 0;
-export async function searchPlaces(q) {
+async function politeFetch(url) {
   const wait = lastSearchAt + 1100 - Date.now();
   if (wait > 0) await new Promise(r => setTimeout(r, wait));
   lastSearchAt = Date.now();
-  const url = `${SEARCH_URL}?format=jsonv2&limit=6&countrycodes=th&accept-language=th&q=${encodeURIComponent(q)}`;
   const res = await fetch(url, { headers: { Accept: 'application/json' } });
   if (!res.ok) throw new Error('search ' + res.status);
-  const rows = await res.json();
+  return res.json();
+}
+const okRow = r => Number.isFinite(r.lat) && Number.isFinite(r.lng);
+
+async function searchPhoton(q) {
+  const data = await politeFetch(`${PHOTON_URL}?limit=8&bbox=${TH_BBOX}&q=${encodeURIComponent(q)}`);
+  return (data.features || [])
+    .filter(f => !f.properties?.countrycode || f.properties.countrycode === 'TH')
+    .map(f => {
+      const pr = f.properties || {};
+      const area = [pr.street, pr.district, pr.city || pr.county, pr.state].filter(Boolean);
+      return { name: pr.name || area[0] || q, address: [...new Set(area)].join(', '), lat: f.geometry?.coordinates?.[1], lng: f.geometry?.coordinates?.[0] };
+    }).filter(okRow).slice(0, 6);
+}
+
+async function searchNominatim(q) {
+  const rows = await politeFetch(`${SEARCH_URL}?format=jsonv2&limit=6&countrycodes=th&accept-language=th&q=${encodeURIComponent(q)}`);
   return rows.map(r => ({
     name: r.name || String(r.display_name || '').split(',')[0],
     address: r.display_name || '',
     lat: Number(r.lat), lng: Number(r.lon),
-  })).filter(r => Number.isFinite(r.lat) && Number.isFinite(r.lng));
+  })).filter(okRow);
+}
+
+export async function searchPlaces(q) {
+  let rows = [], failed = 0;
+  try { rows = await searchPhoton(q); } catch { failed++; }
+  if (!rows.length) { try { rows = await searchNominatim(q); } catch { failed++; } }
+  if (!rows.length && failed === 2) throw new Error('search failed');
+  return rows;
+}
+
+export function googleSearchUrl(q) {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`;
 }
 
 // ---------- โหลด Leaflet ----------
@@ -85,7 +116,7 @@ export function loadLeaflet() {
 
 // ---------- ตัวเลือกแผนที่ ----------
 // mountMapPicker(box, { initial, query, onChange(loc), onName(name) }) → { destroy }
-export function mountMapPicker(box, { initial = null, query = '', onChange, onName } = {}) {
+export function mountMapPicker(box, { initial = null, query = '', onChange, onName, onDone } = {}) {
   box.innerHTML = `<div class="map-picker">
     <div class="map-search" role="search">
       <input type="search" name="q" enterkeyhint="search" autocomplete="off"
@@ -98,19 +129,16 @@ export function mountMapPicker(box, { initial = null, query = '', onChange, onNa
       <div class="map-el" aria-label="แผนที่ เลื่อนให้หมุดตรงสถานที่"></div>
       <span class="map-crosshair">${icon('pin')}</span>
     </div>
+    <p class="field-hint">แตะหรือเลื่อนแผนที่ให้หมุดแดงตรงหน้างาน</p>
     <div class="map-tools">
-      <button type="button" class="secondary" data-locate>${icon('pin')} ใช้ตำแหน่งตอนนี้</button>
-      <span class="map-coords muted"></span>
+      <button type="button" class="secondary" data-locate>${icon('pin')} ตำแหน่งตอนนี้</button>
+      <button type="button" class="secondary" data-done>เสร็จ</button>
     </div>
-    <p class="field-hint">เลื่อนแผนที่ให้หมุดตรงหน้างาน · ถ้าค้นชื่อไม่เจอ ค้นชื่อตำบล/อำเภอแล้วเลื่อนเอง</p>
   </div>`;
   const $ = sel => box.querySelector(sel);
   const msg = (text, bad = false) => { $('.map-msg').textContent = text; $('.map-msg').classList.toggle('error', bad); };
-  const coordsEl = $('.map-coords');
   let map = null, alive = true;
-
-  const setCoords = loc => { coordsEl.textContent = loc ? coordText(loc) : 'ยังไม่ได้ปักหมุด'; };
-  setCoords(initial);
+  $('[data-done]').onclick = () => onDone?.();
 
   // ย้ายแผนที่ไปจุดใหม่ แล้วถือว่าเลือกจุดนั้น
   function goTo(loc, zoom = 17) {
@@ -118,11 +146,19 @@ export function mountMapPicker(box, { initial = null, query = '', onChange, onNa
     choose(loc);
   }
   function choose(loc) {
-    setCoords(loc);
     onChange?.(loc);
   }
 
   // ค้นหา: พิกัด/ลิงก์ → ไปเลย · ข้อความ → Nominatim
+  // ค้นไม่เจอ: แนะนำให้หาใน Google Maps แล้วคัดลอกพิกัดกลับมาวาง
+  function notFound(q) {
+    const el = $('.map-msg');
+    el.classList.add('error');
+    el.innerHTML = `ไม่พบ "${esc(q)}" ในแผนที่นี้ ลองได้ 2 ทาง:
+      <span class="map-help">1. ค้นชื่อตำบล/อำเภอ แล้วเลื่อนแผนที่ให้หมุดตรงหน้างาน</span>
+      <span class="map-help">2. <a href="${googleSearchUrl(q)}" target="_blank" rel="noopener">ค้นใน Google Maps ↗</a> → กดค้างที่หน้างาน → คัดลอกตัวเลขพิกัด (เช่น 13.65, 100.68) → กลับมาวางในช่องค้นหา</span>`;
+  }
+
   // (อยู่ในฟอร์มงาน จึงใช้ div + Enter แทน <form> ซ้อน)
   const input = $('.map-search input');
   input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); search(); } });
@@ -141,7 +177,7 @@ export function mountMapPicker(box, { initial = null, query = '', onChange, onNa
     try {
       const rows = await searchPlaces(q);
       if (!alive) return;
-      if (!rows.length) return msg('ไม่พบสถานที่นี้ ลองค้นชื่อตำบล/อำเภอ แล้วเลื่อนแผนที่ปักหมุดเอง', true);
+      if (!rows.length) return notFound(q);
       msg(`พบ ${rows.length} แห่ง แตะเพื่อเลือก`);
       list.innerHTML = rows.map((r, i) => `<li><button type="button" data-i="${i}">
         <b>${esc(r.name)}</b><small>${esc(r.address)}</small></button></li>`).join('');

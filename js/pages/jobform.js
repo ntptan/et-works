@@ -133,19 +133,18 @@ export async function openJobForm(job = null, { date, projectId, copyFrom, taskI
       ? `<span class="loc-set">${icon('pin')} ปักหมุดแล้ว <small>${esc(coordText(state.loc))}</small></span>
          ${open ? '' : '<button type="button" class="link-btn" data-loc-open>ย้ายหมุด</button>'}
          <button type="button" class="link-btn danger-link" data-loc-clear>ลบหมุด</button>`
-      : open ? '' : `<button type="button" class="secondary loc-btn" data-loc-open>${icon('pin')} ปักหมุดบนแผนที่</button>`;
-    if (open) box.insertAdjacentHTML('beforeend', '<button type="button" class="link-btn" data-loc-done>ปิดแผนที่</button>');
+      : open ? '<span class="loc-none">ยังไม่ได้ปักหมุด</span>' : `<button type="button" class="secondary loc-btn" data-loc-open>${icon('pin')} ปักหมุดบนแผนที่</button>`;
   }
   function closePicker() { state.picker?.destroy(); state.picker = null; renderLoc(); }
   form.querySelector('[data-loc]').onclick = e => {
     if (e.target.closest('[data-loc-clear]')) { state.loc = null; closePicker(); return; }
-    if (e.target.closest('[data-loc-done]')) { closePicker(); return; }
     if (!e.target.closest('[data-loc-open]')) return;
     state.picker = mountMapPicker(form.querySelector('[data-loc-picker]'), {
       initial: state.loc,
       query: state.loc ? '' : f.site.value.trim(),
       onChange: loc => { state.loc = loc; renderLoc(); },
       onName: name => { if (!f.site.value.trim()) f.site.value = name; },
+      onDone: closePicker,
     });
     renderLoc();
     form.querySelector('[data-loc-picker]').scrollIntoView({ block: 'nearest', behavior: 'smooth' });

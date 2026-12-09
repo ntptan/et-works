@@ -4,7 +4,7 @@
 // - เปลี่ยน VERSION ทุกครั้งที่ deploy เพื่อให้ผู้ใช้เห็นข้อความ "มีเวอร์ชันใหม่"
 // - Web Push (Phase 3): แสดงแจ้งเตือน และแตะแล้วเปิดหน้าที่เกี่ยวข้องในแอป
 
-const VERSION = 'v3.3.0-map-pin';
+const VERSION = 'v3.3.1-map-search';
 const SHELL_CACHE = 'etworks-shell-' + VERSION;
 const CDN_CACHE = 'etworks-cdn-v1';
 
@@ -15,14 +15,16 @@ const SHELL = [
   './js/pages/home.js', './js/pages/money.js', './js/pages/txform.js', './js/pages/projects.js',
   './js/pages/schedule.js', './js/pages/jobform.js', './js/pages/report.js', './js/pages/settings.js', './js/pages/audit.js', './js/pages/backup.js',
   './js/pages/project.js', './js/pages/projectlist.js', './js/pages/receivables.js', './js/pages/recvpage.js', './js/pages/create.js',
-  './js/pages/customers.js', './js/pages/quotes.js', './js/pages/doc.js', './js/pages/taskdone.js',
+  './js/pages/customers.js', './js/pages/quotes.js', './js/pages/doc.js', './js/pages/taskdone.js', './js/mappicker.js',
   './icons/192.png', './icons/512.png', './icons/apple-touch-icon.png', './icons/favicon-32.png', './icons/badge-96.png',
 ];
 // CDN ที่เก็บไว้ได้ (ไฟล์ library / ฟอนต์ ไม่ใช่ข้อมูลผู้ใช้)
-const CDN_HOSTS = ['esm.sh', 'fonts.googleapis.com', 'fonts.gstatic.com'];
+const CDN_HOSTS = ['esm.sh', 'fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net'];
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(SHELL_CACHE).then(c => c.addAll(SHELL)));
+  // cache: 'reload' = ดึงจาก server จริง ไม่เอาไฟล์เก่าใน cache ของเบราว์เซอร์ (GitHub Pages เก็บไว้ 10 นาที)
+  // ไม่งั้นเวอร์ชันใหม่อาจได้ JS ใหม่แต่ CSS เก่า หน้าตาเพี้ยน
+  event.waitUntil(caches.open(SHELL_CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' })))));
   // ไม่ skipWaiting เอง — รอผู้ใช้แตะ "โหลดเวอร์ชันใหม่" เพื่อไม่ให้หน้าเปลี่ยนกลางคันตอนกรอกฟอร์ม
 });
 
@@ -41,7 +43,9 @@ self.addEventListener('message', event => {
 async function staleWhileRevalidate(request, cacheName, event) {
   const cache = await caches.open(cacheName);
   const cached = await cache.match(request, { ignoreSearch: request.mode === 'navigate' });
-  const network = fetch(request).then(res => {
+  // ไฟล์ของเว็บเอง: ถาม server ทุกครั้ง (no-cache = ตรวจ ETag) ให้ cache อัปเดตทันรอบถัดไป
+  const fresh = cacheName === SHELL_CACHE && request.mode !== 'navigate' ? new Request(request, { cache: 'no-cache' }) : request;
+  const network = fetch(fresh).then(res => {
     if (res && (res.ok || res.type === 'opaque')) cache.put(request, res.clone());
     return res;
   }).catch(() => null);
