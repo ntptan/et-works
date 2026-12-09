@@ -5,6 +5,7 @@ import { icon } from '../icons.js';
 import { $, esc, toast, errText } from '../ui.js';
 import { setPageTitle } from '../app.js';
 import { calcQuote } from './quotes.js';
+import { paperToPdf, shareOrDownload } from '../pdfshare.js';
 import { RECEIPT_KIND, PAY_METHODS, openVoidReceipt } from './salesreceipt.js';
 
 const num = n => new Intl.NumberFormat('th-TH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(n) || 0);
@@ -60,8 +61,8 @@ export async function renderDoc() {
         ${doc.receipt ? `<div class="chips doc-copy" role="radiogroup" aria-label="ฉบับ">
           <button type="button" class="chip" role="radio" data-copy="ต้นฉบับ" aria-checked="true">ต้นฉบับ (ให้ลูกค้า)</button>
           <button type="button" class="chip" role="radio" data-copy="สำเนา" aria-checked="false">สำเนา (เก็บไว้)</button></div>` : ''}
-        <button type="button" id="docPrint" class="block">${icon('print')} พิมพ์ / บันทึก PDF</button>
-        <p class="muted small-note left">ในหน้าพิมพ์ เลือกเครื่องพิมพ์เป็น "บันทึกเป็น PDF" (Android) หรือกดแชร์ → พิมพ์ → ถ่างนิ้วที่ภาพตัวอย่าง (iPhone)</p>
+        <button type="button" id="docShare" class="block">${icon('share')} <span>แชร์ PDF (LINE / อีเมล)</span></button>
+        <button type="button" id="docPrint" class="secondary block">${icon('print')} พิมพ์</button>
         ${doc.receipt || (company.data?.name && company.data?.address) ? '' : '<p class="alert is-warn">ยังไม่ได้ใส่ที่อยู่บริษัท — ตั้งค่า → ข้อมูลบริษัท</p>'}
         <a class="link" href="${esc(doc.back)}">${esc(doc.backText)}</a>
         ${doc.receipt && !doc.voided ? '<button type="button" class="ghost-danger block" data-void>ยกเลิกใบนี้ (ออกผิด)</button>' : ''}
@@ -70,9 +71,59 @@ export async function renderDoc() {
     $('docPrint').onclick = () => window.print();
     if (doc.receipt) bindReceiptTools(area, doc);
     fitPaper();
+    setupShare(doc);
   } catch (e) {
     area.innerHTML = `<div class="card"><p>${esc('เปิดเอกสารไม่สำเร็จ: ' + errText(e))}</p><a class="button secondary" href="#/quotes">กลับ</a></div>`;
   }
+}
+
+// ---------- แชร์ PDF ----------
+// สร้างไฟล์ไว้ก่อนตั้งแต่เปิดหน้า → กดแชร์แล้วเมนูแชร์ขึ้นทันที (iPhone ต้องแชร์ทันทีหลังแตะ)
+let pdfJob = null;   // { key, promise, file }
+const copyNow = () => document.querySelector('#docArea .doc-copytag')?.textContent || '';
+const pdfName = doc => `${doc.no || 'document'}${copyNow() === 'สำเนา' ? '-สำเนา' : ''}.pdf`;
+
+function preparePdf(doc) {
+  const paperEl = document.querySelector('#docArea .doc-paper');
+  if (!paperEl) return null;
+  const key = doc.no + '|' + copyNow() + '|' + (doc.voided ? 'v' : '');
+  if (pdfJob?.key === key) return pdfJob;
+  const job = { key, file: null };
+  job.promise = paperToPdf(paperEl, pdfName(doc)).then(f => { job.file = f; return f; });
+  job.promise.catch(() => { if (pdfJob === job) pdfJob = null; });
+  pdfJob = job;
+  return job;
+}
+
+function setupShare(doc) {
+  const btn = $('docShare');
+  const label = btn.querySelector('span');
+  const idle = 'แชร์ PDF (LINE / อีเมล)';
+  pdfJob = null;
+  // เริ่มสร้างไฟล์หลังหน้าแสดงเสร็จ
+  setTimeout(() => { if (document.contains(btn)) preparePdf(doc); }, 400);
+  btn.onclick = async () => {
+    const job = preparePdf(doc);
+    if (!job) return;
+    if (!job.file) {
+      // ยังสร้างไม่เสร็จ: รอ แล้วให้แตะอีกครั้ง (เมนูแชร์ต้องเปิดทันทีหลังแตะ)
+      btn.disabled = true;
+      label.textContent = 'กำลังสร้าง PDF…';
+      try { await job.promise; }
+      catch (e) { btn.disabled = false; label.textContent = idle; return toast('สร้าง PDF ไม่สำเร็จ: ' + errText(e), 'error'); }
+      if (!document.contains(btn)) return;
+      btn.disabled = false;
+      label.textContent = 'PDF พร้อมแล้ว — แตะเพื่อแชร์';
+      return;
+    }
+    try {
+      const how = await shareOrDownload(job.file, `${doc.kindTh} ${doc.no}`);
+      if (how === 'downloaded') toast('ดาวน์โหลด PDF แล้ว', 'success');
+      label.textContent = idle;
+    } catch (e) {
+      toast(e.retry ? 'แตะปุ่มแชร์อีกครั้ง' : 'แชร์ไม่สำเร็จ: ' + errText(e), 'error');
+    }
+  };
 }
 
 // ย่อกระดาษ A4 (794px) ให้พอดีความกว้างจอ — ตอนพิมพ์ใช้ขนาดจริง
@@ -160,6 +211,7 @@ function bindReceiptTools(area, doc) {
     area.querySelectorAll('[data-copy]').forEach(x => x.setAttribute('aria-checked', String(x === b)));
     const tag = area.querySelector('.doc-copytag');
     if (tag) tag.textContent = b.dataset.copy;
+    preparePdf(doc); // ต้นฉบับ/สำเนา เปลี่ยน → สร้าง PDF ใหม่
   });
   area.querySelector('[data-void]')?.addEventListener('click', () =>
     openVoidReceipt(doc.receipt, { onDone: () => renderDoc() }));
@@ -213,7 +265,7 @@ function paper(d, co) {
     </section>
 
     ${d.installments.length ? `<section class="doc-block"><span class="doc-label">เงื่อนไขการชำระเงิน</span>
-      <ol class="doc-inst">${d.installments.map(x => `<li><span>${esc(x.label || 'งวด')} ${Number(x.percent) || 0}%${x.due ? ' · ภายใน ' + longDate(x.due) : ''}</span><b>${num(x.amount)}</b></li>`).join('')}</ol></section>` : ''}
+      <ol class="doc-inst">${d.installments.map((x, i) => `<li><span>${i + 1}. ${esc(x.label || 'งวด')} ${Number(x.percent) || 0}%${x.due ? ' · ภายใน ' + longDate(x.due) : ''}</span><b>${num(x.amount)}</b></li>`).join('')}</ol></section>` : ''}
     ${d.payText ? `<section class="doc-block"><span class="doc-label">ชำระโดย</span><p>${esc(d.payText)}</p></section>` : ''}
     ${d.showBank && co.bank ? `<section class="doc-block"><span class="doc-label">ชำระเงินโดยโอนเข้าบัญชี</span><p>${lines(co.bank)}</p></section>` : ''}
     ${d.note ? `<section class="doc-block"><span class="doc-label">หมายเหตุ</span><p>${lines(d.note)}</p></section>` : ''}
