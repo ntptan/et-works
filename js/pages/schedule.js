@@ -23,7 +23,9 @@ export function projectColor(id) {
   return PALETTE[(i < 0 ? 0 : i) % PALETTE.length];
 }
 export const projectName = id => store.projects.find(p => p.id === id)?.name || 'Project';
-export const canEditJob = j => j.created_by === store.user?.id || store.projectRoles.get(j.project_id) === 'admin';
+// ลบ/ย้าย Project: คนสร้างงานหรือ Admin · แก้ไข: บวกคนที่ไปงานนั้นด้วย (migration 20261220100000)
+export const canDeleteJob = j => j.created_by === store.user?.id || store.projectRoles.get(j.project_id) === 'admin';
+export const canEditJob = j => canDeleteJob(j) || (j.attendee_ids || []).includes(store.user?.id);
 export const shortName = email => (email || 'สมาชิก').split('@')[0];
 export function timeText(j) {
   if (!j.start_time) return 'ทั้งวัน';

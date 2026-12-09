@@ -89,3 +89,4 @@ schema ทั้งหมดอยู่ใน `supabase/000_full_schema.sql` (�
 - [x] ความคืบหน้า + สถานะ Project + เงินค้างรับ (js/pages/project.js, js/pages/receivables.js, js/progress.js, หน้า #/project?id=… · migration 20261217100000 รันแล้ว · cron แจ้งเงินค้างรับ 07:35 · backup รวมตารางใหม่แล้ว)
 - [x] v3 ออกแบบใหม่ + ลูกค้า + ใบเสนอราคา/ใบแจ้งหนี้ (แถบหัวกรมท่า, เมนูล่าง วันนี้/Project/+/ตารางงาน/เงิน · js/pages/create.js, projectlist.js, recvpage.js, customers.js, quotes.js, doc.js · migration 20261218100000 รันแล้ว · backup รวมตารางใหม่แล้ว · พิมพ์ PDF ผ่าน window.print())
 - [x] เชื่อมขั้นตอน ↔ งาน + ยืนยันติ๊กเสร็จพร้อมรายละเอียด (js/pages/taskdone.js · work_schedules.task_id, project_tasks.done_note · migration 20261219100000 รันแล้ว)
+- [x] คนที่ไปงาน (attendee_ids) แก้ไขงานนั้นได้ แต่ลบ/ย้าย Project ไม่ได้ (migration 20261220100000 รันแล้ว · canEditJob / canDeleteJob ใน schedule.js)

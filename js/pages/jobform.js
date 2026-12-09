@@ -5,7 +5,7 @@ import { store, remember, recall } from '../store.js';
 import { esc, toISODate, parseDate, thaiDate, toast, openSheet, closeSheet, confirmDialog, errText } from '../ui.js';
 import { projectOptions as projectOpts, openProject } from '../progress.js';
 import { setTaskDone, saveErr } from './taskdone.js';
-import { reloadSchedule, membersOf, attendeeNames, projectName, canEditJob, shortName, timeText } from './schedule.js';
+import { reloadSchedule, membersOf, attendeeNames, projectName, canEditJob, canDeleteJob, shortName, timeText } from './schedule.js';
 
 const WORK_TYPES = ['ประชุม (Meeting)', 'งานก่อสร้าง', 'นัดคุยกับลูกค้า', 'สำรวจหน้างาน', 'ติดตั้งระบบ',
   'PM / ซ่อมบำรุง', 'ส่งมอบงาน', 'งานเอกสาร', 'งานทั่วไป'];
@@ -136,6 +136,8 @@ export async function openJobForm(job = null, { date, projectId, copyFrom, taskI
   }
 
   f.project.onchange = () => { resetWarn(); renderPeople(); renderTasks(); };
+  // คนที่ไปงาน (ไม่ใช่คนสร้าง/Admin) แก้ได้ แต่ย้ายไป Project อื่นไม่ได้
+  if (job && !canDeleteJob(job)) f.project.disabled = true;
   [f.date, f.start, f.end].forEach(el => el.addEventListener('change', resetWarn));
   form.querySelector('[data-cancel]').onclick = () => closeSheet();
 
@@ -226,6 +228,7 @@ export function openJobDetail(j) {
   const map = j.work_site ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(j.work_site)}` : '';
   const row = (label, value) => value ? `<div class="detail-row"><dt>${label}</dt><dd>${value}</dd></div>` : '';
   const editable = canEditJob(j);
+  const deletable = canDeleteJob(j);
   const sheet = openSheet(`
     <dl class="job-detail">
       ${row('วันที่', esc(thaiDate(j.work_date)))}
@@ -243,7 +246,8 @@ export function openJobDetail(j) {
       <button type="button" class="secondary" data-copy>คัดลอกไปวันอื่น</button>
       ${editable ? '<button type="button" data-edit>แก้ไข</button>' : ''}
     </div>
-    ${editable ? '<button type="button" class="ghost-danger block" data-delete>ลบงานนี้</button>' : '<p class="muted small-note">แก้ไข/ลบได้เฉพาะคนสร้างงานหรือ Admin ของ Project</p>'}
+    ${deletable ? '<button type="button" class="ghost-danger block" data-delete>ลบงานนี้</button>'
+      : `<p class="muted small-note">${editable ? 'คุณแก้ไขงานนี้ได้เพราะมีชื่อไปงาน · ลบได้เฉพาะคนสร้างงานหรือ Admin' : 'แก้ไขได้เฉพาะคนที่ไป คนสร้างงาน หรือ Admin ของ Project'}</p>`}
   `, { title: j.job_title || 'งาน' });
   sheet.querySelector('[data-copy]').onclick = () => openJobForm(null, { copyFrom: j });
   // ปิด sheet (history.back) ก่อน แล้วค่อยเปลี่ยนหน้า กันประวัติของปุ่มย้อนกลับสลับกัน
