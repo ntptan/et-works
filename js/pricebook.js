@@ -30,56 +30,76 @@ export function ageText(iso) {
 export const dateShort = iso => iso ? parseDate(String(iso).slice(0, 10)).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) : '';
 export const isStale = iso => daysAgo(iso) > STALE_DAYS;
 
-// แถวใบเสนอราคา → สมุดราคา (เรียงรายการตามครั้งล่าสุดที่ใช้)
-export function buildPriceBook(rows, custNames = new Map()) {
-  const sorted = [...(rows || [])].sort((a, b) =>
-    String(b.issue_date || '').localeCompare(String(a.issue_date || '')) || String(b.created_at || '').localeCompare(String(a.created_at || '')));
-  const book = new Map();
-  for (const row of sorted) {
+// แถวใบเสนอราคา + ราคาจากซัพ (price_refs) → สมุดราคา (เรียงรายการตามครั้งล่าสุด)
+// h = หนึ่งครั้งในประวัติ: จากใบเสนอราคา (qid, price) หรือจากซัพ (sup = id ของ price_refs, price = null)
+export function buildPriceBook(rows, custNames = new Map(), sups = []) {
+  const events = [];
+  for (const row of rows || []) {
     for (const it of row.items || []) {
       const desc = String(it.desc || '').trim();
-      const key = itemKey(desc);
-      if (!key) continue;
-      let e = book.get(key);
-      if (!e) {
-        e = { key, desc, unit: it.unit || '', price: it.price ?? '', cost: '', shop: '', url: '', file: '', file_name: '',
-          date: row.issue_date, costDate: null, refDate: null, min: Infinity, max: -Infinity, hist: [] };
-        book.set(key, e);
-      }
-      const h = {
+      if (!desc) continue;
+      events.push({ desc, at: row.created_at || '',
         qid: row.id, doc_no: row.doc_no || '', status: row.status || '', customer: custNames.get(row.customer_id) || '',
         date: row.issue_date, qty: num(it.qty), unit: it.unit || '', price: num(it.price),
         cost: hasVal(it.cost) ? num(it.cost) : null,
-        shop: String(it.ref_shop || '').trim(), url: String(it.ref_url || '').trim(), file: it.ref_file || '', file_name: it.ref_file_name || '',
-      };
-      e.hist.push(h);
+        shop: String(it.ref_shop || '').trim(), url: String(it.ref_url || '').trim(), file: it.ref_file || '', file_name: it.ref_file_name || '' });
+    }
+  }
+  for (const r of sups || []) {
+    const desc = String(r.item || '').trim();
+    if (!desc) continue;
+    events.push({ desc, at: r.created_at || '', sup: r.id, row: r,
+      date: r.quoted_on, qty: null, unit: r.unit || '', price: null,
+      cost: hasVal(r.cost) ? num(r.cost) : null, note: r.note || '',
+      shop: String(r.shop || '').trim(), url: String(r.url || '').trim(), file: r.file_path || '', file_name: r.file_name || '' });
+  }
+  events.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.at).localeCompare(String(a.at)));
+  const book = new Map();
+  for (const h of events) {
+    const key = itemKey(h.desc);
+    let e = book.get(key);
+    if (!e) {
+      e = { key, desc: h.desc, unit: h.unit, price: '', cost: '', shop: '', url: '', file: '', file_name: '',
+        date: h.date, costDate: null, refDate: null, min: Infinity, max: -Infinity, sells: 0, sups: 0, hist: [] };
+      book.set(key, e);
+    }
+    e.hist.push(h);
+    if (!e.unit && h.unit) e.unit = h.unit;
+    if (h.price !== null) {
+      if (!e.sells) e.price = h.price; // ราคาขายล่าสุด
+      e.sells++;
       e.min = Math.min(e.min, h.price);
       e.max = Math.max(e.max, h.price);
-      // ต้นทุนล่าสุดที่มีจริง (ไม่จำเป็นต้องเป็นใบล่าสุด)
-      if (h.cost !== null && e.costDate === null) { e.cost = h.cost; e.costDate = h.date || ''; }
-      // แหล่งอ้างอิงล่าสุดที่มี
-      if ((h.shop || h.url || h.file) && e.refDate === null) {
-        Object.assign(e, { shop: h.shop, url: h.url, file: h.file, file_name: h.file_name, refDate: h.date || '' });
-      }
+    } else e.sups++;
+    // ต้นทุนล่าสุดที่มีจริง (ไม่จำเป็นต้องเป็นครั้งล่าสุด)
+    if (h.cost !== null && e.costDate === null) { e.cost = h.cost; e.costDate = h.date || ''; }
+    // แหล่งอ้างอิงล่าสุดที่มี
+    if ((h.shop || h.url || h.file) && e.refDate === null) {
+      Object.assign(e, { shop: h.shop, url: h.url, file: h.file, file_name: h.file_name, refDate: h.date || '' });
     }
   }
   return [...book.values()];
 }
 
+// ตาราง price_refs ยังไม่มี (ยังไม่รัน migration) → ใช้เฉพาะใบเสนอราคา
+const noPriceRefs = error => /price_refs/.test(error?.message || '') && /exist|schema cache/i.test(error?.message || '');
+
 // โหลดจาก Supabase · คืน { list, error }
 export async function loadPriceBook({ withCustomers = false } = {}) {
-  const [{ data, error }, cust] = await Promise.all([
+  const [{ data, error }, cust, sup] = await Promise.all([
     sb.from('quotations').select('id,doc_no,customer_id,status,issue_date,created_at,items').order('created_at', { ascending: false }).limit(LIMIT),
     withCustomers ? sb.from('customers').select('id,name') : Promise.resolve({ data: [] }),
+    sb.from('price_refs').select('*').order('quoted_on', { ascending: false }).limit(LIMIT),
   ]);
   if (error) return { list: [], error };
+  if (sup.error && !noPriceRefs(sup.error)) return { list: [], error: sup.error };
   const names = new Map((cust.data || []).map(c => [c.id, c.name]));
-  return { list: buildPriceBook(data, names), error: null };
+  return { list: buildPriceBook(data, names, sup.data || []), error: null };
 }
 
 // ช่วงราคาขาย เช่น "฿1,200.00" หรือ "฿1,000.00–1,200.00"
 export function rangeText(e) {
-  if (!e.hist.length) return '';
+  if (!e.sells) return '';
   if (Math.abs(e.max - e.min) < 0.005) return money(e.max);
   return money(e.min) + '–' + money(e.max).replace(/^\s*฿\s*/, '');
 }
@@ -88,7 +108,7 @@ const marginOf = (price, cost) => price > 0 && cost !== null ? Math.round((price
 
 // สรุปสั้น ๆ ใต้ชื่อรายการ (ใช้ในคำแนะนำและหน้าราคา)
 export function refLineHtml(e) {
-  const parts = [`ขาย ${esc(rangeText(e))}${e.hist.length > 1 ? ` (${e.hist.length} ครั้ง)` : ''}`];
+  const parts = [e.sells ? `ขาย ${esc(rangeText(e))}${e.sells > 1 ? ` (${e.sells} ครั้ง)` : ''}` : 'ยังไม่เคยเสนอ'];
   if (e.costDate !== null) {
     parts.push(`ทุน ${esc(money(e.cost))}`);
   }
@@ -101,13 +121,35 @@ export function refLineHtml(e) {
 // ---------- ประวัติของรายการ (sheet) ----------
 const STATUS = { draft: 'ร่าง', sent: 'ส่งแล้ว', accepted: 'ตกลง', rejected: 'ไม่ผ่าน' };
 
-function histRowHtml(h) {
-  const m = marginOf(h.price, h.cost);
+function linksHtml(h) {
   const url = safeUrl(h.url);
-  const links = [
+  return [
     url ? `<a class="pb-link" href="${esc(url)}" target="_blank" rel="noopener">${icon('link')} ${esc(urlHost(h.url) || 'ลิงก์')}</a>` : '',
     h.file ? `<button type="button" class="pb-link" data-ref-file="${esc(h.file)}">${icon('clip')} ${esc(h.file_name || (isPdfRef(h.file) ? 'ไฟล์ PDF' : 'รูปใบเสนอราคา'))}</button>` : '',
   ].join('');
+}
+
+// ครั้งที่บันทึกเป็น "ราคาจากซัพ" (ยังไม่ได้เสนอลูกค้า) — แก้/ลบได้
+function supRowHtml(h) {
+  const links = linksHtml(h);
+  return `<li class="pb-hist is-sup">
+    <div class="pb-hist-top">
+      <b>ราคาจากซัพ</b><small>${esc(dateShort(h.date))}</small>
+      <button type="button" class="small secondary pb-edit" data-edit-sup="${esc(h.sup)}">${icon('edit')} แก้ไข</button>
+    </div>
+    <dl class="pb-nums">
+      <div><dt>ทุน/หน่วย</dt><dd>${h.cost === null ? '<span class="muted">-</span>' : esc(money(h.cost))}</dd></div>
+      <div><dt>หน่วย</dt><dd>${esc(h.unit || '-')}</dd></div>
+    </dl>
+    ${h.shop || h.note ? `<small class="muted">${esc([h.shop ? 'ซื้อจาก ' + h.shop : '', h.note].filter(Boolean).join(' · '))}</small>` : ''}
+    ${links ? `<div class="pb-links">${links}</div>` : ''}
+  </li>`;
+}
+
+function histRowHtml(h) {
+  if (h.sup) return supRowHtml(h);
+  const m = marginOf(h.price, h.cost);
+  const links = linksHtml(h);
   return `<li class="pb-hist">
     <div class="pb-hist-top">
       <a href="#/quote?id=${encodeURIComponent(h.qid)}" data-go-quote><b>${esc(h.doc_no || 'ฉบับร่าง')}</b></a>
@@ -128,12 +170,18 @@ export function openPriceHistory(e) {
   const stale = e.costDate !== null && isStale(e.costDate);
   const sheet = openSheet(`
     <div class="pb-sum">
-      <div><small>ราคาขาย</small><b>${esc(rangeText(e))}</b></div>
+      <div><small>ราคาขาย</small><b>${e.sells ? esc(rangeText(e)) : '-'}</b></div>
       <div><small>ทุนล่าสุด</small><b>${e.costDate !== null ? esc(money(e.cost)) : '-'}</b>${e.costDate ? `<small class="${stale ? 'pb-stale' : 'muted'}">${stale ? icon('alert') + ' ' : ''}${esc(dateShort(e.costDate))}</small>` : ''}</div>
     </div>
     ${stale ? `<p class="pb-warn">${icon('alert')} ต้นทุนนี้เก่ากว่า ${STALE_DAYS} วัน ควรเช็กราคากับร้านอีกครั้ง</p>` : ''}
-    <ul class="pb-hist-list">${e.hist.map(histRowHtml).join('')}</ul>`, { title: e.desc, guard: false });
+    <ul class="pb-hist-list">${e.hist.map(histRowHtml).join('')}</ul>
+    <button type="button" class="secondary block pb-add" data-add-sup>${icon('plus')} บันทึกราคาซัพของรายการนี้</button>`, { title: e.desc, guard: false });
+  // ฟอร์มราคาซัพโหลดตอนใช้ (กัน import วนกัน)
+  const form = fn => import('./pages/priceref.js').then(fn).catch(err => toast('เปิดฟอร์มไม่ได้: ' + err.message, 'error'));
+  sheet.querySelector('[data-add-sup]').onclick = () => form(m => m.openPriceRefForm(null, { item: e.desc, unit: e.unit }));
   sheet.querySelector('.pb-hist-list').addEventListener('click', ev => {
+    const ed = ev.target.closest('[data-edit-sup]');
+    if (ed) { const h = e.hist.find(x => x.sup === ed.dataset.editSup); if (h) form(m => m.openPriceRefForm(h.row)); return; }
     const f = ev.target.closest('[data-ref-file]');
     if (f) { openRef(f.dataset.refFile).catch(err => toast('เปิดไฟล์ไม่ได้: ' + err.message, 'error')); return; }
     const a = ev.target.closest('[data-go-quote]');

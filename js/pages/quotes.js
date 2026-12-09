@@ -226,7 +226,7 @@ function renderSuggest(itemEl, text) {
   const wasHidden = box.hidden;
   box.hidden = !list.length;
   box.innerHTML = list.length ? `<small class="q-suggest-head">เคยใช้ — แตะเพื่อใส่ชื่อ หน่วย ราคา</small>${list.map((x, i) => `<button type="button" data-suggest="${i}">
-    <span>${esc(x.desc)}</span><small>${esc(x.unit || '-')} · ${money(Number(x.price) || 0)}</small>
+    <span>${esc(x.desc)}</span><small>${x.sells ? `${esc(x.unit || '-')} · ${money(Number(x.price) || 0)}` : `ทุน ${x.costDate !== null ? money(x.cost) : '-'}`}</small>
     <small class="pb-line">${refLineHtml(x)}</small></button>`).join('')}` : '';
   // เพิ่งโผล่ → เลื่อนให้เห็น (ไม่ให้แถบบันทึกด้านล่างบัง)
   if (wasHidden && list.length) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
@@ -353,8 +353,8 @@ function pastHintHtml(it) {
   if (!x) return '';
   const stale = x.costDate !== null && isStale(x.costDate);
   return `<button type="button" class="q-past${stale ? ' is-stale' : ''}" data-past-history>
-    <span class="q-past-main"><small>${icon('tag')} เคยเสนอ ${x.hist.length} ครั้ง · ล่าสุด ${esc(dateShort(x.date))}</small>
-      <b>ขาย ${esc(rangeText(x))}${x.costDate !== null ? ` · ทุน ${esc(money(x.cost))}` : ''}</b>
+    <span class="q-past-main"><small>${icon('tag')} ${x.sells ? `เคยเสนอ ${x.sells} ครั้ง` : ''}${x.sells && x.sups ? ' · ' : ''}${x.sups ? `ราคาซัพ ${x.sups} ครั้ง` : ''} · ล่าสุด ${esc(dateShort(x.date))}</small>
+      <b>${x.sells ? `ขาย ${esc(rangeText(x))}` : 'ยังไม่เคยเสนอ'}${x.costDate !== null ? ` · ทุน ${esc(money(x.cost))}` : ''}</b>
       ${stale ? `<small class="pb-stale">${icon('alert')} ทุนเก่า ${esc(ageText(x.costDate))} — เช็กราคาใหม่</small>` : ''}
       ${x.shop ? `<small>ซื้อจาก ${esc(x.shop)}</small>` : ''}</span>
     <span class="q-past-go">ประวัติ ${icon('chev')}</span>

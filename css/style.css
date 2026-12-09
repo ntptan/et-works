@@ -1751,3 +1751,14 @@ a.cust-row { text-decoration: none; }
 .pb-link svg { width: 15px; height: 15px; flex: none; }
 /* 4 แท็บ (ขาย) บนจอแคบ: ตัวเล็กลงให้พอดี */
 @media (max-width: 374px) { .seg-tabs:has(> a:nth-child(4)) { gap: 2px; } .seg-tabs:has(> a:nth-child(4)) a { padding: 0 2px; font-size: 13px; } }
+/* ราคาจากซัพ (pages/priceref.js) + เมนู + กลุ่มราคา */
+.action-ic.is-priceRef, .action-ic.is-prices { background: color-mix(in srgb, #8B5CF6 15%, transparent); color: #7C3AED; }
+@media (prefers-color-scheme: dark) { .action-ic.is-priceRef, .action-ic.is-prices { color: #A78BFA; } }
+.pr-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px; }
+.pr-row .sheet-field > span:first-child { display: flex; align-items: center; gap: 4px; }
+.pr-row .sheet-field > span:first-child svg { width: 13px; height: 13px; }
+.pb-hist.is-sup { background: var(--surface-2); border-style: dashed; }
+.pb-hist-top .pb-edit { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; }
+.pb-hist-top .pb-edit svg { width: 14px; height: 14px; }
+.pb-add { margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.pb-side .pb-cost { color: var(--muted); font-weight: 600; }

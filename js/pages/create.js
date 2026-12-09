@@ -11,6 +11,7 @@ import { selectedDate } from './schedule.js';
 import { todayISO, isDone } from '../progress.js';
 import { pickInvoice, pickReceipt } from './doclists.js';
 import { addCustomerAndOpen } from './customers.js';
+import { openPriceRefForm } from './priceref.js';
 
 const isAdminOf = id => store.projectRoles.get(id) === 'admin';
 
@@ -30,6 +31,10 @@ const GROUPS = [
     ['invoice', 'doc', 'ใบแจ้งหนี้', true],
     ['receipt', 'doc', 'ใบเสร็จ', true],
     ['customer', 'user', 'ลูกค้าใหม่', true],
+  ]],
+  ['ราคา', [
+    ['priceRef', 'tag', 'ราคาจากซัพ', true],
+    ['prices', 'coin', 'ดูราคาเก่า', true],
   ]],
 ];
 // ในหน้า Project ไม่มีเรื่องขายที่ผูกกับ Project ได้ตรง ๆ (ใบแจ้งหนี้/ใบเสร็จเลือกจากงวด) แต่ยังเปิดได้
@@ -64,6 +69,8 @@ function run(key, pid) {
   if (key === 'invoice') return go(pickInvoice);
   if (key === 'receipt') return go(pickReceipt);
   if (key === 'customer') return go(addCustomerAndOpen);
+  if (key === 'priceRef') return go(() => openPriceRefForm());
+  if (key === 'prices') { location.hash = '#/prices'; return; }
   if (key === 'steps') {
     if (pid) return go(() => openAddTasksFor(pid));
     return go(pickProjectForSteps);
