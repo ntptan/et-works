@@ -1319,6 +1319,13 @@ button.recv-ok { min-height: var(--tap); padding: 4px 14px; color: var(--income)
 .q-main small { color: var(--muted); font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .q-side { display: grid; justify-items: end; gap: 4px; }
 .q-side b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.doc-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.doc-kinds button { padding: 4px 2px; }
+.pick-list { display: grid; }
+.pick-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 60px; padding: 10px 4px; background: none; border: 0; border-bottom: .5px solid var(--line); border-radius: 0; color: var(--ink); text-align: left; font: inherit; cursor: pointer; }
+.pick-row:last-child { border-bottom: 0; }
+.pick-row:active { background: var(--press); }
+.pick-amt { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .q-form { display: grid; gap: 14px; }
 .q-card { gap: 12px; }
 .q-card .section-head { padding: 0; }

@@ -8,6 +8,7 @@ import { navigate } from '../router.js';
 import { setPageTitle, refreshProjects } from '../app.js';
 import { projectOptions, todayISO, openProject } from '../progress.js';
 import { loadCustomers, openCustomerForm } from './customers.js';
+import { invoiceTools, receiptTools, renderInvoiceList, renderReceiptList, pickInvoice, pickReceipt } from './doclists.js';
 
 export const STATUS_LABEL = { draft: 'ร่าง', sent: 'ส่งแล้ว', accepted: 'ลูกค้าตกลง', rejected: 'ไม่ผ่าน' };
 const FILTERS = [['all', 'ทั้งหมด'], ['draft', 'ร่าง'], ['sent', 'ส่งแล้ว'], ['accepted', 'ตกลง'], ['rejected', 'ไม่ผ่าน']];
@@ -33,35 +34,56 @@ let filter = 'all';
 let quotes = [];
 let listBound = false;
 
+// ชนิดเอกสารที่เลือกอยู่ (จำไว้ตอนกลับมาหน้านี้)
+let docKind = 'quote';
+const DOC_KINDS = [['quote', 'ใบเสนอราคา'], ['invoice', 'ใบแจ้งหนี้'], ['receipt', 'ใบเสร็จ']];
+
 export async function renderQuotes() {
   const area = $('quotesArea');
   if (!listBound) {
     listBound = true;
     area.innerHTML = `
-      <div class="card list-tools">
-        <div class="btn-row two">
-          <a class="button" href="#/quote?id=new">${icon('plus')} สร้างใหม่</a>
-          <a class="button secondary" href="#/customers">${icon('user')} ลูกค้า</a>
-        </div>
-        <div id="qFilter" class="chip-row" role="radiogroup" aria-label="สถานะ">${FILTERS.map(([k, l]) =>
-          `<button type="button" class="chip" role="radio" data-qf="${k}" aria-checked="${k === filter}">${l}</button>`).join('')}</div>
-      </div>
-      <p class="page-lead">ใบแจ้งหนี้: เปิดจากรายการเงินค้างรับ แล้วกด "ใบแจ้งหนี้"</p>
+      <div id="docKind" class="segmented doc-kinds" role="radiogroup" aria-label="ชนิดเอกสาร">${DOC_KINDS.map(([k, l]) =>
+        `<button type="button" role="radio" data-dk="${k}" aria-checked="${k === docKind}">${l}</button>`).join('')}</div>
+      <div id="docTools" class="card list-tools"></div>
       <div id="qList"></div>`;
-    $('qFilter').onclick = e => {
-      const b = e.target.closest('[data-qf]');
+    $('docKind').onclick = e => {
+      const b = e.target.closest('[data-dk]');
+      if (!b || b.dataset.dk === docKind) return;
+      docKind = b.dataset.dk;
+      $('docKind').querySelectorAll('[data-dk]').forEach(x => x.setAttribute('aria-checked', String(x === b)));
+      renderQuotes();
+    };
+    $('docTools').onclick = e => {
+      const b = e.target.closest('button');
       if (!b) return;
-      filter = b.dataset.qf;
-      $('qFilter').querySelectorAll('[data-qf]').forEach(x => x.setAttribute('aria-checked', String(x === b)));
-      renderList();
+      if (b.dataset.qf) {
+        filter = b.dataset.qf;
+        $('docTools').querySelectorAll('[data-qf]').forEach(x => x.setAttribute('aria-checked', String(x === b)));
+        renderList();
+      }
+      if ('newInvoice' in b.dataset) pickInvoice();
+      if ('newReceipt' in b.dataset) pickReceipt();
     };
   }
-  if (!quotes.length) $('qList').innerHTML = skeletonRows(3);
+  const tools = $('docTools');
+  const host = $('qList');
+  if (docKind === 'invoice') { tools.innerHTML = invoiceTools(); return renderInvoiceList(host); }
+  if (docKind === 'receipt') { tools.innerHTML = receiptTools(); return renderReceiptList(host); }
+  tools.innerHTML = `
+    <div class="btn-row two">
+      <a class="button" href="#/quote?id=new">${icon('plus')} สร้างใหม่</a>
+      <a class="button secondary" href="#/customers">${icon('user')} ลูกค้า</a>
+    </div>
+    <div class="chip-row" role="radiogroup" aria-label="สถานะ">${FILTERS.map(([k, l]) =>
+      `<button type="button" class="chip" role="radio" data-qf="${k}" aria-checked="${k === filter}">${l}</button>`).join('')}</div>`;
+  if (!quotes.length) host.innerHTML = skeletonRows(3);
   const [{ data, error }, cust] = await Promise.all([
     sb.from('quotations').select('id,doc_no,title,customer_id,project_id,issue_date,valid_until,total,status').order('created_at', { ascending: false }),
     loadCustomers(),
   ]);
-  if (error) { $('qList').innerHTML = `<div class="empty"><p>${esc(failText(error, 'โหลดใบเสนอราคาไม่สำเร็จ: '))}</p></div>`; return; }
+  if (docKind !== 'quote') return; // ผู้ใช้สลับแท็บไปแล้วระหว่างโหลด
+  if (error) { host.innerHTML = `<div class="empty"><p>${esc(failText(error, 'โหลดใบเสนอราคาไม่สำเร็จ: '))}</p></div>`; return; }
   const names = new Map(cust.rows.map(c => [c.id, c.name]));
   quotes = (data || []).map(q => ({ ...q, customer: names.get(q.customer_id) || '' }));
   renderList();

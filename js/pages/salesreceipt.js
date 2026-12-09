@@ -15,7 +15,7 @@ export const PAY_METHODS = { transfer: 'โอนเงิน', cash: 'เงิ
 
 const isMissing = e => /receipts|issue_receipt|vat_registered/.test(e?.message || '') && /exist|schema cache|could not find/i.test(e?.message || '');
 const SETUP_MSG = 'ยังไม่ได้เปิดระบบใบเสร็จใน Supabase (รัน migration 20261223100000 ก่อน)';
-const goDoc = id => { closeSheet(); setTimeout(() => { location.hash = '#/doc?receipt=' + encodeURIComponent(id); }, 120); };
+const goDoc = (id, from) => { closeSheet(); setTimeout(() => { location.hash = '#/doc?receipt=' + encodeURIComponent(id) + (from ? '&from=' + from : ''); }, 120); };
 
 // ใบเสร็จที่ยังใช้ได้ของเงินงวดนี้ (ถ้ามี)
 export async function activeReceipt(receivableId) {
@@ -62,7 +62,7 @@ function taxProblems(co, cust) {
   return p;
 }
 
-export async function openIssueReceipt(r) {
+export async function openIssueReceipt(r, { from = '' } = {}) {
   let ctx;
   try { ctx = await loadContext(r); }
   catch (e) { return toast(isMissing(e) ? SETUP_MSG : 'โหลดข้อมูลไม่สำเร็จ: ' + errText(e), 'error'); }
@@ -133,7 +133,7 @@ export async function openIssueReceipt(r) {
     if (error) { err.textContent = isMissing(error) ? SETUP_MSG : 'ออกใบเสร็จไม่สำเร็จ: ' + errText(error); return; }
     toast(`ออก${kind.short}แล้ว`, 'success');
     window.dispatchEvent(new CustomEvent('et:data-changed'));
-    goDoc(data);
+    goDoc(data, from);
   };
 }
 

@@ -47,10 +47,12 @@ export async function renderDoc() {
   area.innerHTML = '<div class="card"><p class="muted">กำลังเตรียมเอกสาร…</p></div>';
   const company = await sb.from('company_info').select('*').maybeSingle();
   try {
+    const fromDocs = /[?&]from=docs/.test(hash);
     const doc = quoteId ? await quoteDoc(decodeURIComponent(quoteId))
       : invoiceId ? await invoiceDoc(decodeURIComponent(invoiceId))
       : receiptId ? await receiptDoc(decodeURIComponent(receiptId)) : null;
     if (!doc) throw new Error('ไม่พบเอกสาร');
+    if (fromDocs) Object.assign(doc, { back: '#/quotes', backText: 'กลับไปหน้าเอกสาร' });
     setPageTitle(doc.no, doc.kindTh);
     area.innerHTML = `
       <div class="card doc-tools">
