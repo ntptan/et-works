@@ -84,7 +84,7 @@ function drawPrices() {
   if (n) n.textContent = nStale ? ` ${nStale}` : '';
   const host = $('priceList');
   if (!list.length) { host.innerHTML = emptyState('ยังไม่มีรายการ — ราคาจะรวมมาที่นี่เองเมื่อบันทึกใบเสนอราคา หรือกด "เพิ่ม"'); return; }
-  const shown = sorted(list).filter(x => matchDoc(query, [x.desc, x.shop, x.unit, ...x.hist.map(h => h.shop)], [x.min, x.max, x.costDate !== null ? x.cost : null]));
+  const shown = sorted(list).filter(x => matchDoc(query, [x.desc, x.shop, x.unit, ...x.hist.map(h => h.shop)], [x.sells ? x.min : null, x.sells ? x.max : null, x.costDate !== null ? x.cost : null]));
   if (!shown.length) {
     host.innerHTML = `<div class="empty"><p>${esc(query ? `ไม่พบรายการที่ตรงกับ "${query}"` : 'ไม่มีรายการที่ต้นทุนเก่ากว่า 90 วัน')}</p></div>`;
     return;

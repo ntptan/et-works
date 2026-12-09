@@ -1676,13 +1676,6 @@ a.cust-row { text-decoration: none; }
 .is-member .nav .nav-item[data-route="work"] { order: 2; }
 
 /* ---------- แหล่งซื้อ / อ้างอิงในรายการใบเสนอราคา + สมุดราคา (quoteref.js, pricebook.js, pages/prices.js) ---------- */
-.q-ref { border-top: 1px dashed var(--line); padding-top: 4px; }
-.q-ref > summary { display: flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 4px; list-style: none; cursor: pointer; font-size: var(--fs-sm); font-weight: 600; color: var(--ink); }
-.q-ref > summary::-webkit-details-marker { display: none; }
-.q-ref > summary svg { width: 15px; height: 15px; flex: none; color: var(--muted); }
-.q-ref > summary small { margin-left: auto; color: var(--muted); font-weight: 400; font-size: var(--fs-xs); }
-.q-ref > summary::after { content: ""; width: 8px; height: 8px; margin: 0 4px 3px 6px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); transition: transform .15s; }
-.q-ref[open] > summary::after { transform: rotate(-135deg); margin-bottom: -3px; }
 .q-ref-body { display: grid; gap: 8px; padding-bottom: 8px; }
 .q-ref-body label { display: grid; gap: 2px; min-width: 0; }
 .q-ref-body label > span:first-child { font-size: 12px; color: var(--muted); padding-left: 4px; }

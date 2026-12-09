@@ -201,6 +201,12 @@ async function loadPastItems() {
   pastItems = list; // โหลดไม่ได้ก็ยังใช้ฟอร์มได้ (ไม่มีคำแนะนำ)
 }
 const pastOf = it => { const k = itemKey(it?.desc); return k ? pastItems.find(x => x.key === k) : null; };
+// เพิ่ม/แก้ราคาจากซัพ (จากประวัติ) ระหว่างแก้ใบ → โหลดสมุดราคาใหม่ แล้ววาดรายการใหม่ (ค่าที่พิมพ์อยู่เก็บใน q แล้ว)
+window.addEventListener('et:data-changed', async () => {
+  if (store.currentPage !== 'quote' || !q) return;
+  await loadPastItems();
+  if (store.currentPage === 'quote' && q && $('qItems')) renderItems();
+});
 
 // แหล่งอ้างอิงของรายการ (ภายใน ลูกค้าไม่เห็น)
 const REF_KEYS = ['ref_shop', 'ref_url', 'ref_file', 'ref_file_name'];
@@ -329,7 +335,6 @@ async function renderQuoteChain() {
 const isBlankItem = it => !String(it.desc || '').trim() && !toNumber(it.price);
 const fmtNum = n => Number(n).toLocaleString('th-TH', { maximumFractionDigits: 2 });
 
-// รายการที่ย่อ: บรรทัดเดียว แตะเพื่อแก้
 // ต้นทุน/กำไรของรายการเดียว
 const hasCost = it => String(it.cost ?? '').trim() !== '';
 const itemProfit = it => toNumber(it.qty) * (toNumber(it.price) - toNumber(it.cost));
@@ -361,6 +366,7 @@ function pastHintHtml(it) {
   </button>`;
 }
 
+// รายการที่ย่อ: บรรทัดเดียว แตะเพื่อแก้
 function itemSummary(it, i) {
   const line = toNumber(it.qty) * toNumber(it.price);
   const desc = String(it.desc || '').trim();
@@ -374,11 +380,10 @@ function itemSummary(it, i) {
   </div>`;
 }
 
-// รายการที่กำลังแก้
 // แท็บในรายการที่เปิดอยู่: ส่วนที่ลูกค้าเห็น (ชื่อ จำนวน ราคา) / ส่วนที่ดูเอง (ต้นทุน กำไร ร้าน ลิงก์ ไฟล์)
 let itemTab = 'cust';
 
-// ป้ายเล็กบนแท็บ "ต้นทุน" บอกกำไรโดยไม่ต้องเปิดแท็บ
+// ป้ายเล็กบนแท็บ "ดูเอง" บอกกำไรโดยไม่ต้องเปิดแท็บ
 function ownTabSub(it) {
   if (!hasCost(it)) return hasRef(it) ? 'มีร้าน/ลิงก์' : '';
   if (!(toNumber(it.price) > 0)) return 'ทุน ' + money(toNumber(it.cost));
@@ -617,13 +622,6 @@ function bindEditor() {
     if (el.id === 'qProject') q.project_id = el.value || null;
     if ('refInput' in el.dataset) attachRef(el);
   });
-  // จำว่าเปิดส่วนแหล่งอ้างอิงไว้ (วาดใหม่แล้วไม่หุบ)
-  form.addEventListener('toggle', e => {
-    const d = e.target;
-    if (!d.classList?.contains('q-ref')) return;
-    const it = q.items[Number(d.closest('[data-i]')?.dataset.i)];
-    if (it) it._refOpen = d.open;
-  }, true);
   form.addEventListener('click', onEditorClick);
   form.onsubmit = e => { e.preventDefault(); save(); };
   form.querySelectorAll('[data-f="desc"]').forEach(autoGrow);
