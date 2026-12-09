@@ -40,7 +40,7 @@ export async function renderQuotes() {
     area.innerHTML = `
       <div class="card list-tools">
         <div class="btn-row two">
-          <a class="button" href="#/quote?id=new">${icon('plus')} ใบเสนอราคา</a>
+          <a class="button" href="#/quote?id=new">${icon('plus')} สร้างใหม่</a>
           <a class="button secondary" href="#/customers">${icon('user')} ลูกค้า</a>
         </div>
         <div id="qFilter" class="chip-row" role="radiogroup" aria-label="สถานะ">${FILTERS.map(([k, l]) =>

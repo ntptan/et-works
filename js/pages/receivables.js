@@ -133,6 +133,6 @@ export function recvRow(r, { withProject = false, projectLabel = '' } = {}) {
       <span class="recv-meta">${withProject ? `<b>${esc(projectLabel)}</b> · ` : ''}${esc(when)}${due.text && r.status !== 'received' ? ` · <span class="${due.cls === 'is-late' ? 'recv-due' : 'recv-today'}">${esc(due.text)}</span>` : ''}</span>
     </button>
     <span class="recv-side"><b class="money-positive">${money(r.amount)}</b>
-      ${r.status === 'open' ? `<button type="button" class="small" data-recv-receive="${esc(r.id)}">ได้รับแล้ว</button>` : ''}</span>
+      ${r.status === 'open' ? `<button type="button" class="small secondary recv-ok" data-recv-receive="${esc(r.id)}">ได้รับแล้ว</button>` : ''}</span>
   </li>`;
 }

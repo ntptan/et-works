@@ -38,6 +38,8 @@ export function showPage(page) { navigate(page); }
 // หัวหน้า (แถบสีกรมท่า): ชื่อหน้า + บรรทัดรองเล็ก ๆ ด้านบน — หน้าอื่นเรียกเปลี่ยนเองได้
 export function setPageTitle(title, sub = '') {
   $('pageTitle').textContent = title;
+  // ชื่อยาว (เช่นชื่อ Project) → ตัวเล็กลง ไม่ให้แถบหัวสูงจนดันเนื้อหา
+  $('pageTitle').classList.toggle('is-long', String(title).length > 16);
   $('pageTitleSmall').textContent = title;
   $('pageSub').textContent = sub;
   $('pageSub').classList.toggle('hidden', !sub);

@@ -15,8 +15,9 @@ export async function renderReceivablesPage() {
     bound = true;
     area.innerHTML = `
       <div class="card recv-summary-card">
-        <div class="recv-total"><small>ค้างรับทั้งหมด</small><b id="rpTotal">–</b><span id="rpNote" class="muted"></span></div>
+        <div class="recv-total"><small>ค้างรับทั้งหมด</small><b id="rpTotal">–</b></div>
         <button type="button" id="rpAdd" class="small">+ เพิ่ม</button>
+        <span id="rpNote" class="muted recv-note"></span>
       </div>
       <div id="rpMode" class="segmented" role="radiogroup" aria-label="สถานะ">
         <button type="button" role="radio" data-mode="open" aria-checked="true">ยังไม่ได้รับ</button>

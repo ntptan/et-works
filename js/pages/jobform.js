@@ -226,25 +226,25 @@ export function openJobDetail(j) {
   const row = (label, value) => value ? `<div class="detail-row"><dt>${label}</dt><dd>${value}</dd></div>` : '';
   const editable = canEditJob(j);
   const deletable = canDeleteJob(j);
-  const sheet = openSheet(`
+  const sheet = openSheet(`<div class="detail-stack">
     <dl class="job-detail">
       ${row('วันที่', esc(thaiDate(j.work_date)))}
       ${row('เวลา', esc(timeText(j)))}
       ${row('Project', esc(projectName(j.project_id)))}
       ${j.task_id ? '<div class="detail-row" data-step-row><dt>ขั้นตอน</dt><dd class="muted">กำลังโหลด…</dd></div>' : ''}
-      ${row('สถานที่', map ? `${esc(j.work_site)}<br><a href="${map}" target="_blank" rel="noopener">เปิดแผนที่ ↗</a>` : '')}
+      ${row('สถานที่', map ? `${esc(j.work_site)}<a class="map-link" href="${map}" target="_blank" rel="noopener">เปิดแผนที่ ↗</a>` : '')}
       ${row('คนไป', esc(who))}
       ${row('หมายเหตุ', esc(j.note || '').replace(/\n/g, '<br>'))}
     </dl>
     <div data-step-action></div>
-    <button type="button" class="secondary block" data-project>ดูความคืบหน้า Project</button>
     <div class="sheet-actions">
       <button type="button" class="secondary" data-copy>คัดลอกไปวันอื่น</button>
       ${editable ? '<button type="button" data-edit>แก้ไข</button>' : ''}
     </div>
+    <button type="button" class="link-btn block" data-project>ดูความคืบหน้า Project</button>
     ${deletable ? '<button type="button" class="ghost-danger block" data-delete>ลบงานนี้</button>'
       : `<p class="muted small-note">${editable ? 'คุณแก้ไขงานนี้ได้เพราะมีชื่อไปงาน · ลบได้เฉพาะคนสร้างงานหรือ Admin' : 'แก้ไขได้เฉพาะคนที่ไป คนสร้างงาน หรือ Admin ของ Project'}</p>`}
-  `, { title: j.job_title || 'งาน' });
+  </div>`, { title: j.job_title || 'งาน' });
   sheet.querySelector('[data-copy]').onclick = () => openJobForm(null, { copyFrom: j });
   // ปิด sheet (history.back) ก่อน แล้วค่อยเปลี่ยนหน้า กันประวัติของปุ่มย้อนกลับสลับกัน
   sheet.querySelector('[data-project]').onclick = () => { closeSheet(); setTimeout(() => openProject(j.project_id), 150); };
@@ -264,7 +264,7 @@ async function showStep(sheet, j) {
     + (t.done && t.done_note ? `<br><span class="muted">${esc(t.done_note).replace(/\n/g, '<br>')}</span>` : '');
   if (t.done) return;
   const box = sheet.querySelector('[data-step-action]');
-  box.innerHTML = `<button type="button" class="block" data-step-done>${icon('check')} ขั้นตอนนี้เสร็จแล้ว</button>`;
+  box.innerHTML = `<button type="button" class="block ok-btn" data-step-done>${icon('check')} ขั้นตอนนี้เสร็จแล้ว</button>`;
   box.querySelector('[data-step-done]').onclick = async () => {
     const saved = await setTaskDone(t, true);
     if (saved) afterChange();
