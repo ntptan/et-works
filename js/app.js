@@ -82,16 +82,27 @@ export async function selectProject(id) {
   remember('project', id);
 }
 
-export async function loadProjects() {
+// โหลดรายชื่อ Project + สิทธิ์ของผู้ใช้ใหม่ (ไม่เปลี่ยนหน้า) — คืน true ถ้าสำเร็จ
+let projectsLoadedAt = 0;
+export async function refreshProjects() {
   const { data: rows, error: roleError } = await sb.from('project_members').select('project_id,role').eq('user_id', store.user.id);
-  if (roleError) return toast('โหลดสิทธิ์สมาชิกไม่สำเร็จ: ' + errText(roleError), 'error');
+  if (roleError) { toast('โหลดสิทธิ์สมาชิกไม่สำเร็จ: ' + errText(roleError), 'error'); return false; }
+  const { data, error } = await sb.from('projects').select('*').order('created_at', { ascending: true });
+  if (error) { toast('โหลด Project ไม่สำเร็จ: ' + errText(error), 'error'); return false; }
   store.projectRoles = new Map((rows || []).map(x => [x.project_id, x.role]));
   store.isAdmin = (rows || []).some(x => x.role === 'admin');
-
-  const { data, error } = await sb.from('projects').select('*').order('created_at', { ascending: true });
-  if (error) return toast('โหลด Project ไม่สำเร็จ: ' + errText(error), 'error');
   store.projects = data || [];
+  if (store.currentProject) store.currentProject = store.projects.find(p => p.id === store.currentProject.id) || null;
+  projectsLoadedAt = Date.now();
   resetScheduleCache();
+  return true;
+}
+
+// ใช้เทียบว่ารายชื่อ Project/สิทธิ์/สถานะเปลี่ยนไหม
+const projectsSignature = () => store.projects.map(p => `${p.id}:${p.name}:${p.status}:${p.budget}:${store.projectRoles.get(p.id)}`).join('|');
+
+export async function loadProjects() {
+  if (!(await refreshProjects())) return;
 
   if (!store.projects.length) {
     store.currentProject = null;
@@ -262,6 +273,15 @@ function bindEvents() {
     if (document.visibilityState === 'hidden' && store.user) {
       remember('page', store.currentPage);
       if (store.currentProject) remember('project', store.currentProject.id);
+    }
+    // กลับมาเปิดแอปที่ค้างไว้ (PWA ไม่มีดึงหน้าจอลงเพื่อรีเฟรช) → โหลด Project/สิทธิ์ใหม่ แล้ววาดหน้าปัจจุบันใหม่
+    if (document.visibilityState === 'visible' && store.user && loadedUserId === store.user.id && Date.now() - projectsLoadedAt > 60000) {
+      const before = projectsSignature();
+      refreshProjects().then(ok => {
+        if (!ok || projectsSignature() === before) return; // ไม่มีอะไรเปลี่ยน → ไม่ต้องวาดใหม่ (คงตำแหน่งเลื่อนเดิม)
+        renderNavForRole();
+        if (!document.querySelector('#sheet:not(.hidden)')) renderRoute(store.currentPage);
+      });
     }
   });
 }

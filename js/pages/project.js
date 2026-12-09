@@ -4,6 +4,7 @@ import { icon } from '../icons.js';
 import { store, remember, recall } from '../store.js';
 import { $, esc, money, signedMoney, thaiDate, thaiDateShort, toISODate, toast, openSheet, closeSheet, confirmDialog, errText } from '../ui.js';
 import { navigate } from '../router.js';
+import { refreshProjects } from '../app.js';
 import { isDone, percentOf, TEMPLATES, loadOpenReceivables, todayISO } from '../progress.js';
 import { openReceivableForm, receive, recvRow } from './receivables.js';
 import { openMoneyFor } from './money.js';
@@ -26,7 +27,9 @@ const shortDate = iso => thaiDateShort(toISODate(new Date(iso)));
 export async function renderProjectPage() {
   const m = location.hash.match(/[?&]id=([^&]+)/);
   const id = m ? decodeURIComponent(m[1]) : recall('project_view');
-  const p = store.projects.find(x => x.id === id);
+  let p = store.projects.find(x => x.id === id);
+  // Project ใหม่ที่แอปยังไม่รู้จัก (สร้าง/เพิ่มสิทธิ์หลังเปิดแอป) → โหลดรายชื่อใหม่ก่อน
+  if (!p && id && await refreshProjects()) p = store.projects.find(x => x.id === id);
   if (!p) {
     toast('ไม่พบ Project นี้ หรือคุณไม่ได้เป็นสมาชิก', 'error');
     navigate(store.isAdmin ? 'home' : 'schedule', { replace: true });
