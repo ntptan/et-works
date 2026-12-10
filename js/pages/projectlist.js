@@ -5,14 +5,15 @@ import { $, esc, money, signedMoney, errText, skeletonRows } from '../ui.js';
 import { setPageTitle } from '../app.js';
 import { loadProjectTotals } from './report.js';
 import { loadCustomers } from './customers.js';
-import { isDone, loadTaskStats, percentOf, progressText, openProject, loadOpenReceivables } from '../progress.js';
+import { isDone, loadTaskStats, percentOf, openProject, loadOpenReceivables } from '../progress.js';
 
 let status = 'active';
 let query = '';
 let data = [];      // [{ project, totals, stats, recv, customer }]
 let bound = false;
 
-const short = n => money(n).replace(/\.00(?=\D*$)/, '');
+// % แสดงท้ายแถบแล้ว → บรรทัดล่างบอกแค่ขั้นที่เหลือ
+const cardSub = s => !s || !s.total ? 'ยังไม่มีขั้นตอนงาน' : s.total - s.done ? `เสร็จ ${s.done}/${s.total} · เหลือ ${s.total - s.done} ขั้น` : 'ครบทุกขั้นแล้ว';
 
 // โหลดทุกอย่างที่การ์ดต้องใช้ (member ไม่โหลดข้อมูลเงิน)
 export async function loadProjectCards() {
@@ -44,8 +45,8 @@ export function projectCard(x) {
   const t = x.totals;
   const money_ = x.isAdmin && t
     ? `<span class="pc-money">
-        <span><small>กำไร</small><b class="${t.profit >= 0 ? 'profit-positive' : 'profit-negative'}">${signedMoney(t.profit).replace(/\.00(?=\D*$)/, '')}</b></span>
-        ${x.recv ? `<span><small>ค้างรับ</small><b>${short(x.recv)}</b></span>` : ''}
+        <span><small>กำไร</small><b class="${t.profit >= 0 ? 'profit-positive' : 'profit-negative'}">${signedMoney(t.profit)}</b></span>
+        ${x.recv ? `<span><small>ค้างรับ</small><b>${money(x.recv)}</b></span>` : ''}
       </span>`
     : '';
   return `<button type="button" class="card project-card${isDone(p) ? ' is-done' : ''}" data-project-id="${esc(p.id)}">
@@ -55,7 +56,7 @@ export function projectCard(x) {
       <span class="progress-track is-small${pct === 100 ? ' is-complete' : ''}" aria-hidden="true"><i style="width:${pct || 0}%"></i></span>
       <span class="pc-pct">${pct === null ? '' : pct + '%'}</span>
     </span>
-    <span class="pc-sub">${esc(progressText(x.stats))}</span>
+    <span class="pc-sub">${esc(cardSub(x.stats))}</span>
     ${money_}
   </button>`;
 }

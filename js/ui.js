@@ -181,12 +181,12 @@ export function openSheet(html, { title = '', onClose = null, guard = true } = {
 }
 
 // ช่องวันที่แสดงตามภาษาเครื่อง (บางเครื่องเป็น 12/08/2026) → เขียนวันที่แบบไทยกำกับไว้ใต้ช่อง
-function addThaiDateHints(root) {
-  root.querySelectorAll('input[type=date]').forEach(input => {
+export function addThaiDateHints(root, selector = 'input[type=date]', fmt = thaiDate) {
+  root.querySelectorAll(selector).forEach(input => {
     const hint = document.createElement('small');
     hint.className = 'date-hint';
     hint.setAttribute('aria-hidden', 'true');
-    const update = () => { hint.textContent = input.value ? thaiDate(input.value) : ''; };
+    const update = () => { hint.textContent = input.value ? fmt(input.value) : ''; };
     input.after(hint);
     input.addEventListener('input', update);
     input.addEventListener('change', update);

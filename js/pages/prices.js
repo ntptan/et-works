@@ -19,10 +19,10 @@ export async function renderPrices() {
     bound = true;
     area.innerHTML = `
       <div class="card pb-tools">
-        <div class="pb-search">
+        <div class="search-add">
           <label class="sr-only" for="priceSearch">ค้นหารายการ</label>
           <input id="priceSearch" type="search" placeholder="ค้นหารายการ" autocomplete="off" enterkeyhint="search">
-          <button type="button" id="priceAdd" class="pb-addbtn">${icon('plus')} เพิ่ม</button>
+          <button type="button" id="priceAdd" class="add-btn">${icon('plus')} เพิ่ม</button>
         </div>
         <div class="segmented pb-sort" id="priceSort" role="group" aria-label="เรียงตาม">${SORTS.map(([k, t]) =>
           `<button type="button" data-sort="${k}">${esc(t)}<span data-sort-n></span></button>`).join('')}</div>
@@ -62,17 +62,17 @@ function rowHtml(x) {
   const m = marginOf(x);
   const per = x.unit ? ' / ' + esc(x.unit) : '';
   const meta = [
-    x.sells ? `เสนอ ${x.sells} ครั้ง` : 'ยังไม่เคยเสนอ',
+    x.sells ? `เสนอ ${x.sells} ครั้ง` : '',
     x.sells > 1 && x.max - x.min >= 0.005 ? `ช่วง ${money(x.min)}–${money(x.max).replace(/^\s*฿\s*/, '')}` : '',
     x.shop,
   ].filter(Boolean).map(esc).join(' · ');
   return `<button type="button" class="pb-row" data-price="${esc(x.key)}">
     <span class="pb-name"><b>${esc(x.desc)}</b>${m === null ? '' : `<span class="pb-margin${m < 0 ? ' is-loss' : ''}">กำไร ${m}%</span>`}</span>
     <span class="pb-figs">
-      <span><small>ขายล่าสุด${per}</small><b>${x.sells ? esc(money(Number(x.price) || 0)) : '<span class="muted">-</span>'}</b></span>
-      <span><small>ทุนล่าสุด${per}</small><b>${x.costDate !== null ? esc(money(x.cost)) : '<span class="muted">-</span>'}</b></span>
+      <span><small>ขายล่าสุด${per}</small>${x.sells ? `<b>${esc(money(Number(x.price) || 0))}</b>` : '<b class="pb-none">ยังไม่เคยขาย</b>'}</span>
+      <span><small>ทุนล่าสุด${per}</small>${x.costDate !== null ? `<b>${esc(money(x.cost))}</b>` : '<b class="pb-none">ยังไม่ใส่ทุน</b>'}</span>
     </span>
-    <small class="pb-meta">${meta}</small>
+    ${meta ? `<small class="pb-meta">${meta}</small>` : ''}
     ${staleOf(x) ? `<small class="pb-stale">${icon('alert')} ทุนเก่า ${esc(ageText(x.costDate))} — เช็กราคาใหม่</small>` : ''}
   </button>`;
 }

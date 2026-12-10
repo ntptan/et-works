@@ -10,10 +10,10 @@ import { renderInvoiceList, drawInvoiceList, renderReceiptList, drawReceiptList,
 
 const MODES = [['open', 'ค้างรับ'], ['received', 'รับแล้ว'], ['invoice', 'ใบแจ้งหนี้'], ['receipt', 'ใบเสร็จ']];
 const TOOLS = {
-  open: ['addRecv', 'เพิ่มงวดเงินค้างรับ'],
+  open: ['addRecv', 'เพิ่ม', 'เพิ่มงวดเงินค้างรับ'],
   received: null,
-  invoice: ['newInvoice', 'ออกใบแจ้งหนี้'],
-  receipt: ['newReceipt', 'ออกใบเสร็จ'],
+  invoice: ['newInvoice', 'ออกใบ', 'ออกใบแจ้งหนี้'],
+  receipt: ['newReceipt', 'ออกใบ', 'ออกใบเสร็จ'],
 };
 const HINT = {
   open: 'งวดที่รอลูกค้าจ่าย แตะ "ได้รับแล้ว" เมื่อเงินเข้า',
@@ -36,8 +36,10 @@ export async function renderReceivablesPage() {
   if (!bound) { bound = true; area.innerHTML = shellHtml(); bindPage(); }
   $('rpMode').querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-checked', String(x.dataset.mode === mode)));
   const t = TOOLS[mode];
-  $('rpTools').innerHTML = (t ? `<button type="button" class="block" data-tool="${t[0]}">${icon('plus')} ${esc(t[1])}</button>` : '') +
-    `<p class="muted small-note left">${esc(HINT[mode])}</p>`;
+  const add = $('rpAdd');
+  add.hidden = !t;
+  if (t) { add.dataset.tool = t[0]; add.setAttribute('aria-label', t[2]); add.innerHTML = `${icon('plus')} ${esc(t[1])}`; }
+  $('rpHint').textContent = HINT[mode];
   const body = $('rpBody');
   const [open] = await Promise.all([loadOpenReceivables(), mode === 'invoice' ? renderInvoiceList(body, query) : mode === 'receipt' ? renderReceiptList(body, query) : null]);
   renderSummary(open);
@@ -50,12 +52,15 @@ function shellHtml() {
       <div class="recv-total"><small>ค้างรับทั้งหมด</small><b id="rpTotal">–</b></div>
       <span id="rpNote" class="muted recv-note"></span>
     </div>
-    <div id="rpMode" class="segmented rp-modes" role="radiogroup" aria-label="เก็บเงิน">${MODES.map(([k, l]) =>
-      `<button type="button" role="radio" data-mode="${k}" aria-checked="${k === mode}">${l}</button>`).join('')}</div>
-    <div class="card list-tools">
-      <label class="sr-only" for="rpSearch">ค้นหา</label>
-      <input id="rpSearch" type="search" placeholder="ค้นหาเลขที่ ลูกค้า งาน ยอดเงิน" autocomplete="off" enterkeyhint="search">
-      <div id="rpTools" class="rp-tools"></div>
+    <div class="card list-tools" id="rpTools">
+      <div class="search-add">
+        <label class="sr-only" for="rpSearch">ค้นหา</label>
+        <input id="rpSearch" type="search" placeholder="ค้นหาเลขที่ ลูกค้า" autocomplete="off" enterkeyhint="search">
+        <button type="button" id="rpAdd" class="add-btn" hidden></button>
+      </div>
+      <div id="rpMode" class="chip-row" role="radiogroup" aria-label="เก็บเงิน">${MODES.map(([k, l]) =>
+        `<button type="button" class="chip" role="radio" data-mode="${k}" aria-checked="${k === mode}">${l}</button>`).join('')}</div>
+      <p id="rpHint" class="muted small-note left"></p>
     </div>
     <div id="rpBody"></div>`;
 }

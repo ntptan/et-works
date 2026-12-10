@@ -3,7 +3,7 @@
 import { sb } from '../supabase.js';
 import { icon } from '../icons.js';
 import { store } from '../store.js';
-import { $, esc, money, thaiDateShort, toast, confirmDialog, errText, emptyState, skeletonRows, openSheet, closeSheet } from '../ui.js';
+import { $, esc, money, thaiDateShort, toast, confirmDialog, errText, emptyState, skeletonRows, openSheet, closeSheet, addThaiDateHints } from '../ui.js';
 import { navigate, setLeaveGuard } from '../router.js';
 import { setPageTitle, refreshProjects } from '../app.js';
 import { projectOptions, todayISO, openProject } from '../progress.js';
@@ -62,9 +62,11 @@ export async function renderQuotes() {
     listBound = true;
     area.innerHTML = `
       <div class="card list-tools">
-        <a class="button block" href="#/quote?id=new">${icon('plus')} สร้างใบเสนอราคา</a>
-        <label class="sr-only" for="docSearch">ค้นหาใบเสนอราคา</label>
-        <input id="docSearch" type="search" placeholder="ค้นหาเลขที่ ลูกค้า งาน ยอดเงิน" autocomplete="off" enterkeyhint="search">
+        <div class="search-add">
+          <label class="sr-only" for="docSearch">ค้นหาใบเสนอราคา</label>
+          <input id="docSearch" type="search" placeholder="ค้นหาเลขที่ ลูกค้า" autocomplete="off" enterkeyhint="search">
+          <a class="button add-btn" href="#/quote?id=new" aria-label="สร้างใบเสนอราคา">${icon('plus')} สร้าง</a>
+        </div>
         <div id="docTools" class="chip-row" role="radiogroup" aria-label="สถานะ">${FILTERS.map(([k, l]) =>
           `<button type="button" class="chip" role="radio" data-qf="${k}" aria-checked="${k === filter}">${l}</button>`).join('')}</div>
       </div>
@@ -259,7 +261,7 @@ function renderEditor() {
         <label class="sheet-field" for="qTitle"><span>ชื่องาน</span><input id="qTitle" maxlength="200" placeholder="เช่น ติดตั้ง Solar Rooftop 50 kW" value="${esc(q.title || '')}"></label>
         <label class="sheet-field" for="qProject"><span>Project</span>
           <select id="qProject"><option value="">สร้าง Project ใหม่ตอนลูกค้าตกลง</option>${projectOptions(projects, q.project_id)}</select></label>
-        <div class="field-pair">
+        <div class="field-pair q-dates">
           <label class="sheet-field grow" for="qDate"><span>วันที่</span><input id="qDate" type="date" value="${esc(q.issue_date)}"></label>
           <label class="sheet-field grow" for="qValid"><span>ยืนราคาถึง</span><input id="qValid" type="date" value="${esc(q.valid_until || '')}"></label>
         </div>
@@ -272,7 +274,7 @@ function renderEditor() {
         ${q.id ? '' : `<button type="button" class="link-btn q-copy-btn" data-copy-quote>${icon('copy')} คัดลอกรายการจากใบเสนอราคาเก่า</button>`}
       </div>
 
-      <div class="q-side">
+      <div class="q-aside">
       <div class="card q-card q-total-card">
         <div class="field-pair">
           <label class="sheet-field grow" for="qDiscount"><span>ส่วนลด (บาท)</span><input id="qDiscount" type="text" inputmode="decimal" placeholder="0" value="${q.discount ? esc(String(q.discount)) : ''}"></label>
@@ -319,6 +321,7 @@ function renderEditor() {
   renderItems();
   renderInstallments();
   renderTotals();
+  addThaiDateHints(area, '#qDate, #qValid', thaiDateShort); // ช่องครึ่งจอ → วันที่แบบสั้น
   bindEditor();
   if (locked) renderQuoteChain();
 }

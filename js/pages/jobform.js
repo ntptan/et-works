@@ -26,15 +26,15 @@ function formHtml(job, defaults) {
   return `
   <form class="tx-form job-form" novalidate${job ? ' data-edit' : ''}>
     <label class="sheet-field"><span>Project</span><select name="project">${projectOptions}</select></label>
-    <div class="sheet-field"><span>ขั้นตอน</span>
-      <div class="chips step-chips" data-steps><span class="muted">กำลังโหลด...</span></div>
-      <small class="field-hint" data-step-hint></small>
-    </div>
     <label class="sheet-field"><span>ชื่องาน *</span><input name="title" autocomplete="off" placeholder="เช่น ติดตั้งแผงโซลาร์ หลังคาโรงงาน" value="${esc(defaults.title)}"></label>
     <label class="sheet-field"><span>วันที่ *</span><input name="date" type="date" value="${esc(defaults.date)}"></label>
     <div class="field-pair">
       <label class="sheet-field"><span>เริ่ม</span><input name="start" type="time" value="${esc(hhmm(defaults.start))}"></label>
       <label class="sheet-field"><span>ถึง</span><input name="end" type="time" value="${esc(hhmm(defaults.end))}"></label>
+    </div>
+    <div class="sheet-field"><span>ขั้นตอน <small class="muted">(ไม่บังคับ)</small></span>
+      <div class="chips step-chips" data-steps><span class="muted">กำลังโหลด...</span></div>
+      <small class="field-hint" data-step-hint></small>
     </div>
     <div class="sheet-field"><label for="jobSite">สถานที่</label>
       <input id="jobSite" name="site" autocomplete="off" placeholder="ชื่อสถานที่ เช่น โรงงาน ABC บางนา" value="${esc(defaults.site)}">
@@ -70,6 +70,7 @@ export async function openJobForm(job = null, { date, projectId, copyFrom, taskI
     people: new Set(src?.attendee_ids || []),
     task: defaults.task,   // ขั้นตอนที่ผูก ('' = งานอื่นที่ไม่อยู่ในขั้นตอน)
     steps: [],             // ขั้นตอนของ Project ที่เลือก
+    allSteps: false,       // กด "ดูทั้งหมด" แล้ว
     warned: false,
     loc: defaults.loc,     // พิกัดที่ปักหมุด { lat, lng } หรือ null
     picker: null,          // แผนที่ที่เปิดอยู่
@@ -90,6 +91,8 @@ export async function openJobForm(job = null, { date, projectId, copyFrom, taskI
   }
 
   // ชิปขั้นตอนของ Project: ยังไม่เสร็จขึ้นก่อน, เสร็จแล้วมี ✓ · "ไม่ผูกขั้นตอน" = งานทั่วไป เช่น ประชุม
+  // ขั้นตอนเยอะ → แสดงเฉพาะที่ยังไม่เสร็จ 4 อันแรก (+ อันที่เลือกไว้) แล้วมีชิป "ดูทั้งหมด"
+  const STEP_PEEK = 4;
   function renderSteps() {
     const box = form.querySelector('[data-steps]');
     const hint = form.querySelector('[data-step-hint]');
@@ -97,11 +100,17 @@ export async function openJobForm(job = null, { date, projectId, copyFrom, taskI
     if (!steps.length) {
       box.innerHTML = '';
       hint.textContent = 'Project นี้ยังไม่มีขั้นตอน (ตั้งขั้นตอนได้ที่หน้า Project)';
-    } else {
-      box.innerHTML = steps.map(t => `<button type="button" class="chip${t.done ? ' is-done' : ''}" data-step="${esc(t.id)}" aria-pressed="${state.task === t.id}">${t.done ? '✓ ' : ''}${esc(t.title)}</button>`).join('')
-        + `<button type="button" class="chip is-other" data-step="" aria-pressed="${!state.task}">ไม่ผูกขั้นตอน</button>`;
-      hint.textContent = 'งานนี้จะแสดงในขั้นตอนที่เลือก ดูย้อนหลังได้ว่าแต่ละขั้นตอนทำงานอะไรไปแล้ว';
+      return;
     }
+    const peek = steps.filter(t => !t.done).slice(0, STEP_PEEK);
+    const picked = steps.find(t => t.id === state.task);
+    if (picked && !peek.includes(picked)) peek.push(picked);
+    const shown = state.allSteps || steps.length <= STEP_PEEK + 1 ? steps : peek;
+    const more = steps.length - shown.length;
+    box.innerHTML = shown.map(t => `<button type="button" class="chip${t.done ? ' is-done' : ''}" data-step="${esc(t.id)}" aria-pressed="${state.task === t.id}">${t.done ? '✓ ' : ''}${esc(t.title)}</button>`).join('')
+      + `<button type="button" class="chip is-other" data-step="" aria-pressed="${!state.task}">ไม่ผูกขั้นตอน</button>`
+      + (more > 0 ? `<button type="button" class="chip is-more" data-steps-all>ดูทั้งหมด (+${more})</button>` : '');
+    hint.textContent = 'งานนี้จะแสดงในขั้นตอนที่เลือก ดูย้อนหลังได้ว่าแต่ละขั้นตอนทำงานอะไรไปแล้ว';
   }
 
   async function loadSteps() {
@@ -153,6 +162,7 @@ export async function openJobForm(job = null, { date, projectId, copyFrom, taskI
   renderLoc();
 
   form.querySelector('[data-steps]').onclick = e => {
+    if (e.target.closest('[data-steps-all]')) { state.allSteps = true; renderSteps(); return; }
     const chip = e.target.closest('[data-step]');
     if (!chip) return;
     state.task = chip.dataset.step;
@@ -169,7 +179,7 @@ export async function openJobForm(job = null, { date, projectId, copyFrom, taskI
     chip.setAttribute('aria-pressed', String(state.people.has(id)));
     resetWarn();
   };
-  f.project.onchange = () => { resetWarn(); renderPeople(); loadSteps(); };
+  f.project.onchange = () => { resetWarn(); state.allSteps = false; renderPeople(); loadSteps(); };
   // คนที่ไปงาน (ไม่ใช่คนสร้าง/Admin) แก้ได้ แต่ย้ายไป Project อื่นไม่ได้
   if (job && !canDeleteJob(job)) f.project.disabled = true;
   [f.date, f.start, f.end].forEach(el => el.addEventListener('change', resetWarn));

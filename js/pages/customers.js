@@ -6,6 +6,14 @@ import { store } from '../store.js';
 import { $, esc, money, toast, openSheet, closeSheet, confirmDialog, errText, emptyState, skeletonRows } from '../ui.js';
 import { openProject } from '../progress.js';
 
+// ตัวอักษรในวงกลมของลูกค้า: ข้ามคำนำหน้า (บจก. หจก. บริษัท ร้าน คุณ ...) และสระหน้า (เ แ โ ใ ไ)
+const NAME_PREFIX = /^(บริษัท|บมจ\.?|บจก\.?|บจ\.?|ห้างหุ้นส่วนจำกัด|ห้างหุ้นส่วนสามัญ|ห้างหุ้นส่วน|หจก\.?|หสม\.?|ร้าน|คุณ|นางสาว|นาง|นาย|น\.ส\.)\s*/;
+export function custInitial(name) {
+  const n = String(name || '').trim().replace(NAME_PREFIX, '').trim() || String(name || '').trim();
+  const m = n.match(/[^\sเแโใไ.()\-"']/);
+  return (m ? m[0] : '?').toUpperCase();
+}
+
 let list = [];
 
 export const customerName = c => c?.name || '';
@@ -37,7 +45,7 @@ export function drawCustomerList(host, q = '') {
   if (!shown.length) { host.innerHTML = `<div class="empty"><p>ไม่พบลูกค้าที่ตรงกับ "${esc(q)}"</p></div>`; return; }
   host.innerHTML = `<section class="tx-group">${shown.map(c => `
     <a class="cust-row" href="#/customer?id=${esc(encodeURIComponent(c.id))}">
-      <span class="cust-avatar" aria-hidden="true">${esc((c.name || '?').trim().charAt(0))}</span>
+      <span class="cust-avatar" aria-hidden="true">${esc(custInitial(c.name))}</span>
       <span class="cust-main"><b>${esc(c.name)}</b><small>${esc([c.contact_name, c.phone].filter(Boolean).join(' · ') || 'ไม่มีข้อมูลติดต่อ')}</small></span>
       <span class="cust-count">${c.projectCount ? c.projectCount + ' Project' : ''}</span>
     </a>`).join('')}</section>`;
@@ -58,9 +66,11 @@ export async function renderCustomers() {
     bound = true;
     area.innerHTML = `
       <div class="card list-tools">
-        <button type="button" id="custAdd" class="block">${icon('plus')} เพิ่มลูกค้า</button>
-        <label class="sr-only" for="custSearch">ค้นหาลูกค้า</label>
-        <input id="custSearch" type="search" placeholder="ค้นหาชื่อ ผู้ติดต่อ เบอร์โทร" autocomplete="off" enterkeyhint="search">
+        <div class="search-add">
+          <label class="sr-only" for="custSearch">ค้นหาลูกค้า</label>
+          <input id="custSearch" type="search" placeholder="ค้นหาชื่อ เบอร์โทร" autocomplete="off" enterkeyhint="search">
+          <button type="button" id="custAdd" class="add-btn" aria-label="เพิ่มลูกค้า">${icon('plus')} เพิ่ม</button>
+        </div>
       </div>
       <div id="custList"></div>`;
     $('custAdd').onclick = addCustomerAndOpen;
@@ -181,7 +191,7 @@ export function pickCustomer(currentId = null) {
       ${rows.length > 6 ? '<label class="sr-only" for="pickCustQ">ค้นหา</label><input id="pickCustQ" type="search" placeholder="ค้นหาลูกค้า" autocomplete="off">' : ''}
       <div class="action-list" id="pickCustList">${rows.map(c => `
         <button type="button" class="action-item${c.id === currentId ? ' is-current' : ''}" data-pick="${esc(c.id)}" data-q="${esc((c.name + ' ' + (c.contact_name || '')).toLowerCase())}">
-          <span class="cust-avatar" aria-hidden="true">${esc(c.name.charAt(0))}</span><span class="action-text"><b>${esc(c.name)}</b>${c.contact_name ? `<small>${esc(c.contact_name)}</small>` : ''}</span>
+          <span class="cust-avatar" aria-hidden="true">${esc(custInitial(c.name))}</span><span class="action-text"><b>${esc(c.name)}</b>${c.contact_name ? `<small>${esc(c.contact_name)}</small>` : ''}</span>
           ${c.id === currentId ? icon('check') : ''}</button>`).join('')}</div>
       <div class="sheet-actions">
         ${currentId ? '<button type="button" class="secondary" data-none>ไม่ระบุลูกค้า</button>' : ''}

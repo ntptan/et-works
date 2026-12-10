@@ -8,7 +8,7 @@ import { setPageTitle } from '../app.js';
 import { openProject, dueInfo, projectName } from '../progress.js';
 import { STATUS_LABEL } from './quotes.js';
 import { RECEIPT_KIND } from './salesreceipt.js';
-import { openCustomerForm, removeCustomer } from './customers.js';
+import { openCustomerForm, removeCustomer, custInitial } from './customers.js';
 
 let cur = null;   // { c, projects, quotes, recv, receipts }
 
@@ -66,7 +66,7 @@ function pageHtml({ c, projects, quotes, recv, receipts }) {
   return `
     <div class="card cust-head">
       <div class="cust-head-top">
-        <span class="cust-avatar" aria-hidden="true">${esc((c.name || '?').trim().charAt(0))}</span>
+        <span class="cust-avatar" aria-hidden="true">${esc(custInitial(c.name))}</span>
         <span class="cust-main"><b class="cust-name">${esc(c.name)}</b>${c.contact_name ? `<small>${esc(c.contact_name)}</small>` : ''}</span>
       </div>
       <div class="contact-actions">

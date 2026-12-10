@@ -41,7 +41,7 @@ export function openPriceRefForm(row = null, { item = '', unit = '' } = {}) {
     ${row ? '<button type="button" class="ghost-danger block" data-delete>ลบราคานี้</button>' : ''}
     <div class="sheet-error error" role="alert"></div>
     <div class="sheet-actions"><button type="button" class="secondary" data-cancel>ยกเลิก</button><button type="submit">บันทึก</button></div>
-  </form>`, { title: row ? 'แก้ไขรายการราคา' : 'เพิ่มรายการราคา' });
+  </form>`, { title: row ? 'แก้ไขราคา' : 'เพิ่มราคา' });
   const form = sheet.querySelector('form');
   const err = sheet.querySelector('.sheet-error');
   const box = sheet.querySelector('[data-filebox]');
@@ -78,7 +78,7 @@ export function openPriceRefForm(row = null, { item = '', unit = '' } = {}) {
   input.onchange = () => { const f = input.files?.[0]; input.value = ''; if (f) { file = f; drawFile(); } };
 
   sheet.querySelector('[data-delete]')?.addEventListener('click', async () => {
-    const ok = await confirmDialog({ title: 'ลบรายการราคา', message: `ลบราคาของ "${r.item}" ใช่หรือไม่?`, okText: 'ลบ', danger: true });
+    const ok = await confirmDialog({ title: 'ลบราคา', message: `ลบราคาของ "${r.item}" ใช่หรือไม่?`, okText: 'ลบ', danger: true });
     if (!ok) return;
     const { error } = await sb.from('price_refs').delete().eq('id', r.id);
     if (error) return toast(failText(error, 'ลบไม่สำเร็จ: '), 'error');

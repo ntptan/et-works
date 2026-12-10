@@ -162,6 +162,7 @@ function renderDay() {
   add.hidden = false;
   add.textContent = selected === toISODate(new Date()) ? 'เพิ่มตารางงานวันนี้' : 'เพิ่มตารางงาน ' + thaiDayMonth(selected);
   bindCards($('dayJobs'), list);
+  drawMyJobs();
 }
 
 async function renderMyJobs() {
@@ -172,10 +173,20 @@ async function renderMyJobs() {
     .contains('attendee_ids', [store.user.id])
     .order('work_date', { ascending: true }).order('start_time', { ascending: true, nullsFirst: true });
   if (error) { host.innerHTML = `<div class="empty">โหลดงานของฉันไม่สำเร็จ: ${esc(errText(error))}</div>`; return; }
-  const list = data || [];
-  await loadMembersFor(list);
+  myList = data || [];
+  myLoaded = true;
+  await loadMembersFor(myList);
+  drawMyJobs();
+}
+
+// ไม่แสดงงานของวันที่เลือก (อยู่ในรายการด้านบนแล้ว)
+let myList = [], myLoaded = false;
+function drawMyJobs() {
+  const host = $('myJobs');
+  if (!host || !myLoaded) return;
+  const list = myList.filter(j => j.work_date !== selected);
   host.innerHTML = list.length ? list.map(j => jobCard(j, { showDate: true })).join('')
-    : emptyState('ไม่มีงานที่คุณต้องไปใน 7 วันนี้');
+    : emptyState(myList.length ? 'งานของคุณอยู่ในวันที่เลือกด้านบนแล้ว' : 'ไม่มีงานที่คุณต้องไปใน 7 วันนี้');
   bindCards(host, list);
 }
 

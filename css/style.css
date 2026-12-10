@@ -610,6 +610,7 @@ input[type=search]::-webkit-search-decoration { -webkit-appearance: none; }
 .step-chips .chip { white-space: normal; text-align: left; overflow-wrap: anywhere; max-width: 100%; }
 .step-chips .chip.is-done:not([aria-pressed="true"]) { color: var(--income); }
 .step-chips .chip.is-other:not([aria-pressed="true"]) { background: transparent; box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); }
+.step-chips .chip.is-more { background: transparent; color: var(--brand); font-weight: 600; }
 .tx-form .ghost-danger { margin-top: 4px; }
 /* ภาษีในฟอร์มรายการเงิน (พับเก็บได้) */
 .tax-box { background: var(--fill); border-radius: var(--r-md); padding: 0 14px; }
@@ -1234,7 +1235,7 @@ button.card:active:not(:disabled), a.card:active { transform: scale(.99); opacit
 .pc-money b { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .project-card.is-done .pc-name { color: var(--muted); }
 .list-tools { gap: 10px; }
-.list-tools input[type=search], .doc-search input[type=search] {
+.list-tools input[type=search], .doc-search input[type=search], .search-add input[type=search] {
   padding-left: 40px;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2356667A' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cpath d='m16 16 4 4'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: 12px center; background-size: 20px;
@@ -1661,16 +1662,16 @@ button.q-row:active:not(:disabled) { transform: none; opacity: 1; background: va
 .create-tile .action-ic { width: 38px; height: 38px; flex: none; border-radius: 10px; }
 .create-tile .action-ic .ic { width: 20px; height: 20px; }
 .create-tile b { font-weight: 600; font-size: var(--fs-sm); line-height: 1.25; min-width: 0; overflow-wrap: anywhere; }
+.create-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.create-quick:has(> :only-child) { grid-template-columns: 1fr; }
+.create-tile.is-quick { flex-direction: column; align-items: flex-start; gap: 8px; min-height: 84px; padding: 12px; background: var(--surface); border-width: 1.5px; }
+.create-tile.is-quick b { font-size: var(--fs-md); }
 .action-ic.is-invoice, .action-ic.is-receipt { background: var(--action-soft); color: var(--warn); }
 .action-ic.is-customer { background: var(--brand-soft); color: var(--brand); }
 a.cust-row { text-decoration: none; }
 .doc-kinds { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 
 /* ---------- ขาย → เก็บเงิน ---------- */
-.rp-modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.rp-modes button { padding: 4px 2px; }
-.rp-tools { display: grid; gap: 6px; }
-.rp-tools:empty { display: none; }
 /* member: เมนูล่างมี วันนี้ | + | งาน (ให้ปุ่ม + อยู่กลาง) */
 .is-member .nav .nav-add { order: 1; }
 .is-member .nav .nav-item[data-route="work"] { order: 2; }
@@ -1744,7 +1745,7 @@ a.cust-row { text-decoration: none; }
 .pr-row .sheet-field > span:first-child { display: flex; align-items: center; gap: 4px; }
 .pr-row .sheet-field > span:first-child svg { width: 13px; height: 13px; }
 .pb-hist.is-sup { background: var(--surface-2); border-style: dashed; }
-.pb-hist-top .pb-edit { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; }
+.pb-hist-top .pb-edit { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; min-height: var(--tap); }
 .pb-hist-top .pb-edit svg { width: 14px; height: 14px; }
 .pb-add { margin-top: 12px; display: flex; align-items: center; justify-content: center; gap: 6px; }
 /* ปุ่มเพิ่มตารางงานใต้รายการงานของวันที่เลือก (แบบเดียวกับ สร้าง Project) */
@@ -1753,10 +1754,12 @@ a.cust-row { text-decoration: none; }
 
 /* หน้า ขาย → ราคา (แบบใหม่): ค้นหา + ปุ่มเพิ่มบรรทัดเดียว · การ์ดรายการโชว์ ขาย / ทุน / % กำไร */
 .pb-tools { display: grid; gap: 10px; }
-.pb-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
-.pb-search input[type=search] { width: 100%; }
-.pb-addbtn { display: inline-flex; align-items: center; gap: 4px; min-height: var(--tap); padding: 0 14px; white-space: nowrap; }
-.pb-addbtn svg { width: 18px; height: 18px; }
+/* ช่องค้นหา + ปุ่มเพิ่มบรรทัดเดียว (ใช้ทุกหน้ารายการ: เสนอราคา เก็บเงิน ลูกค้า ราคา) */
+.search-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+.search-add input[type=search] { width: 100%; }
+.add-btn { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: var(--tap); padding: 0 14px; white-space: nowrap; text-decoration: none; }
+.add-btn svg { width: 18px; height: 18px; }
+.add-btn[hidden] { display: none; }
 .pb-sort [data-sort-n] { color: var(--warn); font-weight: 700; }
 .pb-count { margin: 4px 4px 8px; color: var(--muted); font-size: var(--fs-xs); }
 .pb-list { display: grid; gap: 8px; }
@@ -1772,6 +1775,7 @@ a.cust-row { text-decoration: none; }
 .pb-figs b { font-variant-numeric: tabular-nums; font-size: var(--fs-sm); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pb-figs small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pb-figs b small { font-weight: 400; }
+.pb-figs .pb-none { color: var(--muted); font-weight: 500; }
 .pb-meta { color: var(--muted); font-size: var(--fs-xs); line-height: 1.4; }
 .pb-row > .pb-stale { font-size: var(--fs-xs); }
 .pricesArea .pb-note, #pricesArea > .pb-note { margin-top: 14px; }
@@ -1799,27 +1803,28 @@ a.cust-row { text-decoration: none; }
 [data-past-mini]:empty, [data-past]:empty { display: none; }
 
 /* ---------- จอคอม: ใบเสนอราคาแบ่ง 2 ฝั่ง + หน้าราคา 2 คอลัมน์ ---------- */
-/* มือถือ: .q-side ไม่มีกล่องของตัวเอง ลำดับเดิม = รายการ → ยอดรวม → งวด → หมายเหตุ → error → แถบบันทึก → ปุ่มอื่น */
-.q-side { display: contents; }
-.q-side > #qError { order: 1; }
-.q-side > .q-savebar { order: 2; }
-.q-side > .q-actions { order: 3; }
+/* มือถือ: .q-aside ไม่มีกล่องของตัวเอง ลำดับเดิม = รายการ → ยอดรวม → งวด → หมายเหตุ → error → แถบบันทึก → ปุ่มอื่น */
+.q-aside { display: contents; }
+.q-aside > #qError { order: 1; }
+.q-aside > .q-savebar { order: 2; }
+.q-aside > .q-actions { order: 3; }
 @media (min-width: 1100px) {
   .q-form { grid-template-columns: minmax(0, 1fr) 340px; column-gap: 20px; row-gap: 0; align-items: start; }
   .q-form > * { grid-column: 1; margin-bottom: 14px; }
   /* ฝั่งขวา: ยอดรวม กำไร ปุ่มบันทึก ติดอยู่ตอนเลื่อน */
-  .q-form > .q-side {
+  .q-form > .q-aside {
     grid-column: 2; grid-row: 1 / span 12;
     display: grid; gap: 12px; align-content: start; justify-items: stretch;
     position: sticky; top: 16px;
     max-height: calc(100vh - 32px); overflow-y: auto; overscroll-behavior: contain;
   }
-  .q-side > * { order: 0 !important; }
-  .q-side > #qError:empty { display: none; }
-  .q-side > .q-savebar { position: static; box-shadow: none; }
-  .q-side .field-pair { grid-template-columns: minmax(0, 1fr) auto; }
+  .q-aside > * { order: 0 !important; }
+  .q-aside > #qError:empty { display: none; }
+  .q-aside > .q-savebar { position: static; box-shadow: none; }
+  .q-aside .field-pair { grid-template-columns: minmax(0, 1fr) auto; }
 }
 @media (min-width: 900px) {
   .pb-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #settingsArea { max-width: 760px; }
 }
+.q-form .field-pair.q-dates { align-items: start; }

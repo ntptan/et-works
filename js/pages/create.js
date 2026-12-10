@@ -17,14 +17,17 @@ import { openPriceRefForm } from './priceref.js';
 const isAdminOf = id => store.projectRoles.get(id) === 'admin';
 
 // รายการในเมนู แบ่งเป็นกลุ่ม: [key, ไอคอน, ชื่อ, ต้องเป็น Admin]
+// ใช้บ่อยที่สุด: ปุ่มใหญ่แถวบนสุด (ไม่ซ้ำในกลุ่มด้านล่าง)
+const QUICK = [
+  ['expense', 'out', 'บันทึกรายจ่าย', true],
+  ['job', 'cal', 'เพิ่มตารางงาน', false],
+];
 const GROUPS = [
   ['งาน', [
-    ['job', 'cal', 'เพิ่มตารางงาน', false],
     ['project', 'folder', 'สร้าง Project', true],
     ['steps', 'steps', 'เพิ่มขั้นตอน', true],
   ]],
   ['เงิน', [
-    ['expense', 'out', 'รายจ่าย', true],
     ['income', 'in', 'รายรับ', true],
     ['recv', 'coin', 'เงินค้างรับ', true],
   ]],
@@ -35,7 +38,7 @@ const GROUPS = [
     ['customer', 'user', 'ลูกค้าใหม่', true],
   ]],
   ['ราคา', [
-    ['priceRef', 'tag', 'เพิ่มรายการราคา', true],
+    ['priceRef', 'tag', 'เพิ่มราคา', true],
     ['prices', 'coin', 'รายการราคา', true],
   ]],
 ];
@@ -45,10 +48,15 @@ export function openCreateMenu() {
   const pid = store.currentPage === 'project' ? currentProjectId() : null;
   const project = pid && store.projects.find(p => p.id === pid);
   const canAdmin = pid ? isAdminOf(pid) : store.isAdmin;
+  const quick = QUICK.filter(([, , , admin]) => !admin || canAdmin);
   const groups = GROUPS.map(([name, items]) => [name, items.filter(([key, , , admin]) => (!admin || canAdmin) && !(key === 'project' && pid))]).filter(([, items]) => items.length); // เรียงตายตัว งาน เงิน ขาย ราคา
   const sheet = openSheet(`
     ${project ? `<p class="create-for">ใน Project <b>${esc(project.name)}</b></p>` : ''}
-    <div class="create-groups">${groups.map(([name, items]) => `
+    <div class="create-groups">
+      <div class="create-quick">${quick.map(([key, ic, label]) => `
+        <button type="button" class="create-tile is-quick" data-create="${key}">
+          <span class="action-ic is-${key}">${icon(ic)}</span><b>${esc(label)}</b>
+        </button>`).join('')}</div>${groups.map(([name, items]) => `
       <section class="create-group"><h3>${esc(name)}</h3><div class="create-grid">${items.map(([key, ic, label]) => `
         <button type="button" class="create-tile" data-create="${key}">
           <span class="action-ic is-${key}">${icon(ic)}</span><b>${esc(label)}</b>

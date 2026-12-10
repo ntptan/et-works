@@ -60,7 +60,7 @@ function renderFocus(cards, recv, quotes) {
     if (!q.valid_until) return;
     const days = Math.round((new Date(q.valid_until) - new Date(today)) / 86400000);
     if (days <= 3) items.push({ level: days < 0 ? 'red' : 'amber', go: '#/quote?id=' + q.id,
-      title: days < 0 ? 'ใบเสนอราคาเลยกำหนดยืนราคา' : `ใบเสนอราคาหมดอายุใน ${days || 'วันนี้'}${days ? ' วัน' : ''}`, sub: `${q.doc_no || ''} ${q.title || ''}`.trim() + ' · ตามลูกค้า' });
+      title: days < 0 ? 'ใบเสนอราคาเลยกำหนดยืนราคา' : (days ? `ใบเสนอราคาหมดอายุใน ${days} วัน` : 'ใบเสนอราคาหมดอายุวันนี้'), sub: `${q.doc_no || ''} ${q.title || ''}`.trim() + ' · ตามลูกค้า' });
   });
   const order = { red: 0, amber: 1, green: 2 };
   items.sort((a, b) => order[a.level] - order[b.level]);
