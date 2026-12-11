@@ -15,6 +15,7 @@ import { renderReceivablesPage } from './pages/recvpage.js';
 import { renderQuotes, renderQuoteEditor } from './pages/quotes.js';
 import { renderCustomers } from './pages/customers.js';
 import { renderPrices } from './pages/prices.js';
+import { renderStock } from './pages/stock.js';
 import { renderCustomerPage } from './pages/customer.js';
 import { renderDoc } from './pages/doc.js';
 import { openCreateMenu } from './pages/create.js';
@@ -52,7 +53,7 @@ export function setPageTitle(title, sub = '') {
 
 // แถบแท็บบนของแต่ละหมวด (หน้าในหมวดเดียวกัน สลับได้ในแตะเดียว)
 export const TAB_GROUPS = {
-  work: [['schedule', 'ตารางงาน'], ['projects', 'Project']],
+  work: [['schedule', 'ตารางงาน'], ['projects', 'Project'], ['stock', 'สต็อก']],
   sales: [['quotes', 'เสนอราคา'], ['receivables', 'เก็บเงิน'], ['customers', 'ลูกค้า'], ['prices', 'ราคา']],
   money: [['money', 'รายการ'], ['report', 'รายงาน']],
 };
@@ -104,6 +105,7 @@ function renderRoute(name) {
   if (name === 'quote') renderQuoteEditor();
   if (name === 'customers') renderCustomers();
   if (name === 'prices') renderPrices();
+  if (name === 'stock') renderStock();
   if (name === 'customer') renderCustomerPage();
   if (name === 'doc') renderDoc();
   if (name === 'report') renderDashboard();
@@ -394,7 +396,7 @@ export { onAdd };
 // ฟอร์มต่าง ๆ บันทึกแล้ว → วาดหน้าที่เปิดอยู่ใหม่ (ไม่เลื่อนกลับขึ้นบน)
 const REFRESH = {
   home: renderHome, money: reloadMoney, projects: renderProjectList, project: refreshProjectPage,
-  receivables: renderReceivablesPage, schedule: reloadSchedule, quotes: renderQuotes, customers: renderCustomers, customer: renderCustomerPage, prices: renderPrices,
+  receivables: renderReceivablesPage, schedule: reloadSchedule, quotes: renderQuotes, customers: renderCustomers, customer: renderCustomerPage, prices: renderPrices, stock: renderStock,
 };
 window.addEventListener('et:data-changed', () => REFRESH[store.currentPage]?.());
 // เปลี่ยนชื่อเล่นแล้ว: อัปเดตหัวบัญชี และหน้าที่เปิดอยู่

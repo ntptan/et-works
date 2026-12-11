@@ -5,6 +5,7 @@ import { sb } from './supabase.js';
 import { icon } from './icons.js';
 import { esc, money, parseDate, toast, openSheet, closeSheet } from './ui.js';
 import { openRef, safeUrl, urlHost, isPdfRef } from './quoteref.js';
+import { stockInMoves } from './stock.js';
 
 export const STALE_DAYS = 90; // ต้นทุนเก่ากว่านี้ → เตือนให้เช็กราคาใหม่
 const LIMIT = 500;            // ใบล่าสุดที่เอามารวม
@@ -32,7 +33,8 @@ export const isStale = iso => daysAgo(iso) > STALE_DAYS;
 
 // แถวใบเสนอราคา + ราคาจากซัพ (price_refs) → สมุดราคา (เรียงรายการตามครั้งล่าสุด)
 // h = หนึ่งครั้งในประวัติ: จากใบเสนอราคา (qid, price) หรือจากซัพ (sup = id ของ price_refs, price = null)
-export function buildPriceBook(rows, custNames = new Map(), sups = []) {
+// stockIns = การรับของเข้าสต็อก (stock_moves kind 'in' + stock_items) → เป็นประวัติทุนด้วย (h.stock)
+export function buildPriceBook(rows, custNames = new Map(), sups = [], stockIns = []) {
   const events = [];
   for (const row of rows || []) {
     for (const it of row.items || []) {
@@ -52,6 +54,14 @@ export function buildPriceBook(rows, custNames = new Map(), sups = []) {
       date: r.quoted_on, qty: null, unit: r.unit || '', price: null,
       cost: hasVal(r.cost) ? num(r.cost) : null, note: r.note || '',
       shop: String(r.shop || '').trim(), url: String(r.url || '').trim(), file: r.file_path || '', file_name: r.file_name || '' });
+  }
+  for (const m of stockIns || []) {
+    const desc = String(m.stock_items?.name || '').trim();
+    if (!desc) continue;
+    events.push({ desc, at: m.created_at || '', stock: m.id,
+      date: m.moved_on, qty: num(m.qty), unit: m.stock_items?.unit || '', price: null,
+      cost: num(m.unit_cost) > 0 ? num(m.unit_cost) : null, note: m.note || '',
+      shop: String(m.shop || '').trim(), url: '', file: '', file_name: '' });
   }
   events.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.at).localeCompare(String(a.at)));
   const book = new Map();
@@ -86,15 +96,16 @@ const noPriceRefs = error => /price_refs/.test(error?.message || '') && /exist|s
 
 // โหลดจาก Supabase · คืน { list, error }
 export async function loadPriceBook({ withCustomers = false } = {}) {
-  const [{ data, error }, cust, sup] = await Promise.all([
+  const [{ data, error }, cust, sup, stock] = await Promise.all([
     sb.from('quotations').select('id,doc_no,customer_id,status,issue_date,created_at,items').order('created_at', { ascending: false }).limit(LIMIT),
     withCustomers ? sb.from('customers').select('id,name') : Promise.resolve({ data: [] }),
     sb.from('price_refs').select('*').order('quoted_on', { ascending: false }).limit(LIMIT),
+    stockInMoves(LIMIT),   // ยังไม่มีตารางสต็อก / ไม่ใช่ Admin → ข้ามไป
   ]);
   if (error) return { list: [], error };
   if (sup.error && !noPriceRefs(sup.error)) return { list: [], error: sup.error };
   const names = new Map((cust.data || []).map(c => [c.id, c.name]));
-  return { list: buildPriceBook(data, names, sup.data || []), error: null };
+  return { list: buildPriceBook(data, names, sup.data || [], stock.error ? [] : stock.list), error: null };
 }
 
 // ช่วงราคาขาย เช่น "฿1,200.00" หรือ "฿1,000.00–1,200.00"
@@ -146,8 +157,21 @@ function supRowHtml(h) {
   </li>`;
 }
 
+// ครั้งที่รับของเข้าสต็อก (แก้ที่หน้า งาน → สต็อก)
+function stockRowHtml(h) {
+  return `<li class="pb-hist is-sup">
+    <div class="pb-hist-top"><b>รับเข้าสต็อก</b><small>${esc(dateShort(h.date))}</small></div>
+    <dl class="pb-nums">
+      <div><dt>ทุน/หน่วย</dt><dd>${h.cost === null ? '<span class="muted">-</span>' : esc(money(h.cost))}</dd></div>
+      <div><dt>จำนวน</dt><dd>${esc(String(h.qty))} ${esc(h.unit || '')}</dd></div>
+    </dl>
+    ${h.shop || h.note ? `<small class="muted">${esc([h.shop ? 'ซื้อจาก ' + h.shop : '', h.note].filter(Boolean).join(' · '))}</small>` : ''}
+  </li>`;
+}
+
 function histRowHtml(h) {
   if (h.sup) return supRowHtml(h);
+  if (h.stock) return stockRowHtml(h);
   const m = marginOf(h.price, h.cost);
   const links = linksHtml(h);
   return `<li class="pb-hist">

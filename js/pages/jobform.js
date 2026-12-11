@@ -6,6 +6,7 @@ import { personName } from '../people.js';
 import { esc, toISODate, parseDate, thaiDate, toast, openSheet, closeSheet, confirmDialog, errText } from '../ui.js';
 import { projectOptions as projectOpts, openProject } from '../progress.js';
 import { setTaskDone, saveErr } from './taskdone.js';
+import { openWithdrawForm } from './stock.js';
 import { mountMapPicker, mapsUrl, coordText } from '../mappicker.js';
 import { reloadSchedule, membersOf, attendeeNames, projectName, canEditJob, canDeleteJob, timeText } from './schedule.js';
 
@@ -289,6 +290,7 @@ export function openJobDetail(j) {
       <button type="button" class="secondary" data-copy>คัดลอกไปวันอื่น</button>
       ${editable ? '<button type="button" data-edit>แก้ไข</button>' : ''}
     </div>
+    <button type="button" class="secondary block st-job-btn" data-stock>${icon('box')} เบิกของจากสต็อกไปงานนี้</button>
     <button type="button" class="link-btn block" data-project>ดูความคืบหน้า Project</button>
     ${deletable ? '<button type="button" class="ghost-danger block" data-delete>ลบงานนี้</button>'
       : `<p class="muted small-note">${editable ? 'คุณแก้ไขงานนี้ได้เพราะมีชื่อไปงาน · ลบได้เฉพาะคนสร้างงานหรือ Admin' : 'แก้ไขได้เฉพาะคนที่ไป คนสร้างงาน หรือ Admin ของ Project'}</p>`}
@@ -297,6 +299,7 @@ export function openJobDetail(j) {
   // ปิด sheet (history.back) ก่อน แล้วค่อยเปลี่ยนหน้า กันประวัติของปุ่มย้อนกลับสลับกัน
   sheet.querySelector('[data-project]').onclick = () => { closeSheet(); setTimeout(() => openProject(j.project_id), 150); };
   sheet.querySelector('[data-edit]')?.addEventListener('click', () => openJobForm(j));
+  sheet.querySelector('[data-stock]').onclick = () => openWithdrawForm({ projectId: j.project_id, jobId: j.id });
   sheet.querySelector('[data-delete]')?.addEventListener('click', () => deleteJob(j));
   if (j.task_id) showStep(sheet, j);
 }

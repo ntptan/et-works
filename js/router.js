@@ -31,6 +31,7 @@ export const ROUTES = {
   projects: { area: 'projectsArea', title: 'งาน', admin: false, group: 'work' },
   project: { area: 'projectDetailArea', title: 'Project', admin: false, group: 'work', back: 'projects' },   // #/project?id=...
   schedule: { area: 'scheduleArea', title: 'งาน', admin: false, group: 'work' },
+  stock: { area: 'stockArea', title: 'งาน', admin: false, group: 'work' },
   money: { area: 'projectArea', title: 'เงิน', admin: true, group: 'money' },
   report: { area: 'dashboardArea', title: 'เงิน', admin: true, group: 'money' },
   quotes: { area: 'quotesArea', title: 'ขาย', admin: true, group: 'sales' },

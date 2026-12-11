@@ -8,6 +8,7 @@ import { showPage } from '../app.js';
 import { goToDate } from './schedule.js';
 import { isDone, percentOf, openProject, loadOpenReceivables, dueInfo, projectName, todayISO } from '../progress.js';
 import { loadProjectCards, projectCard, bindCards } from './projectlist.js';
+import { loadStock, isLow } from '../stock.js';
 
 const BUDGET_WARN = 80;
 const BUDGET_OVER = 100;
@@ -18,22 +19,23 @@ export async function renderHome() {
   const my = ++token;
   if (!$('homeProjectList').children.length) $('homeProjectList').innerHTML = skeletonRows(2);
   if (!$('todayFocus').children.length) $('todayFocus').innerHTML = '<p class="muted">กำลังดูว่ามีอะไรต้องจัดการ…</p>';
-  const [cards, recv, quotes, activity] = await Promise.all([
+  const [cards, recv, quotes, activity, stock] = await Promise.all([
     loadProjectCards(),
     store.isAdmin ? loadOpenReceivables() : Promise.resolve({ rows: [] }),
     store.isAdmin ? sb.from('quotations').select('id,doc_no,title,valid_until,status').eq('status', 'sent') : Promise.resolve({ data: [] }),
     loadActivity(),
+    store.isAdmin ? loadStock() : Promise.resolve({ list: [] }),
   ]);
   if (my !== token) return;
   $('app').classList.toggle('no-projects', store.projects.length === 0);
-  renderFocus(cards.cards, recv.rows || [], quotes.data || []);
+  renderFocus(cards.cards, recv.rows || [], quotes.data || [], stock.error ? [] : stock.list.filter(isLow));
   renderRecentProjects(cards.cards, activity);
   renderMoneyCard(cards.cards, cards.error);
   await renderJobs();
 }
 
 // ---------- ต้องจัดการ ----------
-function renderFocus(cards, recv, quotes) {
+function renderFocus(cards, recv, quotes, lowStock = []) {
   const box = $('todayFocus');
   if (!store.isAdmin) return;   // member: renderJobs() เขียนสรุปงานแทน
   const today = todayISO();
@@ -62,10 +64,14 @@ function renderFocus(cards, recv, quotes) {
     if (days <= 3) items.push({ level: days < 0 ? 'red' : 'amber', go: '#/quote?id=' + q.id,
       title: days < 0 ? 'ใบเสนอราคาเลยกำหนดยืนราคา' : (days ? `ใบเสนอราคาหมดอายุใน ${days} วัน` : 'ใบเสนอราคาหมดอายุวันนี้'), sub: `${q.doc_no || ''} ${q.title || ''}`.trim() + ' · ตามลูกค้า' });
   });
+  if (lowStock.length) {
+    items.push({ level: 'amber', go: '#/stock?low=1', title: `ของในสต็อกใกล้หมด ${lowStock.length} รายการ`,
+      sub: lowStock.slice(0, 3).map(x => x.name).join(', ') + (lowStock.length > 3 ? ' …' : '') + ' · สั่งเพิ่ม' });
+  }
   const order = { red: 0, amber: 1, green: 2 };
   items.sort((a, b) => order[a.level] - order[b.level]);
   if (!items.length) {
-    box.innerHTML = `<div class="focus-ok">${icon('check')}<span><b>เรียบร้อย ไม่มีอะไรค้าง</b><small>ไม่มีเงินเลยกำหนด งบไม่เกิน ใบเสนอราคายังไม่หมดอายุ</small></span></div>`;
+    box.innerHTML = `<div class="focus-ok">${icon('check')}<span><b>เรียบร้อย ไม่มีอะไรค้าง</b><small>ไม่มีเงินเลยกำหนด งบไม่เกิน ใบเสนอราคายังไม่หมดอายุ ของไม่ขาดสต็อก</small></span></div>`;
     return;
   }
   const shown = items.slice(0, 5);

@@ -13,6 +13,7 @@ import { pickInvoice, pickReceipt } from './doclists.js';
 import { addCustomerAndOpen } from './customers.js';
 import { createProject } from './projects.js';
 import { openPriceRefForm } from './priceref.js';
+import { openWithdrawForm, openReceiveForm } from './stock.js';
 
 const isAdminOf = id => store.projectRoles.get(id) === 'admin';
 
@@ -41,6 +42,10 @@ const GROUPS = [
     ['priceRef', 'tag', 'เพิ่มราคา', true],
     ['prices', 'coin', 'รายการราคา', true],
   ]],
+  ['สต็อก', [
+    ['stockOut', 'out', 'เบิกของไปงาน', false],
+    ['stockIn', 'box', 'รับของเข้าสต็อก', true],
+  ]],
 ];
 // ในหน้า Project ไม่มีเรื่องขายที่ผูกกับ Project ได้ตรง ๆ (ใบแจ้งหนี้/ใบเสร็จเลือกจากงวด) แต่ยังเปิดได้
 
@@ -49,7 +54,7 @@ export function openCreateMenu() {
   const project = pid && store.projects.find(p => p.id === pid);
   const canAdmin = pid ? isAdminOf(pid) : store.isAdmin;
   const quick = QUICK.filter(([, , , admin]) => !admin || canAdmin);
-  const groups = GROUPS.map(([name, items]) => [name, items.filter(([key, , , admin]) => (!admin || canAdmin) && !(key === 'project' && pid))]).filter(([, items]) => items.length); // เรียงตายตัว งาน เงิน ขาย ราคา
+  const groups = GROUPS.map(([name, items]) => [name, items.filter(([key, , , admin]) => (!admin || canAdmin) && !(key === 'project' && pid))]).filter(([, items]) => items.length); // เรียงตายตัว งาน เงิน ขาย ราคา สต็อก
   const sheet = openSheet(`
     ${project ? `<p class="create-for">ใน Project <b>${esc(project.name)}</b></p>` : ''}
     <div class="create-groups">
@@ -83,6 +88,8 @@ function run(key, pid) {
   if (key === 'project') return go(createProject);
   if (key === 'prices') return go(() => { location.hash = '#/prices'; });
   if (key === 'priceRef') return go(() => openPriceRefForm());
+  if (key === 'stockOut') return go(() => openWithdrawForm({ projectId: pid }));
+  if (key === 'stockIn') return go(() => openReceiveForm());
   if (key === 'steps') {
     if (pid) return go(() => openAddTasksFor(pid));
     return go(pickProjectForSteps);
