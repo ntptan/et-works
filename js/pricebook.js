@@ -5,7 +5,7 @@ import { sb } from './supabase.js';
 import { icon } from './icons.js';
 import { esc, money, parseDate, toast, openSheet, closeSheet } from './ui.js';
 import { openRef, safeUrl, urlHost, isPdfRef } from './quoteref.js';
-import { stockInMoves } from './stock.js';
+import { stockInMoves, loadStock, fmtQty } from './stock.js';
 
 export const STALE_DAYS = 90; // ต้นทุนเก่ากว่านี้ → เตือนให้เช็กราคาใหม่
 const LIMIT = 500;            // ใบล่าสุดที่เอามารวม
@@ -96,16 +96,22 @@ const noPriceRefs = error => /price_refs/.test(error?.message || '') && /exist|s
 
 // โหลดจาก Supabase · คืน { list, error }
 export async function loadPriceBook({ withCustomers = false } = {}) {
-  const [{ data, error }, cust, sup, stock] = await Promise.all([
+  const [{ data, error }, cust, sup, stock, items] = await Promise.all([
     sb.from('quotations').select('id,doc_no,customer_id,status,issue_date,created_at,items').order('created_at', { ascending: false }).limit(LIMIT),
     withCustomers ? sb.from('customers').select('id,name') : Promise.resolve({ data: [] }),
     sb.from('price_refs').select('*').order('quoted_on', { ascending: false }).limit(LIMIT),
     stockInMoves(LIMIT),   // ยังไม่มีตารางสต็อก / ไม่ใช่ Admin → ข้ามไป
+    loadStock(),           // จำนวนคงเหลือ → ป้าย "มีในสต็อก"
   ]);
   if (error) return { list: [], error };
   if (sup.error && !noPriceRefs(sup.error)) return { list: [], error: sup.error };
   const names = new Map((cust.data || []).map(c => [c.id, c.name]));
-  return { list: buildPriceBook(data, names, sup.data || [], stock.error ? [] : stock.list), error: null };
+  const list = buildPriceBook(data, names, sup.data || [], stock.error ? [] : stock.list);
+  if (!items.error) {
+    const byKey = new Map(items.list.map(x => [itemKey(x.name), x]));
+    list.forEach(e => { e.inStock = byKey.get(e.key) || null; });
+  }
+  return { list, error: null };
 }
 
 // ช่วงราคาขาย เช่น "฿1,200.00" หรือ "฿1,000.00–1,200.00"
@@ -157,6 +163,26 @@ function supRowHtml(h) {
   </li>`;
 }
 
+// ป้ายจำนวนในสต็อก (ไม่มีในสต็อก = '')
+export function stockTagText(e) {
+  const x = e?.inStock;
+  if (!x) return '';
+  return Number(x.qty) > 0 ? `มีในสต็อก ${fmtQty(x.qty)}${x.unit ? ' ' + x.unit : ''}` : 'สต็อกหมด';
+}
+export function stockTagHtml(e) {
+  const t = stockTagText(e);
+  return t ? `<span class="pb-stock${Number(e.inStock.qty) > 0 ? '' : ' is-out'}">${icon('box')} ${esc(t)}</span>` : '';
+}
+
+// เปิดประวัติราคาจากชื่อของ (ใช้จากหน้าสต็อก)
+export async function openPriceHistoryFor(name) {
+  const { list, error } = await loadPriceBook({ withCustomers: true });
+  if (error) return toast('โหลดประวัติราคาไม่สำเร็จ', 'error');
+  const e = list.find(x => x.key === itemKey(name));
+  if (!e) return toast(`ยังไม่มีประวัติราคาของ "${name}"`, 'info');
+  openPriceHistory(e);
+}
+
 // ครั้งที่รับของเข้าสต็อก (แก้ที่หน้า งาน → สต็อก)
 function stockRowHtml(h) {
   return `<li class="pb-hist is-sup">
@@ -197,11 +223,14 @@ export function openPriceHistory(e) {
       <div><small>ราคาขาย</small><b>${e.sells ? esc(rangeText(e)) : '-'}</b></div>
       <div><small>ทุนล่าสุด</small><b>${e.costDate !== null ? esc(money(e.cost)) : '-'}</b>${e.costDate ? `<small class="${stale ? 'pb-stale' : 'muted'}">${stale ? icon('alert') + ' ' : ''}${esc(dateShort(e.costDate))}</small>` : ''}</div>
     </div>
+    ${e.inStock ? `<button type="button" class="secondary block pb-stock-btn" data-open-stock>${icon('box')} ${esc(stockTagText(e))}<span>ดูในสต็อก ${icon('chev')}</span></button>` : ''}
     ${stale ? `<p class="pb-warn">${icon('alert')} ต้นทุนนี้เก่ากว่า ${STALE_DAYS} วัน ควรเช็กราคากับร้านอีกครั้ง</p>` : ''}
     <ul class="pb-hist-list">${e.hist.map(histRowHtml).join('')}</ul>
     <button type="button" class="secondary block pb-add" data-add-sup>${icon('plus')} เพิ่มราคาของรายการนี้</button>`, { title: e.desc, guard: false });
   // ฟอร์มราคาซัพโหลดตอนใช้ (กัน import วนกัน)
   const form = fn => import('./pages/priceref.js').then(fn).catch(err => toast('เปิดฟอร์มไม่ได้: ' + err.message, 'error'));
+  sheet.querySelector('[data-open-stock]')?.addEventListener('click', () =>
+    import('./pages/stock.js').then(m => m.openStockItem(e.inStock)).catch(err => toast('เปิดสต็อกไม่ได้: ' + err.message, 'error')));
   sheet.querySelector('[data-add-sup]').onclick = () => form(m => m.openPriceRefForm(null, { item: e.desc, unit: e.unit }));
   sheet.querySelector('.pb-hist-list').addEventListener('click', ev => {
     const ed = ev.target.closest('[data-edit-sup]');

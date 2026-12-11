@@ -10,7 +10,7 @@ import { projectOptions, todayISO, openProject } from '../progress.js';
 import { loadCustomers, openCustomerForm } from './customers.js';
 import { loadChain, chainHtml, handleChainClick } from './docchain.js';
 import { matchDoc } from './doclists.js';
-import { loadPriceBook, itemKey, refLineHtml, openPriceHistory, isStale, ageText, rangeText, dateShort } from '../pricebook.js';
+import { loadPriceBook, itemKey, refLineHtml, openPriceHistory, isStale, ageText, rangeText, dateShort, stockTagHtml, stockTagText } from '../pricebook.js';
 import { REF_ACCEPT, uploadRef, removeRef, openRef, safeUrl, urlHost, isPdfRef } from '../quoteref.js';
 
 export const STATUS_LABEL = { draft: 'ร่าง', sent: 'ส่งแล้ว', accepted: 'ลูกค้าตกลง', rejected: 'ไม่ผ่าน' };
@@ -235,7 +235,7 @@ function renderSuggest(itemEl, text) {
   box.hidden = !list.length;
   box.innerHTML = list.length ? `<small class="q-suggest-head">เคยใช้ — แตะเพื่อใส่ชื่อ หน่วย ราคา</small>${list.map((x, i) => `<button type="button" data-suggest="${i}">
     <span>${esc(x.desc)}</span><small>${x.sells ? `${esc(x.unit || '-')} · ${money(Number(x.price) || 0)}` : `ทุน ${x.costDate !== null ? money(x.cost) : '-'}`}</small>
-    <small class="pb-line">${refLineHtml(x)}</small></button>`).join('')}` : '';
+    <small class="pb-line">${refLineHtml(x)}</small>${stockTagHtml(x)}</button>`).join('')}` : '';
   // เพิ่งโผล่ → เลื่อนให้เห็น (ไม่ให้แถบบันทึกด้านล่างบัง)
   if (wasHidden && list.length) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
@@ -398,8 +398,10 @@ function ownTabSub(it) {
 // แถบสั้นในแท็บลูกค้า: เคยขายเท่าไหร่ (ช่วยตั้งราคา) แตะดูประวัติ
 function pastMiniHtml(it) {
   const x = pastOf(it);
-  if (!x || !x.sells) return '';
-  return `<button type="button" class="q-past-mini" data-past-history>${icon('tag')}<span>เคยขาย ${esc(rangeText(x))}${x.sells > 1 ? ` (${x.sells} ครั้ง)` : ''}</span><b>ประวัติ ${icon('chev')}</b></button>`;
+  const stock = stockTagText(x);
+  if (!x || (!x.sells && !stock)) return '';
+  const text = [x.sells ? `เคยขาย ${rangeText(x)}${x.sells > 1 ? ` (${x.sells} ครั้ง)` : ''}` : '', stock].filter(Boolean).join(' · ');
+  return `<button type="button" class="q-past-mini" data-past-history>${icon(x.sells ? 'tag' : 'box')}<span>${esc(text)}</span><b>ประวัติ ${icon('chev')}</b></button>`;
 }
 
 function custPaneHtml(it, i) {

@@ -1881,3 +1881,11 @@ a.cust-row { text-decoration: none; }
 .action-ic.is-stockOut, .action-ic.is-stockIn { background: color-mix(in srgb, #0E7490 14%, transparent); color: #0E7490; }
 @media (prefers-color-scheme: dark) { .action-ic.is-stockOut, .action-ic.is-stockIn { color: #67E8F9; } }
 .st-job-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+/* ป้าย "มีในสต็อก" ในสมุดราคา / คำแนะนำรายการ */
+.pb-stock { display: inline-flex; align-items: center; gap: 4px; justify-self: start; padding: 2px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; background: color-mix(in srgb, #0E7490 13%, transparent); color: #0E7490; }
+.pb-stock svg { width: 13px; height: 13px; }
+.pb-stock.is-out { background: var(--danger-soft); color: var(--danger); }
+.q-suggest button .pb-stock { grid-column: 1 / -1; display: inline-flex; margin-top: 2px; }
+.pb-stock-btn { display: flex; align-items: center; gap: 6px; }
+.pb-stock-btn > span { margin-left: auto; display: inline-flex; align-items: center; gap: 2px; font-size: var(--fs-sm); }
+@media (prefers-color-scheme: dark) { .pb-stock { color: #67E8F9; } }

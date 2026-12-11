@@ -6,6 +6,7 @@ import { icon } from '../icons.js';
 import { $, esc, money, toast, openSheet, closeSheet, confirmDialog, emptyState, skeletonRows, thaiDateShort } from '../ui.js';
 import { projectOptions, projectName, todayISO } from '../progress.js';
 import { personName } from '../people.js';
+import { openPriceHistoryFor } from '../pricebook.js';
 import {
   loadStock, receiveStock, withdrawStock, returnStock, adjustStock, myOuts, itemMoves,
   updateStockItem, deleteStockItem, stockErrText, fmtQty, isLow, parseQty,
@@ -148,7 +149,8 @@ export async function openStockItem(x) {
         <button type="button" data-act="out"${x.qty <= 0 ? ' disabled' : ''}>${icon('out')} เบิกไปงาน</button>
         ${admin ? `<button type="button" class="secondary" data-act="in">${icon('in')} รับเข้า</button>
         <button type="button" class="secondary" data-act="count">${icon('check')} นับ / ปรับยอด</button>
-        <button type="button" class="secondary" data-act="edit">${icon('edit')} แก้ไข</button>` : ''}
+        <button type="button" class="secondary" data-act="edit">${icon('edit')} แก้ไข</button>
+        <button type="button" class="secondary" data-act="price">${icon('tag')} ประวัติราคา</button>` : ''}
       </div>
       ${admin ? '<h3 class="st-hist-title">ประวัติ</h3><div class="st-hist" data-hist>' + skeletonRows(2) + '</div>' : ''}
     </div>`, { title: x.name, guard: false });
@@ -158,6 +160,7 @@ export async function openStockItem(x) {
     if (act === 'in') openReceiveForm(x);
     if (act === 'count') openAdjustForm(x);
     if (act === 'edit') openEditForm(x);
+    if (act === 'price') openPriceHistoryFor(x.name);
   };
   if (!admin) return;
   const { list, error } = await itemMoves(x.id);

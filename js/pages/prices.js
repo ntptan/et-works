@@ -2,7 +2,7 @@
 // ข้อมูลมาจาก quotations.items (ไม่มีตารางแยก) — ใบเสนอราคาที่บันทึกแล้วคือที่มาเดียว
 import { icon } from '../icons.js';
 import { $, esc, money, emptyState, skeletonRows, errText } from '../ui.js';
-import { loadPriceBook, openPriceHistory, isStale, ageText } from '../pricebook.js';
+import { loadPriceBook, openPriceHistory, isStale, ageText, stockTagHtml } from '../pricebook.js';
 import { matchDoc } from './doclists.js';
 import { openPriceRefForm } from './priceref.js';
 
@@ -73,6 +73,7 @@ function rowHtml(x) {
       <span><small>ทุนล่าสุด${per}</small>${x.costDate !== null ? `<b>${esc(money(x.cost))}</b>` : '<b class="pb-none">ยังไม่ใส่ทุน</b>'}</span>
     </span>
     ${meta ? `<small class="pb-meta">${meta}</small>` : ''}
+    ${stockTagHtml(x)}
     ${staleOf(x) ? `<small class="pb-stale">${icon('alert')} ทุนเก่า ${esc(ageText(x.costDate))} — เช็กราคาใหม่</small>` : ''}
   </button>`;
 }
